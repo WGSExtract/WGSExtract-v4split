@@ -1,0 +1,196 @@
+# Release notes Beta v4.
+These notes here are in the `WGSE_Betav4_Release_Notes.txt` file installed with the software. They give you the most comprehensive list of changes since Beta v2.
+
+Your installed v4 release version is dated and displayed in the banner when you start the program.  If your date is before the latest shown above, then you likely want to update your software.  To update, simply delete the **program/** folder in your installation directory.  Download the new release installer, unzip and copy it over files in your old installation folder. Then run the appropriate **Upgrade_yourOS** script file.  This will update you to the latest release.
+
+Releases are shown newest first and back to the initial **Beta v3 release of 15 June 2021**. (Previous years alpha releases not individually catalogued.)
+Alpha Version 4n xx Jul 2022 release:
+
+ALPHA Version 4 release:
+(items with a dash ('-') are still being completed)
+
+# **15 Jul 2022** (4.34; would have been 4n in old style)
+* Completed T2T model recognition / integration by bringing in the HG01243 PR1 "Puerto Rican with African ancestry"; Updated library installer, process_reference_genomes, referencelibrary.py, etc. All models used by the Y phylogeny commmunity should be covered now. "Realign" from any goes to the final T2T v2 release.
+
+* Minor (bug) fixes; internal updates
+    * If Coverage stats already calculated and displayed in main Stats window, then do not destroy main stats window to regenerate.  Causes a needless flash (regenerate) of the main Stats window when no data is updated / added
+    * Fixed common installer displays error of Library.* file(s) not found when trying to chmod after moving them
+    - Windows installed into "Program Files" is causing Windows to require Admin privileges to run WGS Extract
+    * Cygwin64 mirror.constant.com caused issues for user in Finland. As doing local install, can simply use a local dir name as the mirror.  Adjusted installer script to do so.
+    * Now that new Alpha 4m is out using version control on the program itself; added a third release track level of Developer and formalized the Beta and Alpha release process. So can update and check before releasing on each track. Had planned this work for Beta release.  Just another instance / layer of it now to ease development and checking of code before release.  Uses same MS Onedrive repository but hidden website for version files.
+    * Added a scripts/installer.json file that serves two purposes.  Codes the URL of a base directory to find the latest available package version files. And encodes the release track of either Beta, Alpha or Dev(eloper).
+    * Adjusted the main program to pick up its version and date (and user manual link) from the program/version.json and scripts/installer.json files.
+    * Minor reformatting of 5 version.json files to be multiline and easier to read and edit
+    - Windows uninstaller always still leaves the WGSExtractv4/cygwin64/bin/bash.exe file and its folders to it on the path
+    * Fixed windows uninstaller ending with message "# was unexpected at this time"
+    * Added version and location info into the banner for the Reference Library manager
+
+# **05 Jul 2022**  (versions 4a-4m, or 4.15-4.33)
+* Added VCF Frame to the last tab with buttons to modify and generate VCF files (similar to completing functionality for FASTQs during March minor update).  Hid buttons not yet implemented (InDel, CNV, SV, Filter) so only SNP and Annotated there now but functionality still in development.
+* Added WES BAM generation to BAM file frame (routine was already there internally; just not added to the GUI yet). Moved Realign button to accommodate. WES BED files only available for Build 37 and 38.
+* Replaced (WGS) Breadth of Coverage and WES Coverage buttons in Stats display with dedicated buttons in Summary column.  Both now run new Bin Coverage commands using samtools depth.  Summary values still displayed as before in main Stats page if data found.  But now hitting buttons, beside running Coverage if not yet run, will bring additional Stats window pop-up that gives Bin Coverage for primary sequences across multiple defined bins: -0, 1-3, 4-7, and 8-.  Previous (WGS) Coverage ran the samtools coverage command. That button has been removed.  Now all coverage results are due to custom processing the samtools depth command.
+* Changed Avg Read Depth to Mean Read Depth; added Standard Deviation calculation and reporting.  Added mean Insert / Fragment size and standard deviation reporting (for paired-end only). Simply modified Wei Lei's getinsertsize.py script.
+* Tuned Stats Breadth of Coverage Total row to (a) not include Other (alt contigs) (was already dropping unmapped and EBV), and (b) to not include Y when a known Female sample.  Was affecting final result by 1-2%. Brings better conformance with expected results.  Note the dropping of Other has an equal impact no matter the gender.  But is varied depending on the reference model chosen (hs38dh having the largest impact).
+- Changed (re)Align (when BWA) to process messages and provide updating progress bar message in command script window. Replaces about 15 status messages every 1 million segment reads which makes the command script log useless.
+* Changed (re)Align command to save _raw BAM file output from aligner in Output Directory and then only delete it after successfully creating a final BAM file. Ditto for new intermediate file _sorted. Helps for when (rare) markdup error is encountered after sorting. When DEBUG_MODE was not turned on, the previous output in the temp directory was wiped.  Saves considerable time to recreate the RAW file when stopping the program due to the markdup error.  _sorted file can then simply be used (and renamed) as final output with _raw then being deleted by hand. Files were in Temp directory before.
+* Now handle the Telomere-to-Telomere DRAFT reference model of chm13 Autosomal and the HG002XY reference models.  Calling it build 99 for now. Note that there are many DRAFT versions with different model lengths per chromosome.  Set N adjust values to 0 per chromosome for now. Cleaned-up to handle advanced Illumina, PacBio HiFi and Oxford Nanopore advanced BAMs there with tens of thousands of base pairs per read segment. Required adding new reference genomes to Install Scripts, Reference Library module and BAM File module. Realign selects primary T2T v2 if Build 99, hs38 if already T2Tv2.
+* Cleaned up Reference Genome Library installer to promote Recommended (3) reference genomes, added T2T model selection (6 in total), and dropped human_g1k_v37 and hg19_WGSE models from base 9 in All option. Also added EBI version selection option to new Recommended and to All option. Added new WGSE.dict generation.
+* Modified WES button when a Y (or Y and MT) only BAM to use a CombBED / McDonald / Poznik merged BED file instead of WES one.  Buttons, labels and file names modified to use Poz instead of WES in those instances.
+* Added fastp button and operation. Not yet available on MacOS (Intel and M1) or Ubuntu 18.04 as have not found binaries for those platforms (ditto for minimap2 there)
+* Added fastqc button and operation.  New to v4 and requires install of FastQC Java program and MultiQC Python (pip). Currently using patched FastQC code as it has limitation when script and data files are not on the same drive in Windows systems.
+* After building code to analyze runs of N's in the reference models, modified the code to account for differences in N counts between Major Builds AND Minor Classes (or analysis model types). See the updated Reference Model Study for more details.
+* Added logic to remove button options for Build 18/26 and T2T Build 99 model BAM / CRAM's where VCF and liftover files are not available. Need similar for EBI-based reference model BAMs.
+* Modified Realign button action to still work when automatic matching of a paired ref model is not found; simply defaults back to unalign / align action and asks user for reference file to use
+* Added 23andMe v3 & 5 (merged) button generation and made it additional recommended option.  Reformatted Microarray selection screen to 2 column. In preperation for adding more output formats / vendors.
+* Removed Microarray generation warning when not hs37d5 (too small an issue to really warn about); modified displaying CRAM warning to only when stats not run yet; modified text to reflect need to run stats to enable buttons instead of dire warning of time issues
+* Added BAM Unselect button so can changed stored setting before exiting. Only other way, once one selected, was to edit or remove the .wgsextact saved settings file.
+* Added support for sequencing.com 30x WGS output. Although using Nebula Genomics (AKESOgen / MGI) for kit / lab work, they are doing their own bioinformatics.  Recognize FASTQ file names (relative to BAM name) for align command. Recreated custom Sequencing.com reference model being used (GCA_000001405.15_GRCh38_no_alt_plus_hs38d1.fna.gz with numeric names and 22_KI270879v1_alt from hs38DH added) and stored on servers.  Added its recognition and handling in the python code and installer shells.
+* Added Library_xxxxx.xxx scripts to run Reference Library Load and Process system directly. Is now the last call in Install_Common script (Install_Common last call in Install) to reference/genomes/get_and_process_refgenomes.sh.
+* Added subdirectory to temp/ directory based on Process ID (pid) so can run multiple copies of the program at the same time with the same settings. Settings adjusted to save the non-pid root path.
+* Added capability to PleaseWait to keep host processor from going to sleep (not available on Linux as requires sudo)
+* Updated merged installer / updater scripts to check version installed versus available online and update if needed.  Split bulk of previous release out into a separate Reference Library subsystem release with separate versioning.
+* Added uninstaller scripts for Ubuntu and Windows; added deletion of the WGS Extract install directory to all uninstall scripts (via zuninstall_common.sh)
+* Pulled all Upgrade_ material either into the main Install_ or the former Upgrade_Universal.sh. Renamed Upgrade_Universal.sh to zInstall_Common.sh. Renamed all Start_* to WGSExtract.* . Created Library_* scripts to allow the reference/genomes/get_and_process_refgenomes.sh script to be run indepedently of the install. Preparing to move the Library_* and Install_* functionality mostly into Python. Leaving just the base Installer to bootstrap getting Python (and CygWin / MacPorts Base).
+* Moved functionality of Upgrade scripts into either a common portion or the base Installer for that OS.  Dropped OS names from script files as extension unique identifies them (.sh for Linux, .command for MacOS, .bat for MS Windows). Renamed Upgrade_Universal to Install_common.sh. Created special Install_windowsstage2.sh for 2nd half of Windows install that can be done in BASH.
+* Changed Windows install functionality to simply do a command-line cygwin64 full "base" install (with 7Zip and some other needed libraries included). Saves us releasing a sub-set environment that did not fully work.  Let's user more easily have a full Cygwin / BASH environment to run the tools.  The bioinformatic tools now naturally sit in the /usr/local/ area and are still separately downloaded from our server. The install is made from our own release capture of a stable set of versions from the time the bioinformatic tools were last compiled.
+* Added a BAM Subset button (specify percent) to the DEBUG tab.
+- Added a #Cpus and Mem per CPU override setting to lower these values from the read ones.  To see if gets around samtools v1.15.1 sort issues being seen.
+* Added a DEBUG_MODE toogle button to the Settings Frame in the Settings tab. Same line as language selector.  Note that this causes the fourth DEBUG tab to appear or disappear.  And the Reload button on the language line to toggle as well. Initial state at startup is still not from saved settings but from the separate .wgsedebug file set by the user before program start.
+* Improved recognition of sequence naming type by expanding list of accession types checked for and understood (both in the bamfile reference model determination code and the reference library installer shell script)
+* Reference library installer now more formalized.  Added Library.xxxx for each OS to make the call to the installation script.  Scripts and installer picks up if the reference library has been moved in the stored settings and adjusts accordingly (putting the new files there; previously scripts only worked on original installation directory location.) New Library* script calls the get_and_process_refgenomes to get to that function directly. Installer only calls now IF a new installation with no previous reference library.  get_and_process_refgenomes script is parameterized for EBI vs NIH install sources on call.  Modified to reprint menu on each loop iteration. So took out exit on ALL / First-9. Only (1) Exit will exit now. Moved the scripts from reflib/genomes to scripts/ installation directory. (Removes issue of scripts run stand-alone not knowing where the WGSE installation is.)  Removed requirement in code when setting new reference library for it to be already populated.  So user can set new location of reference library and then either move the directory and content OR rerun the installer to install the latest in the new location. get_reference_genomes.sh functionality moved into get_and_process_refgenomes.sh file. process_reference_genomes.sh modified to handle more model types properly (accession names, T2T).
+* As continuation of above (reference library formalization), moved microarray template files from program/ to reference/ library.  Split the release ZIP file into two.  Main program/ directory, (new) scripts/ and tag-along programs (haplogrep, yleaf and new FastQC). Then separate reference/ with its new Library* scripts and any additions in the scripts/ directory for this module. This new ZIP / reflib module is separately version tagged with a JSON file.
+- Split the yleaf, jartools, and fastqc releases out from the Program ZIP release / version file.  Update dicated by the jartools/version.json file.  Even though a change of any will likely cause some program/ python changes and an update there, the changes to these large blobs are infrequent.
+* Udpated Windows cygwin64 bioinformatic tools to the latest (samtools 1.15.1)
+
+* Minor (bug) fixes; internal updates:
+    * Cleaned up Align, Unalign and Realign for internal vs external calls; resuming main window. Error reporting pop-ups enhanced and expanded.
+    * Corrected confused logic to make primary file input buttons only become available AFTER the Output Directory is set (BAM file select, FASTQ Align, Fastp. FastQC, VCF Annotate, VCF Filter)
+    * Fixed invalid reference bug when one clicked the Align button before any BAM file selected. Now allows Align before / without a BAM loaded. Cleaned up bugs that still reference a BAM file if it existed when hitting the Align button directly (loaded BAM not correct).
+    * Fixed misocnfigured error message triggered during startup settings restore for when temporary file directory no longer exists
+    * Cleaned automatic stats run logic for intended action of only running when button hit directly or is quick & easy (BAM with index). Auto run Stats (not button direct) from Index button to save user one more step.
+    * Split internal button routines for BAM and Outdir settings into separate user query and internal process routines; preparing to push more function into BAM file class and out of mainwindow GUI to more cleanly separate the two functions.
+    * Refactored language i18n indices names to be more explicit when used as frame and tab labels
+    * Added Monterey option to MacOS Install script for Macports. Updated links to Macports 2.7.1 from 2.6.2. Cleaned up to properly report error when major MacOS version is not available for MacPorts in MacOS Install script.
+    * Updated MS Windows release to handle Win11 and Win10
+    * Added Ubuntu 22 handling to Ubuntu installer
+    * Ubuntu 18* does not have minimap2 or fastp in the apt repository (only minimap); fixed so load line does not error out and prevent other loads. Found releases to install directly when on Ubuntu 18.
+    * Fixed error when unrecognized Build model in a BAM / CRAM (non 19/37 or 38) was generating python error instead of querying to select the likely model
+    * Added error to report when missing a Refgenome file if trying to process a CRAM file (for stats, for example)
+    * Added file name error report when not able to find various stats CSV files during processing due to creation errors along the way
+    * Added more file name exist checks for reference library elements (due to many such files missing for T2T model files)
+    * Sort somal and Mito entries in stats table before displaying; MT is not always last in a reference model. Now makes listing consistent and independent of the model order like for the Autosomes already. But should MT always be after X and Y?
+    * Added default, dummy RG tag to BWA alignment command; similar to dummy done by Dante and Nebula now.  At very start, both had real RG's based on flowcell and lane.  That would be much harder as would have to split FASTQs by lane, align, then merge.
+    * Changed functionality of process_reference_genomes.sh so when processing whole directory, deletes WGSE.csv, WGSE.dict, and *wgse files first.  So causes reprocessing there.
+    * Fixed single-end FASTQ generation from a BAM file
+    * Fixed microarray CombinedKit file generation for numeric named build 38 models; had M and not MT in the tab file passed to BCFTools and so mito was not getting generated (how did this get past testing all these years?)
+    * Fixed stats so Y is not included in total for female samples (was enough to throw it off); moved Other row beyond Total to clarify that it is not included in Stats total (but is included in summary values to the right)
+    * MacOS, in an update, changed the 50 year old "wc" program to add spaces before the count when printed with the file name. This has broken scripts in the old v2 and v3 releases.  Corrected now in v4.
+    * Modified host processor determination on Apple MacOS with M1 processors to use the Performance Processor count only; not the "all" returned by traditional commands.
+    * Changed all BASH shebangs to '/usr/bin/env bash' to try and avoid the bad BASH executables in MacOS and Windows OS bins (defaults).
+    * Moved ref library T2T install source from our local WGSE MS OneDrive to the T2T AWS source after they finally added a chr name version (backup is at UCSC server for same).  MS OneDrive was throttling our link due to too many downloads.
+    * Added clean and clean_all options to process_reference_genomes to clean out files created by that script or even downloaded by the user after initial release. Created more analysis files when processing a directory with many reference genomes.
+    * Refined code in prep for batch mode (non GUI) to process -h (--help) and -v (--version) properly now; so python wgsextract.py -v will return the current version
+    * Cleaned up installers to be less verbose. Saving long logs (python PIP, Cygwin64 setup) to text files for later perusal.  Added header bars for each major section of installation.
+    * Consolidated the internal, common scripts into a scripts/ subdirectory of the release.  Moved the Reference Library genomes processing scripts there as well.  Pulled out common functions in each to a zcommon.sh script to include in them all. Updated installers, etc to accomodate.
+    * Renamed this file to remove WGSE_ start to it. Simplifies directory so only file (starting) with WGSE is the start command / script to start the program.
+
+BETA version 3 Final release (v3.12-3.14)
+* A patch file replacement for mainwindow.py was provided in Sept 2021 to fix an error caught in regression testing but not fixed in the final 10 Jul 2021 release. Basically prevented the Align button from working at all.
+
+# **10 Jul 2021**:
+* Reworked Upgrade_UbuntuLinux.sh (all platforms) and reference/genomes/get*sh to create single new script (get_and_process_refgenomes.sh) with 17 choices instead of just yes/no in old Upgrade*sh script. Removed all the individual get_ref*sh scripts introduced in the 30 Jun 2021 release.
+* Restructured install of WGS Extractv3 to create, from scratch, the win10tools/tmp and temp/ folders (even though in release .zip) so bad ACLs on previous installs do not propagate.
+* Fixed minor bug in process_reference_genomes.sh that prevented handling multiple file parameters correctly
+* Added -y option to win10 python self-extracting archive command in Upgrade_UbuntuLinux.sh so it does not give the user an option of changing the download location
+* Minor refactoring of some internal names
+
+# **30 June 2021**:
+* Align and Unalign button added to GUI **Analysis** tab in new FASTQ frame.  This adds new request pop-ups for needed parameters and generalizes the sub-functions of the BAM Realign button.  Align works off any FASTQ file(s) specified and allows any of the 10 reference genomes to be chosen to make the target BAM or CRAM.
+* Reference Genome selector window expanded and cleaned-up; Build number added to description string; mainly for the Unknown Reference Genome.
+* Oxford Nanopore BAM / CRAM / FASTQ processing finished.  Mainly, added the minimap2 alignment command for the Align FASTQs button. Minimap2 is already part of Win10tools; added to the Ubuntu Upgrade script.  Minimap2 is not available in MacOS (not in any package manager we have found)
+* Added individual get_and_process scripts for each of the 10 reference genomes in the reference/genomes folder. For when you do not want to run option (1) to download all ten files. Can run the individual script for a particular reference genome for when the tool reports the file is missing. Eventually this will all be moved into Python code and be done dynamically on demand. Also added -EBI versions of scripts for the 4 1K Genome models located on NIH servers.  The EBI script uses the EBI copy.  NIH servers seem to give problems to some in the EU.  EBI servers tend to be problematic for most others.  Gives one the option to try one or the other now.
+* Refined the memory calculator for the samtools sort command to use 10% less of the available memory; then divided by the number of OS CPU processors available. Required adding psutil to the Python PIP library and as part of the install / upgrade.
+* Reduced valid CombinedKit (zip'ped) metric from 5 MB to 500 KB (to better support Teemu doing ad-mixture analysis on aDNA samples)
+* Numerous minor refactoring (e.g. in mainwindow names) and latent introduced bugs (e.g. in DEBUG_MODE unsort command) completed.
+
+# **15 June 2021**:
+Initial Beta v3 release.  List of major changes from Beta v2 (18 Feb 2020) through ALPHA v3.3 to v3.11 and this initial Beta v3.12.
+
+A key new feature is the tool can take in a BAM or CRAM and all functionality works with either specification.  Also, you can use the tool to convert from one file format to the other. By any BAM, we include subset ones.  Not just WGS. FamilyTreeDNA BigY-500 and -700 BAMs.  Like Y- or mtDNA-only BAMs you create with the tool. All are accepted and used.
+
+Another key feature is the ability to realign your BAM to a new reference model.  Results may not be as robust and complete as delivered by your WGS test vendor.  But is a start at offering comparable files with more options. Key is, it allows you to convert from Build 37 to 38 or back. Microarray file generation works best from Build 37. Y Haplogroup work from Build 38. Now you can do both in the tool.
+
+The stats area has been dramatically reworked and added to.  Measures are made without including the 'N' values in the reference model.  This represents around 5% in both Build 37 and 38; and is over 50% of the Y chromosome itself.  So the values are now more accurate to what is really possible from the reference model.  Y now appears more accurate for the read depth actually available.  Additionally, the initial stats are delayed if not taking just a second to run (for an un-indexed BAM or any CRAM). And two new additional stats buttons are in the stats page itself. One to calculate the breadth of coverage and one to calculate stats for the WES (Exome) portion of the BAM / CRAM.  The latter is important for WGZ testers from Dante Labs.
+
+There are many performance improvements.  For example, where possible, we look to see if a key intermediate file is available.  And if so, reuse it so significant time can be saved from having to regenerate it.  The CombinedKit with the microarray file generator is one key place this occurs.  We have also added functionality to determine the number of processor cores and specify the use of them if a benefit can be gained. Another area is creating the FASTQ from the BAM for realignment. Or the reference model index needed for alignment.
+
+A save button has been added to all results screens (copy-paste of text is still not possible).  And they are all labeled with the BAM / CRAM file used to generate them as well as tool versions used to create them.
+
+Settings are now saved and restored when restarting the tool. Saving time in operating the tool after a break.
+
+Proper, more complete and robust installers have been built for the three platforms.  It is a constant catch-up with Apple as they keep changing what tools like this from outside their Apple Store are allowed to do.  So much so it becomes near impossible to have a single program / script that works on multiple OS versions. Please be patient if you discover one of these changes before we have a chance to diagnose and fix it. We removed the use of pre-compiled Applescripts and added .command "single click" files for MacOS.
+
+The previous release was a 5 GB download. The actual Python and Bash shell script source code is only a little over a megabyte.  With reference data files for the Microarray generator and yleaf needing another 80 megabytes (compressed).  The vast majority of that download was the human genome reference models (5 at just over 1 gigabyte each).  And the Win10 bioinformatic and python tool release.  We now download as much of this as possible either during install or only on demand.  We also have a script to take your old installation and transfer any of these large files that may be needed so they do not have to be downloaded again. The initial download is simply the installer scripts.
+
+Here is a mapping of the basic, standard reference genomes between the v2 and v3 releases:
+| Beta v2b (18 Feb 2020) | Beta v3 (15 Jun 2021)           | Notes
+| ---------------------- | ------------------------------- | --------------------------------------------
+|hs37d5.fa.gz            | `*`                             | (no change)
+|human_f1k_v37.fasta.gz  | `-`                             | (no change) ; not ever used
+|GCA_000...set.fna.gz    | `*` hs38.fa.gz                  | renamed
+|`-`                     | `-` hs38dh.fa.gz                | added, aka GRCh38_full_analysis...hla.fa.gz
+|hg19.fa.gz              | `-` hg19_wgse.fa.gz             | renamed, in error and should not be used
+|`-`                     | `*` hg19_yseq.fa.gz             | added, replaces earlier hg19.fa.gz
+|`-`                     | `*` hg19.fa.gz                  | added, only true Yoruba hg19 model
+|hg38.fa.gz              | `*`                             | (no change)
+|`-`                     | `**` Homo_sapiens.GRCh37...fa.gz| added, only true EBI numeric-SN / GRCh models
+|`-`                     | `**` Homo_sapiens.GRCh38...fa.gz| added, only true EBI numerc-SN  / GRCh models
+
+`*` marked v3 models are the core, base ones that should be used most often.  `-` dash marked ones are there but likely not needed unless dealing with some ancientDNA that used them.  `**` marked models are new and the only numeric-Sequence-named models that some historically called 'GRCh'.
+
+This adds 5 new models and nearly 5 GB more of space.  Two of the old models should not be used. They need only be saved if you used them outside of the WGS Extract v2 program (your own tool runs with samtools directly).
+
+Although the UI appears very similar, the tool has, for the most part, been rewritten underneath. This to dramatically improve performance, remove spurious bugs throughout, and is more robust with an expansion of functionality.  We hope to improve the UI in the next release. The program went from 1600 Source Lines of Code (SLoC) to well over 6500 now. All the old code was refactored or rewritten.
+
+This release started the day the old Beta v2 release was delivered on 18 February 2020.  And includes the patches made to that release over the next few months.  While we had hoped for a v3 release in June 2020 (and we did make an internal one), inevitable delays made us take another 12 months.  The largest issue was working to expand the code to handle any BAM (or CRAM) thrown at it. Many have started processing AncientDNA samples; which come in all varieties of formats and reference models.  We scoured the Internet and found well over 150 different reference models that BAMs have been aligned too.  We had to work to catalogue and characterize them. This is still a work in progress.
+
+More detailed bullet notes on changes in this Beta v3 15 June 2021 release since Beta v2 18 Feb 2020:
+(Taken from the Beta v3 manual forked on 15 June 2020 with ~~strike-through~~ suggested changes listed at the end. Removed from there once added here.)
+* Added programs/tmp folder to Win10tools release to resolve BASH not finding /tmp error.
+* Downloaded yleaf original .py's and undid many unneeded changes.  Also incorporated yleaf v2.2 upgrade to handle CRAMs. We still have many changes; some of which can be back ported into the yleaf master.
+* Modified MacOS install to not check for dot, not install graphviz, and auto install python3 and macports
+* Heavily modified MacOSX and Ubuntu Linux start scripts; renamed to Install_xxxxx.sh
+* All files and paths are quoted everywhere. So embedded spaces are now allowed everywhere.
+* The tool incorrectly identified BAMs based on the GCA*fna.gz reference model (aka hs38.fa.gz) as being GRCh38 (meaning, EBI Numeric naming) when it in fact is HG "chrN" naming.
+* Pop-up warning on non-hs37d5 based models in microarray generation adjusted for clarity
+* Stats adjusted for the N's in the reference model. (note: N's in the BAM file itself are not yet analyzed and reported on)
+* As part of generalization for CRAM use, determine and specify the CRAM reference model where needed.  Also know about and create the CRAM Index file (.crai). Note that the .crai is not the same as a .bai. In particular, samtools idxstats cannot operate off the .crai and so takes scanning the full CRAM to generate results.
+* Added a BAM to CRAM and CRAM to BAM button
+* Generalized and fixed BAM to FASTQ unaligner. No longer using deprecated samtools bam2fq feature and instead samtools fastq one.
+* Changed use of samtools mpileup (deprecated) to bcftools mpileup.
+* Moved haplogrep jar file from standalone folder to new jartools folder (similar to parallel win10tools folder for Windows 10 executables). For future expansion to add GATK, etc. Updated to v2.2 as well.
+* Updated yleaf v2.1 to 2.2 and back ported many changes and fixes added here
+* Generalized all result windows to use common form. Added a Save and Close button to all.  Added a BAM file name, WGS extract tool version and current time/date stamp to all.
+* Major cleanup of Y Haplogroup output page.  Added ISOGG tree button.  Cleaned up pop-up for more than 3 SNPs to more compactly present long lists of SNPs.
+* Major cleanup on stats pages.  Added LOCALE numeric printing, scale factors on values (K, M).  Added Other to capture the rest of the sequences.  Fixed many bugs; especially when subsetted BAMs are supplied. Added more newly determined stats like number of sequences, reference model refinement, size of file, content of file (Auto, X, Y, Mito, unmapped). Clarified RAW versus MAPped values.
+* Added tool version and release date to main banner at top. Added button to get to WGS Extract manual.  Moved the Exit button there instead of at the bottom of the screen.
+* Cleaned up and created Class for handling temp directory. Fixed deletion of entries; especially for directories like the yleaf one. 
+* Added DEBUG feature to provide more robust reporting, prevent deletion of TEMP directory entries when on, etc. 
+* All windows have explicit close / exit buttons and handle cleanup in such cases consistently
+* Tried to clarify and reduce amount of text, in general, to be more precise
+* Added, more explicitly, the recommended files in the Microarray tool (Renamed from Autosomal to Microarray tool also.)  Added "select recommended" button and explicit close button.
+* added -B option to mpileup calls to support Nanopore Long read files
+* French language translation / form added (thanks François Boucher for translation). Portugese and Finnish also in process.
+* Major rewrite and expansion to create new install scripts.  Simplified start scripts to just tool invocation
+* Detects and indicates when a BAM is not sorted nor indexed.  Add buttons to sort and/or index the BAM. Removed automatic invocation. Do give a pop-up warning if not in his state.
+* Cleaned up settings tab (first, main tab) to bifurcate settings BAM file support into separate frames.  Expanded data reported on BAM.  Added many BAM-specific buttons such as STATS (moved from last tab Analysis), Sort, Index, To/From CRAM, realign and show header.
+* Settings now saved and restored with each run.  So language is remembered and restored without asking.  Added language button to settings frame of main tab to change language once set.  Added Reference Library and Temporary Files buttons to change from default installation location; if user wishes to move to more optimum location.  Last used BAM file and Output directory saved and restored; including any stats on the BAM.
+* Added button to generate Yonly VCF file (from BAM; not the simpler subset from existing VCF). Add annotation although not required for feeding Cladefinder or yFull.
+* Upgraded to newer 3.7.7 Python (from 3.7.3). Still using standalone WinPython "zero" release that does not require Windows installer. Removed from general release and handled directly by Win10 installer. Still retained 32 bit version (found issue with 64 bit portability still). Also found issues with 3.8 and 3.9 on Win10 (partly with PIP libraries) and so stayed with 3.7 Issues during Alpha testing with 3.7.7 and some libraries that were since upgraded force a Win10 upgrade to 3.8.9.
+* Re-ported HTSLib tools (at first 1.10, then 1.11 and now) 1.12. All are 64bit now (new requirement for handling CRAMs).  Was v1.6 and v1.4 on Cygwin32 and MinGW64 before (using htslib 1.9 though).
+* PIP upgrades to all packages relied on (Pillow 6.0.0 to 7.2.0, Pip from 19.x.x to 20.1.x, numpy and pandas used by yleaf (versions?), and removed items not needed that were left over in release (python-dateutil, pytz, setuptools, six).
+* Added a generalized Please Wait to all calls of subprocesses. Gives tool running and estimated time. (Need to add a cancel button. Need to modify time based on # procs, speed of CPU and size of BAM)
+* inlined "extract23" script variant used and greatly simplified.
+* improved generated file names to remove extraneous text.  Some had over 25 characters added to a file name.
+* Code refactored in major ways throughout. More robust in handling of file names to clearly demarcate native OS versus generic path.  Also quoting all paths.  Use "with open ... in" block instead of f.open, f.close, conditional expressions, f-strings instead of formats, lines limited in character length, used multiline string auto concatenation instead of multiple assignments with +=. Code modularized and many modules placed into classes that get initialized. Setup single global variable (settings.py) file that all can share in a common way (wgse.xxxxx)
+* greatly simplified and pulled into python code the processing of a bam header, bam body and idxstats run.

@@ -1,0 +1,11 @@
+{ 
+  "__comment0": "WGS Extract Installer releast track control", 
+  "__comment1": "Set the desired release track.type to select where to find the latest-version available.", 
+  "__comment2": "Only supplied with the _installer.zip file but can be edited before rerunning the installer.", 
+  "track.type": "Dev", 
+  "track.baseURL": { 
+    "Dev": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master", 
+    "Alpha": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/Alpha", 
+    "Beta": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/Beta" 
+   } 
+} 
