@@ -11,7 +11,7 @@ clear
 # Todo Macports has Python and likely Java; may be an easier way to install, maintain and remove later
 WGSEDIR=$(dirname "$0")             # Get the script location to determine install directory
 WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and symlinks
-WGSEFIN=${WGSEABS/ /\\}/            # Escape any embedded spaces; add trailing slash
+WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
 
 echo '======================================================================================================'
@@ -173,7 +173,7 @@ echo
 
 echo '======================================================================================================'
 echo 'Calling Common script to finish WGS Extract install ...'
-/opt/local/bin/bash "${WGSEFIN}scripts/zinstall_common.sh" "$cpu_arch" "$osrelease"
+/opt/local/bin/bash "${WGSEFIN}/scripts/zinstall_common.sh" "$cpu_arch" "$osrelease"
 status=$?
 
 if [[ $status -eq 0 ]]; then

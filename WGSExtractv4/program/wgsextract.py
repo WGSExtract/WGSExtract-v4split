@@ -11,10 +11,12 @@
   settings module. Then calls the mainWindow processing subsystem setup and loop to wait on a user button input.
   Included by all other modules that need settings. Hence kept simple as well with local imports inside wgse_main()
 """
+import os
+import sys
 from argparse import ArgumentParser
-import sys, os
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # Needed for Windows Embedded Python
+
 
 def get_arguments():
     """

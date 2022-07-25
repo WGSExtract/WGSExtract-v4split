@@ -9,7 +9,7 @@
 # Make sure we are in the installation directory (and leave the variable there to find it again) ...
 WGSEDIR=$(dirname "$0")             # Get the script location to determine install directory
 WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and symlinks
-WGSEFIN=${WGSEABS/ /\\}/            # Escape any embedded spaces; add trailing slash
+WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
 
 source scripts/zxterm_ubuntu.sh     # Restart in Terminal if not in one
@@ -113,7 +113,7 @@ echo
 echo '======================================================================================================'
 # Handling WGS Extract program, Python Library and Java programs via the Common script"
 echo 'Calling Common script to finish WGS Extract install ...'
-/usr/bin/env bash "${WGSEFIN}scripts/zinstall_common.sh" "${cpu_arch}" "${osrelease}"
+/usr/bin/env bash "${WGSEFIN}/scripts/zinstall_common.sh" "${cpu_arch}" "${osrelease}"
 status=$?
 
 if [[ $status -eq 0 ]]; then

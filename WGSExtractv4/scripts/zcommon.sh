@@ -49,18 +49,19 @@ export home
 # ------------------------------------------------------------------------------------------------
 # Make sure we are in the installation directory (and leave the variable there to find it again) ...
 # very helpful tutorial: https://www.geeksforgeeks.org/bash-scripting-how-to-check-if-variable-is-set/
-if [[ -z ${WGSEFIN+set} ]]; then      # We have to set before call in MacOS and Ubuntu; fails if relative path in $0
+# Also see https://stackoverflow.com/revisions/16753536/7
+if [[ -z ${WGSEFIN:+set} ]]; then     # We have to set before call in MacOS and Ubuntu; fails if relative path in $0
   WGSEDIR=$(dirname "$0")             # Get the script location to determine install directory
   WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and symlinks
-  if [ "$(basename "${WGSEABS}")" == "scripts" ]; then
-    WGSEABS=$(dirname "${WGSEABS}")   # In case in scripts/ subdirectory
+  if [[ $(basename "${WGSEABS}") == "scripts" ]]; then
+    WGSEFIN=$(dirname "${WGSEABS}")   # In case in scripts/ subdirectory then move up a level
+  else
+    WGSEFIN="${WGSEABS}"              # REMOVED Escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
   fi
-  WGSEFIN=${WGSEABS/ /\\}/            # Escape any embedded spaces; add trailing slash
-elif [ "$(basename "${WGSEFIN}")" == "scripts" ]; then    # We ignored scipts check in simplified, early uses
-  WGSEABS=$(dirname "${WGSEABS}")
-  WGSEFIN=${WGSEABS/ /\\}/
+elif [[ $(basename "${WGSEFIN}") == "scripts" ]]; then    # We ignored scipts check in simplified, early uses
+  WGSEFIN=$(dirname "${WGSEFIN}")     # Get directory next level up
 fi
-cd "${WGSEFIN}"
+cd "${WGSEFIN}"                       # cd will accept "sp ace", sp\ ace, but not "sp\ ace"; which we had at first
 export WGSEFIN
 
 # ------------------------------------------------------------------------------------------------
@@ -89,82 +90,15 @@ cpu_arch=$(uname -m)    # Generally, always x86_64. But may be aarm64 for Apple 
 export osrelease
 export cpu_arch
 
-
 # ------------------------------------------------------------------------------------------------
-# Version check system / URLs
-#  Similar function needed in install_windows.bat so replicated in cmd.exe form there
-
-export base_url=""
-get_base_url() {    # No parameters; sets base_url from scripts/installer.json file (default if not there)
-
-  installer_json="${WGSEFIN}/scripts/installer.json"
-
-  if ! ( command -v jq &> /dev/null && [ -e "$installer_json" ] ); then      # if cannot process; use defaults
-    export release_track="Alpha"
-    export base_url="https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/Alpha"
-  else
-    release_track=$(jq -r .\"track.type\" "$installer_json")  ;  export release_track
-    base_url=$(jq -r .\"track.baseURL."${release_track}"\" "$installer_json")  ;  export base_url
-  fi
-}
-
-export latest_package_url=""
-get_latest_package_url() {     # $1 is package; uses and maybe gets $base_url
-  [ -z "$base_url" ] && get_base_url
-  case $1 in
-    program)  latest_package_url="${base_url}/program/version.json"            ;;
-    reflib)   latest_package_url="${base_url}/reference/version.json"          ;;
-    tools)    latest_package_url="${base_url}/jartools/version.json"           ;;
-    bioinfo)  latest_package_url="${base_url}/cygwin64/usr/local/version.json" ;;
-    cygwin64) latest_package_url="${base_url}/cygwin64/version.json"           ;;  # see Install_windows.bat
-    *)        latest_package_url="${base_url}/program/version.json"
-      echo "ERROR - Unknown release package type $1; using program instead"  ;;
-  esac
-}
-
-get_latest_release_info () {        # $1 is the package name (key in json)
-  echo "Retrieving the latest available version info for package $1 in WGS Extract" > /dev/tty  # Use $(tty) if ever an issue
-  get_latest_package_url "$1"
-
-  ${curlx} -o latest.json "$latest_package_url"
-
-  if [ -e latest.json ]; then
-    latestVer=$(jq -r .\""${1}".version\" latest.json)   ; export latestVer
-    latestDate=$(jq -r .\""${1}".date\" latest.json)     ; export latestDate
-    latestURL=$(jq -r .\""${1}".URL\" latest.json)       ; export latestURL
-    echo "Found package $1 latest available version ${latestVer}, date ${latestDate}" > /dev/tty
-    rm latest.json || true
-  else
-    latestVer=0
-    latestDate="unk"
-    latestURL=""
-    echo "*** ERROR: Could not find latest version file for package $1" > /dev/tty
-  fi
-}
-
-read_current_release_info () {      # $1 is the package name (key in json), $2 is the json file
-  echo "Retrieving the current installed version info for package $1 in WGS Extract" > /dev/tty  # Use $(tty) if ever an issue
-  if [ -e "$2" ]; then
-    currentVer=$(jq -r .\""${1}".version\" "$2")   ; export currentVer
-    currentDate=$(jq -r .\""${1}".date\" "$2")     ; export currentDate
-    currentURL=$(jq -r .\""${1}".URL\" "$2")       ; export currentURL
-    echo "Found package $1 current installed version ${currentVer}, date ${currentDate}" > /dev/tty
-  else
-    export currentVer=0
-    export currentDate="unk"
-    export currentURL=""
-    echo "*** ERROR: Could not find latest version for package $1 in local file $2" > /dev/tty
-  fi
-}
-
-# ------------------------------------------------------------------------------------------------
-# Need to check settings in case the user moved the reference library; relies on other settings in this file
-# Needed in uninstall_windows.bat before deleting jq there so replicated this code in cmd.exe style there
+# Need to check wgse settings in case the user moved the reference library; relies on other settings in this file
+# Needed in uninstall_windows.bat before deleting jq there so replicated this code in cmd.exe style there also
+declare reflibdir
 find_reflibdir () {
-  # In case called before jq installed (during WGSE installation; by Library command without main install, etc)
+  # In case called before jq installed (during WGSE installation; by Library command before full install, etc)
   if ! command -v jq &> /dev/null ; then      # Should have been installed already ...
     echo 'JQ is needed by this script and not found.  See https://github.com/stedolan/jq/ for more information.'
-    export reflibdir=
+    export reflibdir=""
     return
   fi
 
@@ -173,51 +107,147 @@ find_reflibdir () {
   if [[ -e "${home}/.wgsextract" ]]; then
     newreflib=$(jq -r '."reflib.FP"' "${home}/.wgsextract" )   # Return string from settings (else 0/"null")
   fi
-  reflibdir="${WGSEFIN}reference/"          # Default location in installation directory
+
+  reflibdir="${WGSEFIN}/reference/"          # Default location in installation directory
   if [[ "$newreflib" != "null" ]]; then
-    echo "Installation Reference Library was ${reflibdir} but now using Reference Library at ${newreflib}" > /dev/tty
+    echo "Installation Reference Library was ${reflibdir} but now using Reference Library at ${newreflib}"
     reflibdir="${newreflib}"                 # From settings file -- reference library was moved
   fi
+
   export reflibdir
+# echo "find_reflibdir: $reflibdir"
+}
+
+# ------------------------------------------------------------------------------------------------
+# Version check system
+#  Similar function needed in install_windows.bat so replicated in cmd.exe form there
+
+export release_track=""
+export latest_package_url=""
+get_latest_json() {     # $1 is package; uses and maybe gets $base_url
+
+  saved_package_url="$latest_package_url"
+  if [[ -z "$release_track" && -z "$latest_package_url" ]]; then
+    release_json="${WGSEFIN}/release.json"
+
+    if command -v jq &> /dev/null && [ -e "$release_json" ] ; then
+      release_track=$(jq -r .\"release\".\"track\" "$release_json")
+#      base_url=$(jq -r .\"release\".\"baseURL\" "$release_json")
+      latest_package_url=$(jq -r .\"release\".\""${release_track}"URL\" "$release_json")
+    else    # defaults for old releases without version files and release.json
+      release_track="Alpha"
+      latest_package_url="https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/latest-release-Alpha.json"
+    fi
+  fi
+
+#  if [ "$release_track" == "Dev" ]; then     # Override for Dev track to get individual files from installed structure
+#    case $1 in
+#      installer)  latest_package_url="${base_url}/scripts/installer.json"          ;;
+#      program)    latest_package_url="${base_url}/program/program.json"            ;;
+#      reflib)     latest_package_url="${base_url}/reference/reflib.json"           ;;
+#      tools)      latest_package_url="${base_url}/jartools/tools.json"             ;;
+#      bioinfo)    latest_package_url="${base_url}/cygwin64/usr/local/bioinfo.json" ;;
+#      cygwin64)   latest_package_url="${base_url}/cygwin64/cygwin64.json"          ;;
+#    esac
+#  fi
+
+  if ! [[ -e latest.json && "$latest_package_url" == "$saved_package_url" ]]; then
+    echo "Retrieving the WGS Extract latest available release info (track ${release_track}, package $1)."
+    ${curlx} -o latest.json "$latest_package_url"
+  fi
+
+  export release_track
+  export latest_package_url     # Provides source definition for latest.json file
+}
+
+get_latest_release_info () {      # $1 is the package name (key in json)
+  get_latest_json "$1"     # Returns release_track, latest_package_url and latest.json file for a given package
+
+  if [ -e latest.json ]; then
+    latestVer=$(jq -r .\""$1"\".\"version\" latest.json)
+    latestDate=$(jq -r .\""$1"\".\"date\" latest.json)
+    latestURL=$(jq -r .\""$1"\".\"URL\" latest.json)
+    echo "Found package $1 latest available version ${latestVer}, date ${latestDate}"
+  else
+    latestVer=0
+    latestDate="unk"
+    latestURL=""
+    echo "*** ERROR: Could not find latest version file for package $1"
+  fi
+
+  export latestVer
+  export latestDate
+  export latestURL
+#  echo "get_latest_release: ver $latestVer, date $latestDate, URL $latestURL"
+}
+
+read_current_release_info () {      # $1 is the package name (key in json), $2 is the json file
+  # echo "Retrieving the WGS Extract package $1 current installed release info."  # Use > $(tty) or /dev/tty if an issue
+
+  if [ -e "$2" ]; then
+    currentVer=$(jq -r .\""$1"\".\"version\" "$2")
+    currentDate=$(jq -r .\""$1"\".\"date\" "$2")
+    currentURL=$(jq -r .\""$1"\".\"URL\" "$2")
+    echo "Found package $1 current installed version ${currentVer}, date ${currentDate}"
+  else
+    currentVer=0
+    currentDate="unk"
+    currentURL=""
+    echo "*** ERROR: Could not find latest version for package $1 in local file $2"
+  fi
+
+  export currentVer
+  export currentDate
+  export currentURL
+#  echo "get_current_release: ver $currentVer, date $currentDate, URL $currentURL"
+}
+
+export newTrack=true
+check_release_track() { # $1 is the new release.json file, existing is found in ./release.json
+  newTrack=true     # Default is to force a new release.json file to be installed
+  if [ -e release.json ] && [ -e "$1" ]; then
+    currentTrack=$(jq -r .\"release\".\"track\" release.json)
+    newTrack=$(jq -r .\"release\".\"track\" $1)
+    if [ "$currentTrack" == "$newTrack" ]; then
+      newTrack=false
+    fi
+  fi
+  export newTrack
 }
 
 install_or_upgrade() {    # $1 is package
-  zipfile="$1.zip"          # Temporary zip file name after download amd before extract
-  zipdir="WGSExtractv4"     # Directory stored in zip files
-  destpath="."              # Where to put the archive content
+  zipfile="$1.zip"        # Temporary zip file name after download amd before extract
+  zipdir="WGSExtractv4"   # Directory stored in zip files (set in make_release.sh)
+  destpath="."            # Where to put the archive content
+
+  # Get latest available version info
+  get_latest_release_info "$1"    # Sets three latest* variables
+
   case $1 in
+    installer)
+      verdir=scripts/      ;  longname="Installer"  ;;
     program)
-      longname="Program"
-      verdir=program/   ;;
+      verdir=program/      ;  longname="Program"   ;;
     reflib)
-      longname="Reference Library"
       find_reflibdir
-      verdir="${reflibdir}" ;;
+      verdir="${reflibdir}";  longname="Reference Library" ;;
     tools)
-      longname="Local Tools"
-      verdir=jartools/   ;;
-    bioinfo)    # Windows only
-      longname="Local Bioinformatic Tools"
-      verdir=/usr/local/
-      zipdir="local"
-      destpath=$(cygpath -u /usr) ;;
-    cygwin64)   # Windows only
-      longname="Cygwin64 "
-      verdir=cygwin64/ ;;
+      verdir=jartools/     ;  longname="Local Tools"  ;;
+    bioinfo)    # Windows stage2 installer only; path local to the cygwin environment
+      zipdir="local"       ;  destpath=$(cygpath -u /usr)       # Override defaults
+      verdir=/usr/local/   ;  longname="Bioinformatic Tools"  ;;
+    cygwin64)   # Windows only (not really handled here; See install_windows.bat)
+      verdir=cygwin64/     ;  longname="Cygwin64"  ;;
     *)
       echo "ERROR -- unknown package type $1"
       return ;;
   esac
-
-  # Get latest available version info
-  get_latest_release_info "$1"
+  current_json="${verdir}$1.json"     # Originally named version.json, now $package.json
 
   # Compare current to latest release info; decide what needs to be done.
-  export replace=true
-  export upgrade=false
-  if [[ -d "$verdir" && -e "${verdir}version.json" ]]; then
-
-    read_current_release_info "$1" "${verdir}version.json"
+  replace=true  ;  upgrade=false
+  if [[ -d "$verdir" && -e "$current_json" ]]; then
+    read_current_release_info "$1" "$current_json"      # Sets three current* variables
 
     if (( latestVer <= currentVer )); then
       echo "*** WGS Extract ${longname} v${currentVer} is already installed and up-to-date."
@@ -228,12 +258,12 @@ install_or_upgrade() {    # $1 is package
       upgrade=true
     fi
   else
-    # We assume that if no version.json file then currently running installer is the latest. So no "upgrade"
+    # We assume that if no json file then no "upgrade"; only new / "replace"
     start_mesg="*** INSTALLING the WGS Extract ${longname} v${latestVer} ..."
     end_mesg="... finished installing the WGS Extract ${longname} v${latestVer}."
   fi
 
-  # If local tools need to be updated; do it now.
+  # If local package needs to be replaced, do it now.
   if "$replace"; then
     echo "$start_mesg"
 
@@ -249,29 +279,69 @@ install_or_upgrade() {    # $1 is package
       esac
 
       case $1 in    # Handle package specific installation steps from unzipped files
+        installer)
+          # We generally will only replace the local release.json file if we change tracks (or it does not exist yet)
+          check_release_track "$zipdir/release.json"    # Sets global $newTrack if changing release track
+          if [[ ! -e release.json || $newTrack ]]; then
+            mv "${zipdir}/release.json" .  # Preserve old file in case developer forced there own URLs
+          fi
+
+          # To force update release.json when in the same track, will have to store release-override.json in the archive
+          if [ -e "${zipdir}/release-override.json" ]; then
+            mv "${zipdir}/release-override.json" release.json
+          fi
+
+          { # *** Critical code area ; this script will change with download. So force a pre-read of critical section
+          \cp -rf ${zipdir}/* .
+
+          rm -rf ${zipdir} || true
+          echo "$end_mesg"
+
+          # Need to restart installation as installer script changed; when rerunning, will not upgrade again
+          echo
+          echo '****************************************************************************************************'
+          echo '*** Need to restart the WGS Extract v4 installer with the upgraded installer scripts.'
+          echo '****************************************************************************************************'
+          echo
+          read -r -p 'Press enter / return to restart the WGSE installer ...'
+          case $OSTYPE in
+            msys* | cygwin*)  $(cygpath "$COMSPEC") /c Install_windows.bat  ;;
+            darwin*)          ${bashx} Install_macos.command  ;;
+            linux*)           ${bashx} Install_ubuntu.sh  ;;
+          esac
+          exit 10     # Exit this script with status 10 as we already restarted the new one
+          } ;;   # *** End of critical code area
+
         program)
           \cp -rf ${zipdir}/* .
           chmod a+x ./*.bat ./*.sh ./*.command scripts/*.sh  ;;
+
         reflib)
           \cp  -f ${zipdir}/Library.* . && chmod a+x Library* || true
           \cp -rf ${zipdir}/scripts .   && chmod a+x scripts/*.sh || true
-          [ ! -d ${reflibdir} ] && mkdir "${reflibdir}"
+          [ ! -d "${reflibdir}" ] && mkdir "${reflibdir}"
           \cp -rf ${zipdir}/reference/* "${reflibdir}"  ;;
+
         tools)
           \cp -rf ${zipdir}/* .     # Simple copy everything; allows easy additions as needed
           chmod a+x FastQC/*.bat FastQC/fastqc  ;;
-        bioinfo)    # Expands zip file right into /usr/local so nothing to do
-          ;;
-        cygwin64)   # This is handled in the Install_windows.bat file as it brings in the BASH environment
-          ;;
-        *)
-      esac
-      rm -rf ${zipdir} || true
 
+        bioinfo)
+          ;;        # Expands zip file right into /usr/local so nothing to do
+
+        cygwin64|*)
+          echo "*** ERROR - Unexpected package type $1 during Install or Upgrade"  ;;
+          # This is handled in the Install_windows.bat file as it brings in the BASH environment
+      esac
+
+      rm -rf ${zipdir} || true
       echo "$end_mesg"
     else
       echo "*** FAILURE in trying to download the package ${longname} v${latestVer}"
     fi
+
   fi
-  # globals $replace and $upgrade will be used outside this function
+  export replace
+  export upgrade
+#  echo "install or upgrade $1 $2: replace $replace, upgrade $upgrade"
 }

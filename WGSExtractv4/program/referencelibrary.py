@@ -421,7 +421,7 @@ class ReferenceLibrary:
 #          So much of the code can be simplified to simply call samtools dict if that file is missing
 
 #
-#  Remaining functionality moved to zprocess_refgenomes.sh for ease of use. May bring back here later.
+#  Remaining functionality moved to process_refgenomes.sh for ease of use. May bring back here later.
 #
 '''
 import locale

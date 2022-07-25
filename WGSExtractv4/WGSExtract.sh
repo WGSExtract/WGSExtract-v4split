@@ -7,12 +7,12 @@
 
 WGSEDIR=$(dirname "$0")             # Get the script location to determine install directory
 WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and symlinks
-WGSEFIN=${WGSEABS/ /\\}/            # Escape any embedded spaces; add trailing slash
+WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
 
 source scripts/zxterm_ubuntu.sh                    # Start an xterm if not in a Terminal to start
 
 echo 'Starting WGSExtract...'
 
-python3 "${WGSEFIN}program/wgsextract.py"
+python3 "${WGSEFIN}/program/wgsextract.py"
 read -n1 -r -p 'Press any key to close this window (first scroll up to review if desired) ...'

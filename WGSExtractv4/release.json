@@ -1,0 +1,12 @@
+{ 
+  "release": { 
+    "track": "Beta", 
+    "__comment0": "WGS Extract Installer release track control", 
+    "__comment1": "Set release.track to select the URL to find the latest version json.", 
+    "__comment2": "Only stored in _installer.zip. Can be edited before rerunning the installer.", 
+    "baseURL":"https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/", 
+    "DevURL": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/latest-release-Dev.json", 
+    "AlphaURL": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/latest-release-Alpha.json", 
+    "BetaURL": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/latest-release-Beta.json" 
+   } 
+} 

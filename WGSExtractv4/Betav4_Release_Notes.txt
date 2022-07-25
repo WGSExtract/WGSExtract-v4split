@@ -1,29 +1,28 @@
 # Release notes Beta v4.
 These notes here are in the `WGSE_Betav4_Release_Notes.txt` file installed with the software. They give you the most comprehensive list of changes since Beta v2.
 
-Your installed v4 release version is dated and displayed in the banner when you start the program.  If your date is before the latest shown above, then you likely want to update your software.  To update, simply delete the **program/** folder in your installation directory.  Download the new release installer, unzip and copy it over files in your old installation folder. Then run the appropriate **Upgrade_yourOS** script file.  This will update you to the latest release.
+Your installed v4 release is dated and displayed in the banner when you start the program.  Rerunning the installer will update your software to the latest available for your release track.
 
 Releases are shown newest first and back to the initial **Beta v3 release of 15 June 2021**. (Previous years alpha releases not individually catalogued.)
-Alpha Version 4n xx Jul 2022 release:
 
 ALPHA Version 4 release:
 (items with a dash ('-') are still being completed)
 
-# **15 Jul 2022** (4.34; would have been 4n in old style)
+# **25 Jul 2022** (4.34; would have been 4n in old style)
 * Completed T2T model recognition / integration by bringing in the HG01243 PR1 "Puerto Rican with African ancestry"; Updated library installer, process_reference_genomes, referencelibrary.py, etc. All models used by the Y phylogeny commmunity should be covered now. "Realign" from any goes to the final T2T v2 release.
+* Greatly expanded on the version json file and release management files and processing.  Added concept of release track (Beta, Alpha, Dev) to formalize the process.  Split out more, versioned packages that are now all mutex. Added a scripts/installer.json and release.json file.  The installer is versioned itself; and only it being updated causes a restart of the installer. The program package no longer has the installer scripts in it. The release.json file specifies the URLs of a base directory and files to find the latest available combined package version file, and specifies the release track to use of either Beta, Alpha or Dev(eloper). No longer have to mimix the installed directory structure for the individual latest release files to check.
 
 * Minor (bug) fixes; internal updates
     * If Coverage stats already calculated and displayed in main Stats window, then do not destroy main stats window to regenerate.  Causes a needless flash (regenerate) of the main Stats window when no data is updated / added
     * Fixed common installer displays error of Library.* file(s) not found when trying to chmod after moving them
     - Windows installed into "Program Files" is causing Windows to require Admin privileges to run WGS Extract
     * Cygwin64 mirror.constant.com caused issues for user in Finland. As doing local install, can simply use a local dir name as the mirror.  Adjusted installer script to do so.
-    * Now that new Alpha 4m is out using version control on the program itself; added a third release track level of Developer and formalized the Beta and Alpha release process. So can update and check before releasing on each track. Had planned this work for Beta release.  Just another instance / layer of it now to ease development and checking of code before release.  Uses same MS Onedrive repository but hidden website for version files.
-    * Added a scripts/installer.json file that serves two purposes.  Codes the URL of a base directory to find the latest available package version files. And encodes the release track of either Beta, Alpha or Dev(eloper).
-    * Adjusted the main program to pick up its version and date (and user manual link) from the program/version.json and scripts/installer.json files.
-    * Minor reformatting of 5 version.json files to be multiline and easier to read and edit
+    * Adjusted the main program to pick up its version and date (and user manual link) from the program/program.json and release.json files.
+    * Minor reformatting of 5 version.json files to be multiline and easier to read and edit; added two more. Renamed from version.json to $package.json
     - Windows uninstaller always still leaves the WGSExtractv4/cygwin64/bin/bash.exe file and its folders to it on the path
     * Fixed windows uninstaller ending with message "# was unexpected at this time"
     * Added version and location info into the banner for the Reference Library manager
+    * cut-and-paste (widely) bug on the installation directory was fixed; caused problems when there was a space in the path (which it was supposed to fix).
 
 # **05 Jul 2022**  (versions 4a-4m, or 4.15-4.33)
 * Added VCF Frame to the last tab with buttons to modify and generate VCF files (similar to completing functionality for FASTQs during March minor update).  Hid buttons not yet implemented (InDel, CNV, SV, Filter) so only SNP and Annotated there now but functionality still in development.

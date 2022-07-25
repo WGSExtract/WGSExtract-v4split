@@ -31,9 +31,8 @@ source scripts/zcommon.sh dummy
 # cpuarch=$(uname -m)   # Now passed in as first parameter just so we can require a parameter for this internal script
 cpuarch=$1
 case $OSTYPE in
-  darwin*)          true ;;
-  linux*)           cpuarch=$2  ;; # Instead use the Ubuntu major release number for the cpuarch variable
-  msys* | cygwin*)  cmdexe=$(cygpath "$COMSPEC")  ;;
+  linux*)   cpuarch=$2  ;; # Instead use the Ubuntu major release number for the cpuarch variable
+  darwin* | msys* | cygwin*)  ;;
 esac
 
 echo
@@ -67,47 +66,33 @@ echo '... finished upgrading Python 3.x libraries'
 # NOTE: in v4, pulled the Reference Library out to a seperately installed, versioned ZIP. No longer use a full ZIP.
 #  Microarray templates moved into the Reference Library as well. Also moved yLeaf, Haplogrep and FastQC to a
 #  seperate tools ZIP to further conserve downloads.  The reference library and tools tend to be more static. Each
-#  ZIP has its own version.json file to control when it gets updated.
+#  ZIP has its own version json file to control when it gets updated. Finally, the installer itself is given a
+#  version file and special action to restart the installer if it is updated.
 
 echo
 echo '======================================================================================================'
-# Check and Install / Upgrade main WGS Extract program scripts and scripts files.
+# Check and Upgrade WGS Extract installer scripts; if needed
+install_or_upgrade installer
+
+echo
+echo '======================================================================================================'
+# Check and Install or Upgrade main WGS Extract program scripts
 run_library=false
-
-# ===========================================================================================================
-{     # *** Critical code area ; script may change due to download. So force pre-read of critical section
 install_or_upgrade program
-
-# If upgrade, need to restart installation as installer script may have been changed.
-# When rerunning, will get to this section and find WGSE was already upgraded; so skips (no looping possible)
-if "$upgrade"; then
-  echo '****************************************************************************************************'
-  echo '*** Need to restart the WGS Extract v4 installer with upgraded installer scripts.'
-  echo '****************************************************************************************************'
-  echo
-  read -r -p 'Press enter / return to restart the WGSE installer ...'
-  case $OSTYPE in
-    msys* | cygwin*)  ${cmdexe} /c Install_windows.bat  ;;
-    darwin*)          ${bashx} Install_macos.command  ;;
-    linux*)           ${bashx} Install_ubuntu.sh  ;;
-  esac
-  exit 10
-else
-  $replace && run_library=true
-fi
-}    # *** End of critical code area
-# ===========================================================================================================
+$replace && ! $upgrade && run_library=true
 
 echo
 echo '======================================================================================================'
-# Check and Install / Upgrade WGS Extract program Reference Library templates and scripts files
+# Check and Install or Upgrade WGS Extract Reference Library templates and scripts files
 install_or_upgrade reflib
-proc_refgenomes="${WGSEFIN}"scripts/zprocess_refgenomes.sh  # Moved from reference/genomes/process_reference_genomes.sh
+proc_refgenomes="${WGSEFIN}/scripts/process_refgenomes.sh"  # Moved from reference/genomes/process_reference_genomes.sh
 
 echo
 echo '======================================================================================================'
-# Check and Install / Upgrade WGS Extract program Local Bioinformatic tools (yLeaf, FastQC, jartools/haplogrep, etc)
+# Check and Install or Upgrade WGS Extract local tools (yLeaf, FastQC, jartools/haplogrep, etc)
 install_or_upgrade tools
+
+rm latest.json || true    # Now retained between calls to install as use a common file for most releases
 
 echo
 echo '======================================================================================================'
@@ -132,34 +117,8 @@ rm -f Upgrade_v2tov3.command Upgrade_v2tov3.sh Upgrade_v2tov3.bat || true
 
 rm -f WGSExtractv2b_Francais_Patch.zip WGSExtractv2b_MacOSX_Patchv3.zip WGSExtractv2b_MacOSX_Patchv4.zip || true
 
-#
-# We simply bundle most of the templates and similar blobs with the new release python scripts.
-# But if we wanted to transform old to new instead of re-downloading, here is what we would do.
-#
-
-# If we wanted to reuse the microarray templates; small enough that simply included with main release
-# mkdir program; mkdir program/microarray;
-# cp -rf programs/Extract23/raw_file_templates program/microarray
-# cp -rf programs/Extract23/All_SNPs* program/microarray
-# cd program/microarray
-# The GRCh38 version was missing from WGSE v2; create now
-# zcat All_SNPs_hg38_ref.tab.gz | grep s/^chr// > ALL_SNPs_GRCh38_ref.tab
-# bgzip -i ALL_SNPs_GRCh38_ref.tab
-# Need Ploidy override file now; CombinedKit generator assumes all chromosomes are ploidy 2
-# echo "* * * F 2\n* * * M 2" > ploidy.txt
-# cd ../..
-
-# If we wanted to reuse the yleaf tables, then
-# mkdir yleaf
-# mv programs/yleaf/Position_files yleaf
-# mv programs/yleaf/Hg_Prediction_tables yleaf
-
-# If we wanted to reuse the haplogrep JAR file, then
-# mkdir jartools
-# mv programs/haplogrep/haplogrep.jar jartools
-
 # Finished with saving files from the old 2b programs/ folder; we can now remove it
-[ -d programs ] && rm -rf programs # Removes old Win10 binary installs as well
+[ -d programs ] && rm -rf programs # Removes old Win10 binaries as well
 
 # Some old releases delivered corrupted ACLs for temp; so lets try to correct for that
 [ -d temp ] && rm -rf temp
@@ -196,7 +155,7 @@ fi
 # =============================================================================================================
 # WGS Extract v3 to v4 upgrade special operations
 
-# FastQC is simply included in the release like yLeaf.  Not separately installed here.
+# FastQC is included in the tools package like yLeaf.  Not separately installed here.
 
 # Rename of Reference Genomes between versions v3, v4 Alpha, etc
 if [ -f "${reflibdir}genomes/chm13_v2.0.fna.gz" ]; then         # Location could be changed in v3 or v4
@@ -209,14 +168,22 @@ if [ -f "${reflibdir}genomes/chm13_v2.0.fna.gz" ]; then         # Location could
 fi
 
 # Cleanup any v3 to v4 file changes
-rm -f "${reflibdir}genomes/*.sh" || true # Moved to scripts/ or deleted
+(
+  cd "${reflibdir}"
+  rm -f genomes/*.sh || true # Moved to scripts/ or deleted
+  rm -f 00README.txt TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed || true  # renamed
+)
 rm -f WGSE_Betav3_Release_Notes.txt 00README_WGSEv3.txt || true     # Was left hanging around in v3 release by accident
 rm -f samtools.exe.stackdump || true                    # Accidently left in an early Alpha v4 release
-# rm -f jartools/GenomeAnalysisTK.jar picard.jar        # Distributed in v3 but never used. Will leave for now.
+# rm -f jartools/GenomeAnalysisTK.jar jartools/picard.jar        # Distributed in v3 but never used. Will leave for now.
 rm -f Start_* Upgrade_* Install_UbuntuLinux.sh Install_Win10.bat || true
 rm -rf win10tools program/microarray || true    # Replaced with cygwin64 and reference/microarray; respectively
 rm -f WGSE_Betav4_Release_Notes.txt || true     # Dropped WGSE_ prefix on 27 June 2022 (mid-Alpha 4l)
 rm -f zcommon.sh zinstall_common.sh zinstall_stage2windows.sh zxterm.sh || true   # moved on 27 June 2022 to scripts/
+rm -f program/version.json reference/version.json jartools/version.json || true   # renamed to $package.json
+rm -f cygwin64/version.json cygwin64/usr/local/version.json || true               # renamed to $package.json
+rm -f scripts/zprocess_refgenomes.sh scripts/zget_and_process_refgenomes.sh || true # removed added z from name
+rm -f scripts/zcompare_refgenomes.sh || true                                      # removed added z from name
 
 # We now remove files for OSs that are not installed here
 case $OSTYPE in
@@ -231,18 +198,18 @@ case $OSTYPE in
     rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true  ;;
 esac
 
-# No need to leave make_release instructions for normal users (but left in ZIP for those that want to develop)
+# No need to have make_release instructions for users (but left in ZIP for those that want to develop)
 rm -f make_release.sh make_release.txt || true
 echo
-
 
 # Call Library* to allow user to add reference genomes IF full, new install; not on upgrade or no change
 if "$run_library"; then
   echo 'Running the Library manager on a new or upgraded Reference Library.'
-  if [[ -e "${WGSEFIN}scripts/zget_and_process_refgenomes.sh" ]]; then
-    ${bashx} "${WGSEFIN}scripts/zget_and_process_refgenomes.sh" dummy
+  library_mngr="${WGSEFIN}/scripts/get_and_process_refgenomes.sh"
+  if [[ -e "$library_mngr" ]]; then
+    ${bashx} "$library_mngr" dummy
   else
-    echo '*** ERROR cannot find the Reference Library zget_and_process_refgenomes.sh script.'
+    echo '*** ERROR cannot find the Reference Library scripts/get_and_process_refgenomes.sh file.'
   fi
 fi
 

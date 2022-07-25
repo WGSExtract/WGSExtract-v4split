@@ -9,7 +9,7 @@
 # Make sure we are in the installation directory (and leave the variable there to find it again) ...
 WGSEDIR=$(dirname "$0")             # Get the script location to determine install directory
 WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and symlinks
-WGSEFIN=${WGSEABS/ /\\}/            # Escape any embedded spaces; add trailing slash
+WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
 
 # Check in Linux and a Terminal for this script; restart in a Terminal if needed; exit if not Linux
@@ -78,4 +78,4 @@ fi
 # Todo pbmm2: a PacBio Minimap2 front-end  https://github.com/PacificBiosciences/pbmm2
 echo
 
-${bashx} "${WGSEFIN}scripts/zuninstall_common.sh" "$reflibdir"
+${bashx} "${WGSEFIN}/scripts/zuninstall_common.sh" "$reflibdir"

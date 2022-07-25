@@ -21,7 +21,7 @@ font = wgse.font
 
 def DEBUG(msg):
     """ Old C Macro hack for programmer debug system; but remains as executed code in Python """
-    if wgse and wgse.DEBUG_MODE:                  # Could use __debug__ but does not save much as calls have if statement then
+    if wgse and wgse.DEBUG_MODE:         # Could use __debug__ but does not save much as calls have if statement then
         print(f"DEBUG: {msg}")
 
 
@@ -92,7 +92,7 @@ def universalOS(path_oFP, wsl_fix=False):
             pass
     else:
         path_FP = path_oFP                          # Nothing to do for Linux, Unix, MacOS
-    #DEBUG(f'universalOS: before {path_oFP}, after {path_FP}')
+    # DEBUG(f'universalOS: before {path_oFP}, after {path_FP}')
     return path_FP
 
 

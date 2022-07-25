@@ -7,10 +7,10 @@
 
 WGSEDIR=$(dirname "$0")             # Get the script location to determine install directory
 WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and symlinks
-WGSEFIN=${WGSEABS/ /\\}/            # Escape any embedded spaces; add trailing slash
+WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
 
 echo 'Starting WGSExtract...'
 
-/usr/local/bin/python3 "${WGSEFIN}program/wgsextract.py"
+/usr/local/bin/python3 "${WGSEFIN}/program/wgsextract.py"
 read -n1 -r -p 'Press any key to close this window (first scroll up to review if desired) ...'

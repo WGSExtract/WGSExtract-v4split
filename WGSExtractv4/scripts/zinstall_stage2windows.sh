@@ -33,8 +33,8 @@ case $OSTYPE in
     fi  ;;
 esac
 
-# Todo Originally Cygwin64 Python was too old.  They seem to have caught up now. Consider simply installing
-#  python and java with the cygwin release.
+# Todo Originally Cygwin64 Python was too old.  They seem to have caught up now. Consider simply
+#  installing python and java with the cygwin release.
 
 echo
 echo '======================================================================================================'
@@ -42,8 +42,10 @@ echo '==========================================================================
 # Was simply redistributed to everyone in v2; now only install with Win10 users from source release
 if [ ! -d python ]; then
   echo 'Installing Python 3.10.2 ...'
+
   # https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.9.10.0dot.exe  39100
   ${curlx} -o Winpython64.exe https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.10.2.0dot.exe
+
   if [ -e Winpython64.exe ]; then
     chmod a+x Winpython64.exe && ./Winpython64.exe -y && rm -f Winpython64.exe    # 7Zip self-extracting archive
     # Only need the Python interpreter; not all the IDE that comes with it
@@ -64,9 +66,11 @@ echo '==========================================================================
 # Now first number updated with every release (e.g. 17) instead of the third / fourth (1.0.8.xx or 1.0.11.xx)
 if ! (command -v java &>/dev/null || [ -f jre/bin/java.exe ] ); then
   echo 'Installing Java JRE 17'
+
   # We do not need a standalone Java release but easier to setup that way on Windows from a script
   openjdk="https://github.com/adoptium/temurin17-binaries/releases/download/"
   ${curlx} -o jre.zip $openjdk/jdk-17.0.2%2B8/OpenJDK17U-jre_x64_windows_hotspot_17.0.2_8.zip
+
   if [ -e jre.zip ]; then
     powershell Expand-Archive -LiteralPath "jre.zip" -DestinationPath "." -Force && rm -f jre.zip
     mv jdk-17.0.2+8-jre jre
@@ -83,9 +87,9 @@ fi
 echo
 echo "======================================================================================================"
 # Grab our own bioinformatics release to add to the existing cygwin64 Unix tools already installed
-# Was simply redestributed in v2 to everyone; now only install with Win10 users. Was mixed in with /bin in v3,
-# Now installed uniquely in /usr/local so can be easily updated (using the same cygwin64 build versions)
-install_or_upgrade bioinfo
+# Was simply redestributed in v2 to everyone; in v3 only installed with Win10 users. Was mixed in with /bin
+# in v3, now installed in /usr/local so can be easily replaced
+install_or_upgrade bioinfo      # leaves the latest.json file for use in later package installs
 
 echo
 echo '======================================================================================================'

@@ -12,7 +12,7 @@ clear
 # find our zcommon.sh script to include without replicating this code here.
 WGSEDIR=$(dirname "$0")             # Get the script location to determine install directory
 WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and symlinks
-WGSEFIN=${WGSEABS/ /\\}/            # Escape any embedded spaces; add trailing slash
+WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
 
 # Common environment setup for scripts here; sets some variables used later
@@ -128,4 +128,4 @@ fi
 echo
 
 # Our local MacPorts BASH is no longer available ...
-bash "${WGSEFIN}scripts/zuninstall_common.sh" "$reflibdir"
+bash "${WGSEFIN}/scripts/zuninstall_common.sh" "$reflibdir"

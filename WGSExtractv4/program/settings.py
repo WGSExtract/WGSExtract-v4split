@@ -8,8 +8,8 @@
 # __version__ = "Dev ver4n (15 Jul 2022)"
 # manual_url = "https://bit.ly/3JCyZNa"       # Version 4 manual (not publicly released yet)
 
-__version__ = None      # Now read in and constructed from the program/version.json and installer version.json files
-manual_url = "https://wgsextract.github.io/"        # Default if not explicitely set in the program/version.json file
+__version__ = None      # Now read in and constructed from the program.json and release.json files
+manual_url = "https://wgsextract.github.io/"        # Default if not explicitely set in the program.json file
 
 """###################################################################################################################
  General Settings module support for the WGS Extract system
@@ -237,7 +237,8 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
 # Program global variables
 #
 
-# Variables initially set here but used globally in the WGSE system. Accessed via wgse.<varname>
+# Variables initially set here but used globally in the WGSE system. Accessed via wgse.<varname> after doing
+#  import settings as wgse
 
 DEBUG_MODE    = None  # Global DEBUG mode setting (similar to __debug__ removed by python -O)
 wsl_bwa_patch = None  # To bypass Win10 BWA which is single processorlanguage
@@ -322,7 +323,7 @@ fastqcx_qFN   = None    # type: [str]  # Fastqc analysis tool
 fastpx_qFN    = None    # type: [str]  # Fastp analysis tool
 
 samtools_version = [0, 0, 0]   # samtools major / minor version
-cp_version = [0, 0, 0]         # Passed back from is_command_available() in command_processor (simpler as global)
+cp_version = [0, 0, 0]         # return value of command_processor.is_command_available() (simpler as global)
 
 # Todo make table of all external execs needed (i.e. a registry) with name, status if available, version, etc.
 #   fill table at start; then check JIT when needed for availability (no error till needed).  That way,
@@ -333,6 +334,7 @@ cp_version = [0, 0, 0]         # Passed back from is_command_available() in comm
 # -----------------------------------------------------------------------------------------------------------------
 # Program global routine(s)
 #
+
 
 def init(top_level=False):
     """
@@ -612,37 +614,38 @@ def load_program_version():
 
     global __version__, manual_url
 
+    # Fallback defaultgs
     rel_type = "Unk"
     wgse_version = 0
     wgse_date = "1 Jan 1970"
     manual_url = "https://wgsextract.github.io/"
 
-    installer_json = {}
-    if os.path.exists(f'{install_oFP}/scripts/installer.json'):
+    release_json = {}
+    if os.path.exists(f'{install_oFP}/release.json'):
         try:
-            with open(f'{install_oFP}/scripts/installer.json', "r") as f:
-                installer_json = json.load(f)
-            DEBUG(f'Installer.json: {installer_json}')
+            with open(f'{install_oFP}/release.json', "r") as f:
+                release_json = json.load(f).get('release')
+            DEBUG(f'Installer.json: {release_json}')
         except:  # Exception here if file processing error on existing file
-            DEBUG(f'*** Error processing Program version.json file')
+            DEBUG(f'*** Error processing Program.json file')
         finally:
-            rel_type = installer_json.get('track.type', rel_type)
+            rel_type = release_json.get('track', rel_type)
 
     program_json = {}
-    if os.path.exists(f'{prog_oFP}/version.json'):
+    if os.path.exists(f'{prog_oFP}/program.json'):
         try:
-            with open(f'{prog_oFP}/version.json', "r") as f:
-                program_json = json.load(f)
+            with open(f'{prog_oFP}/program.json', "r") as f:
+                program_json = json.load(f).get('program')
             DEBUG(f'Program version.json: {program_json}')
         except:  # Exception here if file processing error on existing file
-            DEBUG(f'*** Error processing Program version.json file')
+            DEBUG(f'*** Error processing Program.json file')
         finally:
-            wgse_version = program_json.get('wgse.version', wgse_version)
-            wgse_date    = program_json.get('wgse.date', wgse_date)
-            manual_url   = program_json.get('wgse.manual', manual_url)
+            wgse_version = program_json.get('version', wgse_version)
+            wgse_date    = program_json.get('date', wgse_date)
+            manual_url   = program_json.get('manual', manual_url)
 
     if rel_type == "Dev":
-        __version__ = f'{rel_type} 4.{wgse_version} ({wgse_date})'
+        __version__ = f'{rel_type} 4.{wgse_version} ({wgse_date})'      # two v's in a row looks weird
     else:
         __version__ = f'{rel_type} v4.{wgse_version} ({wgse_date})'
 
@@ -689,7 +692,7 @@ def load_settings(top_level):
 
     if not (tempf.oFP and os.path.isdir(tempf.oFP)):
         # Cannot proceed with setting up BAM file from settings if there is no valid temporary files area
-        # Either the default directory (temp/ in the installation) or a stored setting must be valid
+        # Either the default directory (temp/) or a restored temp file setting must be valid to proceed
         wgse_message("error", 'InvalidTempDirTitle', True, lang.i18n['errTempDirPath'].replace('{{tempf}}', tempf.oFP))
         raise
 

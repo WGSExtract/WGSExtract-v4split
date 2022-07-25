@@ -6,7 +6,7 @@
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
 
-# Check in Linux and a Terminal for this script; restart in a Terminal if needed; exit if not Linux
+# Note: will be in old BASH as exists in MacOS as MacPorts has been deleted by time this is called
 
 # Common environment setup for scripts here; sets some variables used later
 if [[ $# -ne 1 ]] ; then
@@ -15,10 +15,11 @@ if [[ $# -ne 1 ]] ; then
   printf "This should only be called from WGSE Uninstaller internal scripts.\n"
   exit
 fi
-reflibdir="$1"    # Had to pass in reflibdir as jq.exe is gone by now (if MacOS or Ubuntu)
 
 declare home
 source scripts/zcommon.sh dummy
+
+reflibdir="$1"    # Had to pass in reflibdir as program jq.exe used in zcommon is gone by now (if MacOS or Ubuntu)
 
 echo '======================================================================================================'
 echo 'Now removing the WGS Extract program and reference library itself.'
@@ -44,6 +45,8 @@ if [ -d "$reflibdir" ]; then
   else
     echo " ... Leaving the Reference Library ${refbase} in place."
   fi
+else
+  save_reflib=false
 fi
 
 remwgse=false
@@ -56,12 +59,12 @@ if [ -d "$WGSEFIN" ]; then
       read -p "Really remove the WGS Extract program (${wgsebase}) [y/N]? " -n 1 -r ; echo
       if [[ $REPLY =~ ^[Yy]$ ]]; then
         cd "$enclose"
-        if "$save_reflib" && "$reflibdir" == "${WGSEFIN}reference/" ; then
-          echo 'Reference Library that was inside the WGS Extract installation was saved by moving it up one level.'
+        remwgse=true
+        if [[ "$save_reflib" && "$reflibdir" == "${WGSEFIN}/reference/" ]]; then
+          echo 'Saving the Reference Library that is inside the WGS Extract installation by moving it up one level.'
           mv "${wgsebase}/reference" "${wgsebase}_reference"
         fi
         rm -f "${home}/.wgsextract" "${home}/.wgsedebug" "${home}/.wgsewslbwa" || true
-        remwgse=true
       else
         echo " ... Leaving the WGS Extract program folder ${wgsebase} in place/"
       fi
@@ -78,9 +81,9 @@ echo '==========================================================================
 echo 'Finished uninstalling WGS Extract and its programs. '
 echo
 echo 'If you specified a Temp directory outside the WGS Extract install folder,'
-echo 'you will need to remove that folder yourself. The WGS Extract program folder'
+echo 'you will need to remove that folder yourself. The WGS Extract program folder itself'
 echo 'will not delete (if so requested) until you close this window. Due to race conditions,'
-echo 'there may be a few files left in it that you will have to delete manually.'
+echo 'there may be a few files left that you will have to delete manually.'
 echo
 # Unlike installer, we will pause here as the script that called us will no longer be there
 read -n1 -r -p 'Press any key to close this window (after first scrolling up to review for errors) ...'
