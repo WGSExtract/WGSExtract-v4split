@@ -1,0 +1,184 @@
+Steps to make a release:
+---------------------------------------------------------------------------------------------------------------------
+(Make sure any links in the dev folder are hardlinks to directories. That is, junctions in windows terminology. NTFS
+ volumes mounted to MacOS do not follow symbolic links. And the MacOS bom creation will fail. In windows cmd.exe:
+ "mklink /j link_name target_path" to make a junction; "dir" to tell you which type of link is used.
+ Under linux, "find . -links +1" reports hardlinks whereas "ls -ls" will show softlinks.)
+
+A new version control system is in place.  The URL to each release ZIP archive created is stored in a version
+ file which are themselves stored in the ZIP files created.  So you have to fake create the new online ZIP file
+ and get its share URL, edit it into the appropriate JSON file, and then make the actual release. Catch22. Note
+ that the share URL is to the actual file and not file name. So you can rename the share URL target file and the
+ URL will not change.
+
+A top level file (release.json) in the installer package ZIP archive contains the "selected" release track of
+ either Beta, Alpha or Dev(eloper) to use.  It also stores the base URL to find the latest available release JSON
+ file for each track; a combined file of the 6 possible packages to install. This base nor the URLs are no longer
+ hardcoded into the installer.
+
+Each of the six mutex ZIP archive packages are independently version controlled with their own JSON files included
+ in their ZIP archive and the installed package.  The package jsons have a version number, date created, and the URL to
+ find the online ZIP archive file. This allows us to compare a current, installed release to the latest available
+ (online) release and decide whether we need to update a package or not. And if updating, the new URLs are found in the
+ online, latest release JSON file. There are six versioned packages (four for everyone; two for just windows):
+
+  Version control files            Package      Suffix of ZIP   Explanation
+  -------------------------------  -----------  --------------  -----------------------------------------------------
+  scripts/installer.json           installer    _installer.zip  WGS Extract Installer / Uninstaller with scripts/
+  program/program.json             program      _program.zip    WGS Extract main Program release (python, etc)
+  reference/reflib.json            reflib       _reflib.zip     WGS Extract Reference Library subsystem
+  jartools/tools.json              tools        _tools.zip      WGS Extract Local tools (jartools/, yleaf/, FastQC)
+  cygwin64/usr/local/bioinfo.json  bioinfo      _bioinfo.zip    (Windows only) Cygwin64 port of Bioinformatic tools
+  cygwin64/cygwin64.json           cygwin64     _installer.zip  (Windows only) Cygwin64 base release
+
+  release.json                     release      (in installer)  Release track and base URLs to latest version jsons
+  latest-release-Dev.json          release      -               One for each track; generated in make_release and
+                                                                uploaded when appropriate to Github.
+
+  make_release.sh / .txt           program (but deleted)        Stores Base URL for online latest-release json
+                                                                    location and creates the release.json file
+                                                                Stores 3 Installer.json URLs and edits it in as each
+                                                                    installer archive is created. Note: Installer.json
+                                                                    must still have a good version number and date.
+  cygwin64/make_cygwin64.sh         cygwin64                    Stores the URL and version for the new cygwin64
+                                                                    release and creates the cygwin64.json file.
+  cygwin64/usr/local/make_bioinfo.sh bioinfo                    Stores the URL and version for the new bioinfo tools
+                                                                    release on Windows; creates bioinfo.json file.
+
+
+The first four JSONs are the source for that packages version, date and URL.  They are assumed current in the
+ development directory and simply copied from there into the appropriate package archive. The archive filename is
+ created from the version and date stored within.
+
+The last two cygwin packages are created by the make_cygwin64 and make_bioinfo.sh scripts. The scripts store the
+ version and URL and so must be edited to update the version. The generated zip file names start with cygwin64_.
+ There is a third, undistributed _builder.zip generated that contains the additional cygwin64 files needed to build /
+ compile the bioinformatics tools in the bioinfo package on Windows.
+
+The installer consults the release.json file in the local installation to find the track type and the corresponding
+ base URL. It then pulls down the online, latest-release json file with all 6 packages' version info to compare it
+ to the currently installed packages (determined by the local json files of the installed release as shown above). The
+ above 6 version jsons are concatenated into one file named latest-release-TRACK.json (created here and must be
+ uploaded to make the latest release available to users).
+
+To check a development release before posting it as a new version, change the URL in the release.json to
+ some other location you put the latest-available JSON file. This before running the installer. The installer will
+ then take the new location to look for a latest-release json file there. The local release.json file is never used
+ to create a release. And the installer will never overwrite an existing release.json file when installing.
+ The release.json file stored in the installer is created from the stored content in make_release.sh
+ Examples you can use in the release.json file instead of the standard https://raw.github.com/... are:
+    file:///wgse/dev/latest-release-Dev.json                (a local file)
+    file:////randy-pc2/wgse/dev/latest-release-Dev.json     (a local network file using SMB)
+    file:///c:/wgse/dev/latest-release-Dev.json             (a local file with specific disk on Windows)
+ This also works in the individual package json files as the URL instead of the MS Onedrive release directory. Just
+ make sure to remember to edit them back to a valid MS Onedrive release pointer before making the final release
+ files you upload for general availability. You can upload the individual packages and have their JSON file URLs
+ point to the online packages that will be used in the final release.  Just do not upload the latest-available*json
+ files and keep your local release.json file edited to point to local copies of them instead.  Note: you will have
+ to copy your custom release.json file to each installation you are testing AFTER unpacking the installer ZIP but
+ BEFORE running the installer itself.
+
+Generally, during development, the command to run this script is "./make_release.sh program" which will create
+ the _program.zip package archive. Likely you will also run "./make_release.sh installer Dev" to create a new
+ _Dev_installer.zip archive (if there were updates to the installer). You can run "./make_release.sh all all"
+ to make everything and then only upload what has changed. Key is, you need to edit / confirm the content of each of
+ these 4 package version json files for the appropriate version number (bump by one?) and URL. And then the other 2
+ for Windows Cygwin must be changed in the make_ scripts before they are run. And if you run just make_release program,
+ you need to edit the latest-release*json file to have the URL for your new ZIP archive package.
+
+
+Prep for a new release; get and store cloud share links
+----------------------------------------------------------------------------------------------------------
+For EACH package planned on doing a new release for (program, reflib, tools):
+(1) Check its respective package.json file for the correct NEW version and todays date.  Update as
+    needed; possibly bumping up the version # by one. Remember the version # stored there.
+(2) Duplicate the existing latest ZIP archive file in the cloud drive (OneDrive Pub) for the previous latest version
+    and rename it to the NEW release ZIP archive file name that will be created here shortly (new ver, new date).
+(3) Get the newly created ZIP archive file share URL from the file just duplicated above.
+    In the appropriate package.json, update the URL. Being careful to only take the "key" and paste it
+    into the existing template there. So now there is a new version number, date and URL in the package.json file.
+
+FOR THE INSTALLER PACKAGE ONLY (if updated; not if other packages updated but installer will not update)
+(4) Duplicate the multiple installer package files (depending on how many tracks you will release on)
+(5) You can edit the scripts/installer.json file to have one of the package names; but this file will be
+    patched when each installer package is created.
+(6) edit make_release.sh to store EACH installer URL there.  The make_release script will then separately patch
+    the scripts/installer.json file for each URL of the release track versions. Any existing URL in the existing
+    scripts/installer.json will be ignored. The scripts/installer.json file will only store a single URL and its
+    value is dependent on the release track being created. You cannot tell from the installer.json file
+    which release track URL is stored in it. So the release.json and scripts/installer.json must BOTH be consulted to
+    understand that.
+
+(7) Edit dev/make_release.sh for any changes in the dev/ release folder (things to remove; things to keep)
+    If you discover something that the installer needs to handle, edit the scripts/zinstall_common.sh and maybe
+    scripts/zuninstall_common.sh to handle the change (e.g. remove any old files that will not get replaced,
+    renamed, etc in changed scripts)
+(8) Do an incremental backup of the development directory for safety
+ 
+Loop until satisfied:
+------------------------------------------------------------------------------------------------------------
+(1) Run ./make_release.sh all all (or subset as desired) on a MacOS-only in the dev/ folder
+(2) Copy any newly created ZIP files that need to be updated to the MS Onedrive Public area (overwriting
+    the just-duplicated-and-renamed files made earlier). You should be asked to replace the existing files if
+    everything is done correctly. Thus not changing the share URL's edited into the package.json file(s) stored
+    inside the newly created ZIP(s).
+
+(3) Edit a different location for the base in your local release.json file. Something private to you.  Then
+    upload the latest-release-<TRACK>.json file to that new base location. Do your testing of the installation
+    using this private location json. You can always edit the local release.json file as it is not consulted by
+    make_release.sh.  But note the release.json file will get replaced if a (different track) installer is
+    downloaded and overlaid.
+
+(4) Verify the new packages and URLs work and that the installers do a fresh install AND update install (properly) on
+    EACH PLATFORM (OS, OS Version, CPU Arch)
+
+*** do any regression testing on WGS Extract release itself; loop until satisfied. ***
+
+Once Satisfied:
+
+If Alpha release:
+-----------------------------------------------------------------------------------------------------------
+(1) Make an ALPHA release by copying its new latest-release-<TRACK>.json file to the online repository. And the new
+    Alpha installer to the online share space (OneDrive).
+(2) Notify Alpha testers of a new release in the acebook group and paste the URL of _installer.zip in the message.
+    The new URL is only needed for first time users. Others simply have to run their installer to get the new release.
+    Technically, new users can download an old installer and it will upgrade itself during install.  So the published
+    installer link has to rarely change even if the track release version is updated.
+
+If Beta releases:  (note: the below is NOT updated for v4 and the new version control yet; have to revamp this and
+ the webpage)  (going forward, all release versions will be available to anyone all the time.  Users have to decide
+ which version they want to live with and use.)
+-----------------------------------------------------------------------------------------------------------
+(1) Create Bitly shortened link for Google Drive URL's for _installer.zip release file
+ (1a) If first of major release; move Manual from WGSEDevelop to WGSERelease folder (google drive) and make sure share
+      URL stays the same.  Copy a version back into development for the next release starting point.
+(2) Capture SHA256 and MD5 hashes from the make_release.sh log and paste into Header section text below as appropriate
+     (can also get from PortableApps Rapid CRC Unicode)
+ (2a) With captured URL's and ON EACH PLATFORM (OS, Version, CPU Arch):
+  (2aa) verify md5 and Sha256 hashes are same on downloaded files as captured from uploaded originals
+(3) Edit header section shown below (as extracted from the wgsexxtract.github.io page; MD source code)
+ (3a) Edit release date and file names for new release
+ (3b) Paste OneDrive link in appropriate place; paste Google Drive Bitly shortened link in appropriate place
+       (_Full.zip, _installer.zip and manual if major release; _program.zip, _reflib.zip and _tools.zip are hidden, internal only)
+ (3c) Copy SHA256 and MD5 hashes from make_release.sh run to appropriate place
+(4) Copy and Paste the completed text below over the respective text in the wgseextract.github.io
+     primary page source code and save. Release is now publicly available.
+
+----------------------------------------------------------------------------------------------------------
+Key wgsextract.github.io page material to edit:
+----------------------------------------------------------------------------------------------------------
+__Current release__ is **Beta v4 (xx xxx 2022)**:
+* **WGS Extract** [Manual (Google Doc)](https://bit.ly/3JCyZNa)
+* **WGS Extract Installer only**  (26 KB)\
+    [Download from GoogleDrive](https://bit.ly/3hvFsyA) ([MS Onedrive alternate](https://1drv.ms/u/s!AgorjTSMFYpjgQQ2d-5pcycvLRyW?e=RLpR5s))
+* **WGS Extract Full Release** (271 MB)\
+    [Download from GoogleDrive](https://bit.ly/2VmsRF3) ([MS Onedrive alternate](https://1drv.ms/u/s!AgorjTSMFYpjgQX81ThI613oQre_?e=8EzVRF))	
+You do NOT need to download the Full release.  The installer will grab it for you.  It is provided here for licenseing requirements.
+```
+SHA256: 
+4b8618270ede6054308c9faa212ba2379ab95dde337bee6b312fd1e25573a230 *WGSExtract-Betav3_10Jul2021_installer.zip
+5366fc3671f096ea310d14b95a60b2a29f6d1965c23be76f942380c5b8c144b6 *WGSExtract-Betav3_10Jul2021_Full.zip
+MD5:
+4389a8672b5f3ccbf12b779c9e31cc7b *WGSExtract-Betav3_10Jul2021_installer.zip
+7bd319efbb49940d0aa5bfecb5a68502 *WGSExtract-Betav3_10Jul2021_Full.zip
+```

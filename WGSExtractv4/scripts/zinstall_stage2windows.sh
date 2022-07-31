@@ -10,6 +10,9 @@
 # Because we want to spend minimal effort in CMD.EXE BAT file, we have most of the Windows install
 # happening here in this BASH script.  Called once a base CygWin64 environment is set up.
 
+# Todo Originally Cygwin64 Python was too old.  They seem to have caught up now. Consider simply
+#  installing python and java with the cygwin release.
+
 # Check for required parameter (mainly to verify called internally and not directly)
 if [[ $# -ne 1 ]] ; then
   printf "Usage: %s dummy\n" "$0"
@@ -32,9 +35,6 @@ case $OSTYPE in
       echo '*** ERROR: Cannot find the Windows Cygwin64 tools previously installed.' && exit 1
     fi  ;;
 esac
-
-# Todo Originally Cygwin64 Python was too old.  They seem to have caught up now. Consider simply
-#  installing python and java with the cygwin release.
 
 echo
 echo '======================================================================================================'

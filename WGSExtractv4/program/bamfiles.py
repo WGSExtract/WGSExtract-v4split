@@ -1006,7 +1006,7 @@ class BAMFile:
 
         # New form is based on Major / Class mechanism in Reference Genome study: https://bit.ly/34CO0vj
         #  Used to rely on SNCount.  But oddball, unrecognized ref genomes in BAMs may have something close set by user.
-        #  So, rely more on key items found in special ref genomes.
+        #  So, rely more on key items found in special ref genomes. Keep patching this.  Need to use the MD5sum method.
         if self.Build == 99:        # Used chr1, chrX or chrY lengths to determine Build99 earlier
             # Use X and Y length to determine T2T / HPP model
             if "LN:62456832" in self.Header and "LN:154343774" in self.Header:  # CHM13 v1.1 & HG002 v2 XY
@@ -1031,8 +1031,8 @@ class BAMFile:
                 self.Refgenome = self.RefgenomeNew = "T2Tv09"
             else:  # Think it is T2T / HPP build but cannot recognize Y or X length
                 pass
-        elif "SN:NC_007605" in self.Header and self.SNCount in [84, 85, 86]:
-            # hs37 class all have SN:NC007605 (EBV in Numeric naming)
+        elif "SN:NC_007605" in self.Header and self.SNCount in [85, 86]:
+            # hs37 class have SN:NC007605 (EBV in Numeric naming) sans human_g1k / GRCh37.primary_assembly models
             # human_1kg model is 84 and one less SN than hs37.fa.gz; hs37d5 is 86 and one more than hs37 (hs37d5 decoy)
             # So simply use hs37d5 for all three until we incorporate the M5 signature of the SQ field to refine amswer
             self.Refgenome = "hs37d5" if "@SQ\tSN:hs37d5" in self.Header else "hs37"    # Todo handle human_1kg model
@@ -1040,6 +1040,11 @@ class BAMFile:
         elif "SN:chrEBV" in self.Header and self.SNCount in [85, 298]:
             self.Refgenome = None     # 1KGenome analysis models in NCBI Genbank Archive or UCSC; but not handled yet
             self.RefgenomeNew = "1k37h"
+        elif self.SNCount == 84:      # human_g1k (if Num), GRCh37.primary_assembly.genome (if Chr)
+            self.Refgenome = "hs37-" if self.SNTypeC == "Num" else \
+                             "GRCh37-" if self.SNTypeC == "Chr" else None
+            self.RefgenomeNew = "1K37g" if self.SNTypeC == "Num" else \
+                                "EBI37h" if self.SNTypeC == "Chr" else None
         elif ("SN:chrEBV" in self.Header or "SN:EBV" in self.Header) and self.SNCount in [195, 456, 2581, 3366]:
             # hs38DH is 3366 SN count and has SN:HLA- unique; hs38 is 195 and hs38a is 456; all uniquely have chrEBV
             # hs38s is sequencing.com model of GCA_000001405.15_GRCh38_no_alt_plus_hs38d1.fna.gz with 22_KI270879v1_alt
@@ -1049,7 +1054,6 @@ class BAMFile:
             self.RefgenomeNew = "1k38" + ("g" if self.Refgenome == "hs38s" else "h")
         elif self.SNCount in [25, 93, 297, 455, 639]:    # SNCounts of 6 hg/ebi models; 2 duplicated
             # Handle the hg (UCSC) and GRCh (EBI) models here
-            # Note: new technique not used here only gives 19 to Build37 with Yoruba Mito model
             self.Refgenome  = "hg" if self.SNTypeC == "Chr" else "GRCh"
             self.Refgenome += str(self.Build)   # Build already takes into account mito for 19/37 differentiation
             self.RefgenomeNew = self.Refgenome.replace("GRCh", "EBI") + ("g" if self.SNTypeC == "Chr" else "h")

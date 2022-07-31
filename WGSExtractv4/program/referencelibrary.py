@@ -40,7 +40,8 @@ class ReferenceLibrary:
     #  as should VCF annotations, BED files, etc
 
     def __init__(self, default_FP):
-        self.set = None
+        self.valid = False      # If current reference library setting is valid (False if default and does not exist)
+        self.set = None         # If set by settings file or user; default has been overriden
         self.default_FP = None  # Default Reference Library location FP
         self.FP  = None         # Reference Library File (Directory) Pointer
         self.oFP = None
@@ -52,45 +53,60 @@ class ReferenceLibrary:
         self.liftover_chain_oFN = None      # Liftover Chain pointer (currently Build38 -> Build37 only)
         self.askRefgenWindow = None
 
-        self.change(default_FP)     # Call Reference Library location Change with Default location (as initial setup)
-        if not self.FP:
-            # Setting Reference Library default failed; really fatal and should probably exit (raise exception)
-            DEBUG(f'***ERROR: Cannot set default Reference Library directory: {default_FP}')
-            del self
+        self.change(default_FP)     # Call Reference Library location Change with Default location (for initial setup)
+        # if not self.FP:           # Default will not exist if installation made with reflib already redirected
+        #     Setting Reference Library default failed; really fatal and should probably exit (raise exception)
+        #     DEBUG(f'***ERROR: Cannot set default Reference Library directory: {default_FP}')
+        #     del self
 
     def change(self, dir_FP):
 
-        if not dir_FP or dir_FP == "/" or not os.path.exists(nativeOS(dir_FP)):
-            # Directory must exist and not be the root file system; universal naming here
-            if not self.default_FP:
+        if not dir_FP or dir_FP == "/" or dir_FP == "C:/" or dir_FP == "/cygdrive/c/":
+            # Directory must not be the root file system (also check for null value early on)
+            if wgse.lang.i18n:         # Only report full issue if wgse.lang setup
                 wgse_message("error", 'InvalidRefLibTitle', True,
                              wgse.lang.i18n['errRefLibPath'].replace("{{DIR}}", dir_FP))
             else:
-                DEBUG(f'***ERROR: Bad Reference Library directory: {dir_FP}')
+                DEBUG(f'***WARNING: Empty path or Root directory Reference Library not allowed: "{dir_FP}"')
             return
-        elif dir_FP == self.FP:       # No change; nothing to do. Silently return. If initilization, self.FP not set yet
+        elif dir_FP == self.FP:  # No change. Silently return. If initilization, self.FP not set yet
             return
 
         dir_FP += '/' if dir_FP[-1] != '/' else ''  # Assure trailing slash; universalOS so always forward slash
         dir_oFP = nativeOS(dir_FP)
+
         gen_FP  = f'{dir_FP}genomes/'
         gen_oFP = nativeOS(gen_FP)
         cma_FP = f'{dir_FP}microarray/'
         cma_oFP = nativeOS(cma_FP)
 
-        # Error check before setting class instance values (assumes language setup already)
+        # Error check before setting class instance values (language not setup if default reference library)
+        self.valid = True
         if not(is_legal_path(dir_oFP) and os.path.isdir(dir_oFP)):
             # Simply a bad path (not a directory, does not exist, etc)
-            wgse_message("error", 'InvalidRefLibTitle', False, 'errRefLibPath')
-            return
+            self.valid = False
+            if wgse.lang.i18n and self.default_FP:
+                wgse_message("error", 'InvalidRefLibTitle', True,
+                             wgse.lang.i18n['errRefLibPath'].replace("{{DIR}}", dir_oFP))
+                return
+            else:
+                # If WGS Extract installed with a .wgsextract reflib setting already redirecting the reflib, then
+                #   the default installation reference/ directory will not exist.  So just issue a warning but
+                #   still proceed as if valid so default is set and GUI operates accordingly.
+                DEBUG(f'***WARNING: Reference Library (default) directory does not exist: "{dir_FP}"')
         elif not(os.path.isdir(gen_oFP) and os.path.isdir(cma_oFP)):
-            # We hope they have setup library with content; at minimum, we need our special shell script there
-            wgse_message("warning", 'InvalidRefLibTitle', False, 'errRefLibEmpty')
+            # We hope they have setup a library with content; at minimum, we need our special directories there
+            self.valid = False
+            if wgse.lang.i18n and self.default_FP:
+                wgse_message("warning", 'InvalidRefLibTitle', False, 'errRefLibEmpty')
+            else:
+                DEBUG(f'***WARNING: Reference Library (default) directory exists but is missing content: "{dir_FP}"')
+            # return   # No return; just warning and continue on
 
         # Now that we have error checked (confirmed) values, go ahead and store in the Class instance
-        if not self.default_FP:                     # If just initializsing, set the default
+        if not self.default_FP:                     # If first time initializsing, set the default
             self.default_FP = dir_FP
-        self.set = dir_FP != self.default_FP
+        self.set = dir_FP != self.default_FP        # Meaning set by user or settings; not default
         self.FP  = dir_FP       ; self.oFP = dir_oFP
         self.gen_FP  = gen_FP   ; self.gen_oFP = gen_oFP
         self.cma_FP = cma_FP    ; self.cma_oFP = cma_oFP
@@ -98,6 +114,8 @@ class ReferenceLibrary:
 
         self.liftover_chain_oFN = f'{self.oFP}hg38ToHg19.over.chain.gz'
         # Todo have chain files for T2T; can we make microarray work by creating T2T templates then liftover result?
+
+        DEBUG(f'New Reflib Directory: {self.FP}')
 
     def get_reference_genome_qFN(self, ref_genome):
         """
@@ -110,7 +128,9 @@ class ReferenceLibrary:
                         "hg19_yseq.fa.gz"        if ref_genome == "hg37" else \
                         "hg19_wgse.fa.gz"        if ref_genome == "hg37wg" else \
                         "hs37d5.fa.gz"           if ref_genome == "hs37d5" else \
-                        "human_g1k_v37.fasta.gz" if ref_genome == "hs37" else \
+                        "hs37.fa.gz"             if ref_genome == "hs37" else \
+                        "human_g1k_v37.fasta.gz" if ref_genome == "hs37-" else \
+                        "GRCh37.primary_assembly.genome.fa.gz" if ref_genome == "GRCh37-" else \
                         "Homo_sapiens.GRCh37.dna.toplevel.fa.gz" if ref_genome == "GRCh37" else \
                         "hg38.fa.gz"             if ref_genome == "hg38" else \
                         "hs38DH.fa.gz"           if ref_genome == "hs38DH" else \
@@ -150,13 +170,13 @@ class ReferenceLibrary:
         """
         Return companion reference genome name and SN Count from the reference genome name (only) passed in.
         """
-        # We do not have the hs37 model in the library (sits between human_g1k and hs37d5); human_g1k is identified as hs37
+        # We do not have the hs37 model in the library (sits between human_g1k and hs37d5); human_g1k is identified as hs37-
         # We do not yet support NCBI models directly (the 4th class); we realign draft, early T2T style models to its final
         return  ("hg37",    93) if ref_genome == "hg38" else \
                 ("hs37d5",  86) if ref_genome in ["hs38", "hs38DH", "hs38s"] else \
                 ("GRCh37", 297) if ref_genome == "GRCh38" else \
                 ("hg38",   455) if ref_genome in ["hg37", "hg19"] else \
-                ("hs38",   195) if ref_genome in ["hs37d5", "hs37", "T2Tv20"] else \
+                ("hs38",   195) if ref_genome in ["hs37d5", "hs37", "hs37-", "T2Tv20"] else \
                 ("GRCh38", 639) if ref_genome == "GRCh37" else \
                 ("T2Tv20", 25) if ref_genome in ["T2Tv11", "T2Tv10", "THGySeqp", "THGv27", "THGv20", "THG1243v3",
                                                  "HPPv11", "HPPv1"] else \
@@ -257,15 +277,14 @@ class ReferenceLibrary:
 
         # Setup series of radio buttons for available reference genomes; disable buttons that clearly cannot
         #  be (incorrect Build or Chr Name type)
-        # Note: hs37 and Human_g1k_v37 are slightly different; by one SN value.  But we do not have a separate internal
-        # value for human_g1k yet so we use hs37 to represent human_g1k
+        # Note: hs37 is not in the library yet
         rbhs37d5 = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS37D5'], font=font['14'],
                                indicatoron=False, variable=rbRefgenome, value=("hs37d5", 86))
         rbhs37d5.grid(column=0, row=rowcnt, padx=5, pady=3)
 
-        rbhs37 = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHumanG1k'], font=font['14'],
-                             indicatoron=False, variable=rbRefgenome, value=("hs37", 84))
-        rbhs37.grid(column=1, row=rowcnt, padx=5, pady=3)
+        rbhs37m = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHumanG1k'], font=font['14'],
+                              indicatoron=False, variable=rbRefgenome, value=("hs37-", 84))
+        rbhs37m.grid(column=1, row=rowcnt, padx=5, pady=3)
         rowcnt += 1
 
         rbhs38 = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS38'], font=font['14'],
@@ -355,7 +374,7 @@ class ReferenceLibrary:
 
             if not (wgse.BAM.Build == 37 and wgse.BAM.SNTypeC == "Num"):
                 rbhs37d5.configure(state='disabled')
-                rbhs37.configure(state='disabled')
+                rbhs37m.configure(state='disabled')
                 rbgrch37.configure(state='disabled')
 
             if not (wgse.BAM.Build == 37 and wgse.BAM.SNTypeC == "Chr"):

@@ -50,7 +50,11 @@ if ";%PATH:CYGBIN=%;" == ";%PATH%;" ( set "PATH=%CYGBIN%;%PATH%" )
 
 REM We need to make sure we use our BASH and not the Win10 supplied one
 %CYGBIN%\bash.exe scripts\zuninstall_common.sh "%reflib%
-if not exist %WGSEFIN%program/version.json (
-  if exist %CYGBIN% (rmdir %WGSEFIN% /s/q)  # To catch the bash.exe left around
+if not exist %WGSEFIN%program/program.json (
+  if exist %CYGBIN% (
+    REM Wait a short pause for delete to complete; then try to delete the remaining bash.exe left hanging
+    sleep 2
+    rmdir %WGSEFIN% /s/q
+  )
 )
 

@@ -9,16 +9,16 @@
 # We try to do OS specific stuff in the OS main installer before calling this common installer.
 # Serves as a first-time install, upgrade from v2 to v3 to v4, as well as minor release updater (re-entrant)
 # Cleans out old release files from v3 and v2 that are no longer used.
-# Will fill in any missing reference genomes by user request at the end if a Fresh install
+# Will fill in any missing reference genomes by user request at the end IF a Fresh install
 
 # We purposely pass in some parameters that we could easily figure out; just to keep user from running by accident
 if [[ $# -lt 1 || $# -gt 2 ]] ; then
   printf "Usage: %s arch [maj.min]\n" "$0"
   printf "  arch is either arm64 or x86_64.  maj.min are the major & minor OS release values.\n"
-  printf "This should only be called internally from an OS-specific install script.\n"
-  return
+  printf "This should only be called internally from an WGSE OS-specific install script.\n"
+  (return 0 2>/dev/null) && return || exit
 fi
-echo "Starting $0 $* with $# parameters"
+# echo "Starting $0 $* with $# parameters"
 # echo Using Shell `ps -p $$ | grep -v PID | xargs | cut -d" " -f4`
 
 # Common environment setup for scripts here; sets some variables used later so we declare first so shellcheck knows set
@@ -41,13 +41,14 @@ echo '==========================================================================
 # On MacOS, we are finding some cases where PIP uses the wrong arch; so have to explicitely set to override
 echo "Installing and Upgrading Python libraries on ${OSTYPE}:$1 ... see temp/pip_install.log for details"
 opt="--no-warn-script-location"
-case "${OSTYPE}:${cpuarch}" in    # MacOS passes arch as first arg; maj/min version as 2nd and 3rd; Ubuntu maj ver as first
-  darwin*:arm64*)     PIP=(arch -arm64  /usr/local/bin/pip3)  ;;
-  darwin*:x86_64*)    PIP=(arch -x86_64 /usr/local/bin/pip3)  ;;
-  linux*:18*)         PIP=(sudo -H python3 -m pip)  ; opt="" ;;    # Older version of pip script errors out
+case "${OSTYPE}:${cpuarch}" in    # MacOS passes arch as first arg; maj/min version as 2nd/3rd; Ubuntu maj as first
+  darwin*:arm64*)           PIP=(arch -arm64  /usr/local/bin/pip3)  ;;
+  darwin*:x86_64*)          PIP=(arch -x86_64 /usr/local/bin/pip3)  ;;
+  linux*:18*)               PIP=(sudo -H python3 -m pip)  ; opt=""  ;;    # Older version of pip script errors out
   linux*:20* | linux*:22*)  PIP=(pip3)  ;;
-  msys* | cygwin*)    PIP=(python/python.exe -m pip)  ;;  # python/ and python/Scripts must be on path to use pip3
-  *)  printf "*** Error: unknown OS:ARCH combination of %s:%s\n" "$OSTYPE" "$cpuarch" &&  return 1  ;;
+  msys* | cygwin*)          PIP=(python/python.exe -m pip)  ;;  # python/ and python/Scripts must be on path to use pip3
+  *)  printf "*** Error: unknown OS:ARCH combination of %s:%s\n" "$OSTYPE" "$cpuarch"
+      (return 0 2>/dev/null) && return 1 || exit 1 ;;
 esac
 [ ! -e temp ] && mkdir temp
 IFS=" " read -r -a cmd <<< "${PIP[@]}" ; cmd+=(install --upgrade pip "$opt")
@@ -92,7 +93,7 @@ echo '==========================================================================
 # Check and Install or Upgrade WGS Extract local tools (yLeaf, FastQC, jartools/haplogrep, etc)
 install_or_upgrade tools
 
-rm latest.json || true    # Now retained between calls to install as use a common file for most releases
+\rm -f latest.json || true    # Now retained between calls to install_or_upgrade as a common file between packages
 
 echo
 echo '======================================================================================================'
@@ -103,25 +104,25 @@ echo 'Cleaning up from any previous releases'
 # Handle removing old start / install scripts: 2b release and patches
 
 # Avoiding compiled Applescript due to Translocation issues and Apple not allowing distribution outside signed app
-rm -rf Install_MacOSX.app Start_MacOSX.app Uninstall_MacOSX.app || true
-rm -f Install_MacOSX.scpt Start_MacOSX.scpt Uninstall_MacOSX.scpt || true
+\rm -rf Install_MacOSX.app Start_MacOSX.app Uninstall_MacOSX.app || true
+\rm -f Install_MacOSX.scpt Start_MacOSX.scpt Uninstall_MacOSX.scpt || true
 
 # renamed to just MacOS due to BigSur 11 and renamed .sh to .command for easier click-start
-rm -f Install_MacOSX.sh Start_MacOSX.sh Uninstall_MacOSX.sh || true
+\rm -f Install_MacOSX.sh Start_MacOSX.sh Uninstall_MacOSX.sh || true
 
 # Changed all OS specific START files to WGSExtract.xxx and changed from .sh to .command on MacOS
-rm -f Windows_START.bat MacOS_START.sh Linux_START.sh || true
+\rm -f Windows_START.bat MacOS_START.sh Linux_START.sh || true
 
-rm -f 00README.txt "WGSE Betav3 Release Notes.txt" set_WGSEpath.bat  || true
-rm -f Upgrade_v2tov3.command Upgrade_v2tov3.sh Upgrade_v2tov3.bat || true
+\rm -f 00README.txt "WGSE Betav3 Release Notes.txt" set_WGSEpath.bat  || true
+\rm -f Upgrade_v2tov3.command Upgrade_v2tov3.sh Upgrade_v2tov3.bat || true
 
-rm -f WGSExtractv2b_Francais_Patch.zip WGSExtractv2b_MacOSX_Patchv3.zip WGSExtractv2b_MacOSX_Patchv4.zip || true
+\rm -f WGSExtractv2b_Francais_Patch.zip WGSExtractv2b_MacOSX_Patchv3.zip WGSExtractv2b_MacOSX_Patchv4.zip || true
 
 # Finished with saving files from the old 2b programs/ folder; we can now remove it
-[ -d programs ] && rm -rf programs # Removes old Win10 binaries as well
+[ -d programs ] && \rm -rf programs # Removes old Win10 binaries as well
 
 # Some old releases delivered corrupted ACLs for temp; so lets try to correct for that
-[ -d temp ] && rm -rf temp
+[ -d temp ] && \rm -rf temp
 mkdir temp
 chmod a+rwx temp
 
@@ -143,7 +144,7 @@ if [[ -d reference_genomes && -d "${newlib}" ]]; then
   [ -f hg19.fa.gz ] && [ ! -f "${newlib}hg19_wgse.fa.gz" ] && echo Moving hg19_wgse && mv -f hg19.fa.gz "${newlib}hg19_wgse.fa.gz"
   cd ..
   echo '... saved needed reference files. Removing v2 release reference genomes directory.'
-  rm -rf reference_genomes
+  \rm -rf reference_genomes
   cd "${newlib}" || echo '***Internal ERROR: cd reference/genomes'
   echo 'Processing reference genomes for new reference library format'
   ${bashx} "${proc_refgenomes}" hg38.fa.gz hs37d5.fa.gz hs38.fa.gz human_g1k_v37.fasta.gz hg19_wgse.fa.gz
@@ -170,40 +171,41 @@ fi
 # Cleanup any v3 to v4 file changes
 (
   cd "${reflibdir}"
-  rm -f genomes/*.sh || true # Moved to scripts/ or deleted
-  rm -f 00README.txt TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed || true  # renamed
+  \rm -f genomes/*.sh || true # Moved to scripts/ or deleted
+  \rm -f 00README.txt TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed || true  # renamed
 )
-rm -f WGSE_Betav3_Release_Notes.txt 00README_WGSEv3.txt || true     # Was left hanging around in v3 release by accident
-rm -f samtools.exe.stackdump || true                    # Accidently left in an early Alpha v4 release
-# rm -f jartools/GenomeAnalysisTK.jar jartools/picard.jar        # Distributed in v3 but never used. Will leave for now.
-rm -f Start_* Upgrade_* Install_UbuntuLinux.sh Install_Win10.bat || true
-rm -rf win10tools program/microarray || true    # Replaced with cygwin64 and reference/microarray; respectively
-rm -f WGSE_Betav4_Release_Notes.txt || true     # Dropped WGSE_ prefix on 27 June 2022 (mid-Alpha 4l)
-rm -f zcommon.sh zinstall_common.sh zinstall_stage2windows.sh zxterm.sh || true   # moved on 27 June 2022 to scripts/
-rm -f program/version.json reference/version.json jartools/version.json || true   # renamed to $package.json
-rm -f cygwin64/version.json cygwin64/usr/local/version.json || true               # renamed to $package.json
-rm -f scripts/zprocess_refgenomes.sh scripts/zget_and_process_refgenomes.sh || true # removed added z from name
-rm -f scripts/zcompare_refgenomes.sh || true                                      # removed added z from name
+\rm -f WGSE_Betav3_Release_Notes.txt 00README_WGSEv3.txt || true     # Was left hanging around in v3 release by accident
+\rm -f samtools.exe.stackdump || true                    # Accidently left in an early Alpha v4 release
+# \rm -f jartools/GenomeAnalysisTK.jar jartools/picard.jar        # Distributed in v3 but never used. Will leave for now.
+\rm -f Start_* Upgrade_* Install_UbuntuLinux.sh Install_Win10.bat || true
+\rm -rf win10tools program/microarray || true    # Replaced with cygwin64 and reference/microarray; respectively
+\rm -f WGSE_Betav4_Release_Notes.txt || true     # Dropped WGSE_ prefix on 27 June 2022 (mid-Alpha 4l)
+\rm -f zcommon.sh zinstall_common.sh zinstall_stage2windows.sh zxterm.sh || true   # moved on 27 June 2022 to scripts/
+\rm -f program/version.json reference/version.json jartools/version.json || true   # renamed to $package.json
+\rm -f cygwin64/version.json cygwin64/usr/local/version.json || true               # renamed to $package.json
+\rm -f make_release.txt || true                                                     # Accidently left in v3 after install
+(
+  cd scripts
+  \rm -f zprocess_refgenomes.sh zget_and_process_refgenomes.sh zcompare_refgenomes.sh || true # removed added z from name
+  \rm -f make_release.sh make_release.txt || true    # Only needed by developers; not end users
+)
 
-# We now remove files for OSs that are not installed here
+# We now remove files for OSs that are not installed here; leaving only one OS set of scripts
 case $OSTYPE in
   darwin*)
-    rm -f Install_ubuntu.sh Library.sh WGSExtract.sh scripts/zxterm_ubuntu.sh Uninstall_ubuntu.sh || true
-    rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true  ;;
+    \rm -f Install_ubuntu.sh Library.sh WGSExtract.sh scripts/zxterm_ubuntu.sh Uninstall_ubuntu.sh || true
+    \rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true  ;;
   linux*)
-    rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true
-    rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true  ;;
+    \rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true
+    \rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true  ;;
   msys* | cygwin*)
-    rm -f Install_ubuntu.sh Library.sh WGSExtract.sh scripts/zxterm_ubuntu.sh Uninstall_ubuntu.sh || true
-    rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true  ;;
+    \rm -f Install_ubuntu.sh Library.sh WGSExtract.sh scripts/zxterm_ubuntu.sh Uninstall_ubuntu.sh || true
+    \rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true  ;;
 esac
-
-# No need to have make_release instructions for users (but left in ZIP for those that want to develop)
-rm -f make_release.sh make_release.txt || true
-echo
 
 # Call Library* to allow user to add reference genomes IF full, new install; not on upgrade or no change
 if "$run_library"; then
+  echo
   echo 'Running the Library manager on a new or upgraded Reference Library.'
   library_mngr="${WGSEFIN}/scripts/get_and_process_refgenomes.sh"
   if [[ -e "$library_mngr" ]]; then

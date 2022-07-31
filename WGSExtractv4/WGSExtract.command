@@ -13,4 +13,4 @@ cd "${WGSEFIN}"
 echo 'Starting WGSExtract...'
 
 /usr/local/bin/python3 "${WGSEFIN}/program/wgsextract.py"
-read -n1 -r -p 'Press any key to close this window (first scroll up to review if desired) ...'
+read -n1 -r -p 'Press enter / return to close this window (first scroll up to review if desired) ...'

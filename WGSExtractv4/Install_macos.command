@@ -6,13 +6,15 @@
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
 #
-clear
 
 # Todo Macports has Python and likely Java; may be an easier way to install, maintain and remove later
+clear
+
 WGSEDIR=$(dirname "$0")             # Get the script location to determine install directory
 WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and symlinks
 WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
+# echo '******** WGSEFIN:' "${WGSEFIN}"
 
 echo '======================================================================================================'
 echo 'WGS Extract v4 Installer for MacOS'
@@ -173,6 +175,7 @@ echo
 
 echo '======================================================================================================'
 echo 'Calling Common script to finish WGS Extract install ...'
+echo /opt/local/bin/bash "${WGSEFIN}/scripts/zinstall_common.sh" "$cpu_arch" "$osrelease"
 /opt/local/bin/bash "${WGSEFIN}/scripts/zinstall_common.sh" "$cpu_arch" "$osrelease"
 status=$?
 

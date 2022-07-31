@@ -46,7 +46,7 @@ ftdna_pubytree_url  = "https://www.familytreedna.com/public/y-dna-haplotree/"
 yfull_searchsnp_url = "https://yfull.com/search-snp-in-tree/"
 isogg_tree_url      = "https://isogg.org/tree/"
 
-# Key window sizes (fixed size to force word wrap; target min is macbook pro 1366x768)
+# Key window sizes (fixed size to force word wrap; target min is macbook pro 1366x768 or PC 1280x792)
 mainwindow_size   = '700x750'
 microarr_winsize  = '615x750'
 bamstats_winsize  = '1030x768'  # Need every vertical pixel allowed ...
@@ -348,7 +348,7 @@ def init(top_level=False):
     # import multiprocessing
 
     # Local imports as this module / file is imported everywhere else; no .h/,c separation like in C
-    from utilities import DEBUG, universalOS, unquote
+    from utilities import DEBUG, universalOS, unquote, wgse_message
     from utilities import TemporaryFiles, LanguageStrings, OutputDirectory       # subsystem classes
     from commandprocessor import is_command_available, simple_command
     from referencelibrary import ReferenceLibrary           # subsystem class
@@ -457,7 +457,7 @@ def init(top_level=False):
 
     tempfiles_oFN = f'{install_FP}temp/'        # Default installation location
     reflib_oFN = f'{install_FP}reference/'      # Default installation location
-    # Microarray location set after initializing reference library; in case was moved
+    # Microarray templates now in reflib and set after initializing reference library; in case was moved in settings
 
     #
     # Setup bioinformatic, OS and other tools we need to access too
@@ -598,10 +598,16 @@ def init(top_level=False):
     # Start Output Directory subsystem (utilities.py) with none (no default).
     outdir = OutputDirectory()      # No default value
 
-    BAM = None        # No global init for BAMFile class; just keep it unset until a BAM / CRAM file is loaded
+    BAM = None        # No default / init for BAMFile class; just keep it unset until a BAM / CRAM file is loaded
 
-    load_settings(top_level)  # Grab saved setting from users home directory; finish subsystem setup
-    load_program_version()       # Create program version string and get manual URL from version.json files
+    load_settings(top_level)    # Grab saved setting from users home directory; finish subsystem setup
+    load_program_version()      # Create program version string and get user manual URL from json files
+
+    # Special check; if default reflib fif not exist AND no stored setting of reflib then fail as no reflib available
+    if not (reflib and reflib.valid):
+        wgse_message("error", 'InvalidRefLibTitle', True,
+                     lang.i18n['errRefLibPath'].replace("{{DIR}}", reflib.oFP))
+
 
 
 def load_program_version():
@@ -710,7 +716,9 @@ def load_settings(top_level):
         saved_BAM_FN = settings_to_restore.get('BAM.file_FN', "")
         if saved_BAM_FN:
             try:
+                DEBUG(f'Attempting to restore saved BAM file: {saved_BAM_FN}')
                 BAM = BAMFile(saved_BAM_FN)
+                DEBUG(f'Success restoring saved BAM file: {saved_BAM_FN}')
             except BAMContentErrorFile as err:
                 BAM = None      # Ignore errors from trying restore; simply ignore setting
             except BAMContentError as err:
@@ -719,7 +727,7 @@ def load_settings(top_level):
                 pass            # Ignore warnings
             else:
                 pass    # Ignore issuing warnings about CRAM, unindexed or unsorted file
-            if outdir.FP and BAM:  # Sets part of output File variables that includes BAM base name
+            if outdir.FP and BAM:  # Sets part of output File variables that include BAM base name
                 outdir.oFPB = outdir.oFP + BAM.file_FB
                 outdir.FPB  = outdir.FP  + BAM.file_FB
 

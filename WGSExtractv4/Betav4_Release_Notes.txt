@@ -8,6 +8,22 @@ Releases are shown newest first and back to the initial **Beta v3 release of 15 
 ALPHA Version 4 release:
 (items with a dash ('-') are still being completed)
 
+# **31 Jul 2022** (4.35)
+* Properly recognize human_g1k reference model BAMs now (call it hs37- for short). Human_g1k is already in the Library manager and delivered since v2. Just never usable. Invitae delivers sparse gene-panel tests in BAMs with this model. Old Nebula 0.4x tests used it also. Oddly, was already a selection in the pop-up reference model selector. So just more automatic in recognizing it and properly handling it everywhere internally.
+
+* Minor (bug) fixes; internal updates
+    * WGSEFIN setting on some Win10 systems was returning DOS format. Added a cygpath -u call in zcommon.sh to fix.
+    * FIXED Windows 4.34 installer was sometimes installing the bioinformatics tools into \usr\local on the current disk (instead of WGSEFIN/cygwin64/usr/local).
+    * Modifed get_and_process_refgenomes.sh to redirect the stdout of get_current_release_info to /dev/null to surpress its informational message output. Appeared above banner and dup of message in banner.
+    * Added check in zcommon.sh for being run inside BASH; sourced by most scripts otherwise so makes it more universal.
+    * Changed returns to return/exit in zcommon and zinstall ; just in case called dircetly and not sourced. zcommon is sourced by WGSE scripts so return was fine
+    * Modified install_or_upgrade function in zcommon.sh to handle Alpha release 4m/4.33 version.json files. 4.34/4n changed them to package.json and the internal naming so they could be merged.
+    * Errantly had the check of valid $OSTYPE after first use. Moved up appropriately.
+    * Gave up on trying to fool the 4m release to autoupgrade to the new 4n release and installer. Asked people to overlay the new installer of 4n.
+    * Moved make_release files into the scripts/ folder and thus part of the Installer archive (removed during installation still)
+    * Moved Library* and scripts/*refgenomes.sh script files from Reference Library to Program package. Thus isolating all scripts into Installer or Program. And making the large reference library more stable and less prone to needing updates. As a result, changed the version number and date of the reference library back to reflect what just its content represents (instead of version 35 it is now 5).  Patches in installer code to handle this special case of version number regression.
+    * Fixed introduced error. If RefLib redirected with a setting at installation then the default reference/ directory will not exist in the installation directory.  So delay reporting error of an unset or bad reference library until after trying to set default and restore saved settings.
+
 # **25 Jul 2022** (4.34; would have been 4n in old style)
 * Completed T2T model recognition / integration by bringing in the HG01243 PR1 "Puerto Rican with African ancestry"; Updated library installer, process_reference_genomes, referencelibrary.py, etc. All models used by the Y phylogeny commmunity should be covered now. "Realign" from any goes to the final T2T v2 release.
 * Greatly expanded on the version json file and release management files and processing.  Added concept of release track (Beta, Alpha, Dev) to formalize the process.  Split out more, versioned packages that are now all mutex. Added a scripts/installer.json and release.json file.  The installer is versioned itself; and only it being updated causes a restart of the installer. The program package no longer has the installer scripts in it. The release.json file specifies the URLs of a base directory and files to find the latest available combined package version file, and specifies the release track to use of either Beta, Alpha or Dev(eloper). No longer have to mimix the installed directory structure for the individual latest release files to check.
@@ -24,7 +40,7 @@ ALPHA Version 4 release:
     * Added version and location info into the banner for the Reference Library manager
     * cut-and-paste (widely) bug on the installation directory was fixed; caused problems when there was a space in the path (which it was supposed to fix).
 
-# **05 Jul 2022**  (versions 4a-4m, or 4.15-4.33)
+# **05 Jul 2022**  (versions 4a-4m, or 4.15-4.33) (~1 year)
 * Added VCF Frame to the last tab with buttons to modify and generate VCF files (similar to completing functionality for FASTQs during March minor update).  Hid buttons not yet implemented (InDel, CNV, SV, Filter) so only SNP and Annotated there now but functionality still in development.
 * Added WES BAM generation to BAM file frame (routine was already there internally; just not added to the GUI yet). Moved Realign button to accommodate. WES BED files only available for Build 37 and 38.
 * Replaced (WGS) Breadth of Coverage and WES Coverage buttons in Stats display with dedicated buttons in Summary column.  Both now run new Bin Coverage commands using samtools depth.  Summary values still displayed as before in main Stats page if data found.  But now hitting buttons, beside running Coverage if not yet run, will bring additional Stats window pop-up that gives Bin Coverage for primary sequences across multiple defined bins: -0, 1-3, 4-7, and 8-.  Previous (WGS) Coverage ran the samtools coverage command. That button has been removed.  Now all coverage results are due to custom processing the samtools depth command.

@@ -12,6 +12,10 @@ REM
 
 REM Cygwin has Python and Java. Maybe an easier way to install, maintain and use (Unix PATH variable).
 
+REM  Need to be in the installation as CWD could be anywhere
+set "WGSEFIN=%~dp0%"
+cd /d "%WGSEFIN%"
+
 echo ======================================================================================================
 echo WGS Extract v4 Installer for Microsoft Windows Systems
 echo(
@@ -28,10 +32,6 @@ REM Other four URL variables are set in zcommon.sh
 setlocal enabledelayedexpansion
 set "curlx=%windir%\SysWOW64\curl.exe -fkL"
 
-REM  Need to be in the installation as CWD could be anywhere
-set "WGSEFIN=%~dp0%"
-cd /d "%WGSEFIN%"
-
 set "zipdir=cygwin64"                 &  REM Directory stored in the toplevel of the ZIP file
 set "reldir=cygwin64"                 &  REM Directory wanting to put the Cygwin64 release into on the local machine
 set "latestZIP=cygwin64.zip"          &  REM Name to give ZIP file after download via cURL
@@ -43,7 +43,6 @@ set "cygsetup=setup-x86_64.exe"
 set "cygsetupURL=https://www.cygwin.com/%cygsetup%"
 set "mirror=https://cygwin.mirror.constant.com/"    & REM Removed reliance on online mirror; use dir mirror now
 set "mirenc=https%%3a%%2f%%2fcygwin.mirror.constant.com%%2f"  & REM Rename to "mirror" after extracting from ZIP
-
 
 REM todo check http code https://stackoverflow.com/questions/59741113/cmd-batch-if-condition-for-curl-http-response-codes
 
@@ -135,7 +134,7 @@ echo Downloading the Cygwin64 v%latestVer% Install Package (WGS Extract specific
 %curlx% -o %latestZIP% "%latestURL%"
 endlocal
 
-echo cygsetup %cygsetup% %latestZIP% %latestZIP%
+REM echo cygsetup %cygsetup% %latestZIP% %latestURL%
 if exist %cygsetup% (
   if exist %latestZIP% (
     powershell Expand-Archive -LiteralPath "%latestZIP%" -DestinationPath "." -force
@@ -154,7 +153,8 @@ libncurses-devel,libcurl-devel,libssl-devel > %reldir%\setup.log
     %CYGBIN%\cygstart.exe /bin/ln.exe -s /cygdrive /mnt
     type %reldir%\etc.skel.bashrc >> %reldir%\etc\skel\.bashrc
 
-    rmdir mirror\ /s/q
+    rmdir mirror\ /s/q              & REM Remove the pre-install packages
+    rmdir %reldir%\usr\local /s/q   & REM Empty directories there; should be missing for bioinfo version check
     del %cygsetup% %latestZIP%
 
     echo === %end_mesg%
