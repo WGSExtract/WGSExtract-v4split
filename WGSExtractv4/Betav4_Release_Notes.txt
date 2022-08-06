@@ -8,6 +8,13 @@ Releases are shown newest first and back to the initial **Beta v3 release of 15 
 ALPHA Version 4 release:
 (items with a dash ('-') are still being completed)
 
+# **7 Aug 2022** (4.36)
+* Filled in SNP and InDel buttons with standard code already used internally for microarray, y SNP, etc buttons.  Still have never seen bcftools generate an InDel though.  Know this is not correct code but part of the Developer release as we push forward.
+* Added VCF stats capability. Relying on bcftools stats for now (really need a bcftools idxstats capability but they do not store the info in the TBI file like the BAI; although near identical).
+
+* Minor (bug) fixes; internal updates
+    *
+
 # **31 Jul 2022** (4.35)
 * Properly recognize human_g1k reference model BAMs now (call it hs37- for short). Human_g1k is already in the Library manager and delivered since v2. Just never usable. Invitae delivers sparse gene-panel tests in BAMs with this model. Old Nebula 0.4x tests used it also. Oddly, was already a selection in the pop-up reference model selector. So just more automatic in recognizing it and properly handling it everywhere internally.
 

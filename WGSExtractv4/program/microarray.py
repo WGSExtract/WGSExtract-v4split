@@ -59,7 +59,7 @@ myheritagev2ButtonResult  = None
 selectAutosomalFormatsWindow = None
 generateSelectedFilesButton = None
 
-minCbnKitSize = 500000          # Parameterized minimum Combined Kit size (zip'ped) that is considered valid
+minCbnKitSize = 500000          # Parameterized minimum Combined Kit size (zip'ped) that is considered valid (Bytes)
 # Most often is 17.5 MB. Had it set at 5 MB but Teemu wants it smaller for aDNA samples he runs through to get some
 #  ad-mixture analysis from. Cannot recall why was set at 5 MB; due to some common error we were encountering.
 
@@ -456,8 +456,8 @@ def button_generate_selected_autosomal():
 def _button_CombinedKit(parent_window, parallel=False):
     """
       CombinedKit merged Microarray File Creator (internal button)
-      Based on the (original) Extract23 Windows script: https://github.com/tkrahn/extract23/blob/master/extract23.sh
-      With parallelization extension shown in: https://gist.github.com/tkrahn/ef62cfaab678f447ea53ddee09ce0eb2
+      Loosely, originally based on the Extract23 script: https://github.com/tkrahn/extract23/blob/master/extract23.sh
+      With NO parallelization extension shown in: https://gist.github.com/tkrahn/ef62cfaab678f447ea53ddee09ce0eb2
       Original Extract23 did this only for a single 23andMe v3 template.  Here we created a CombinedKit template
       of the merger of all known formats.  Then wrote our own aconv.py module to subset the CombinedKit for each
       desired file format.
@@ -532,6 +532,7 @@ def _button_CombinedKit(parent_window, parallel=False):
             # NOTE: Parallelization does not work on any platform (tried Win10, Ubuntu, MacOS; Intel, AMD, M1)
             #   Generates about 1% of values in error; especially chr 13-16 and 22 at start. Identical error on all
             #   platforms. Was true for 1K Genome ref models -- bcftools call clearly makes use of alt contigs.
+            #   Left it available in the DEBUG tab for further experimentation.
             commands = (
                 f'set +x\n'  # Turn off command echo; otherwise get echo of echo. Comments are not printed unless -v
                 f'echo "Generating CombinedKit file from BAM (takes upwards of an hour)" \n'

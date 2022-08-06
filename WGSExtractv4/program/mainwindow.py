@@ -131,15 +131,17 @@ def update_action_buttons():
         bamAlignButton.configure(state="normal")        # For FASTQ; can do Align, fastp, and fastqc as soon as output
         fastqFastpButton.configure(state="normal")      # directory is specified.  It will query for FASTQ files if
         fastqFastqcButton.configure(state="normal")     # not from BAM when BAM specified.
-        AnnotateVCFButton.configure(state="normal")
-        FilterVCFButton.configure(state="normal")
+        AnnotateVCFButton.configure(state="normal")     # Can work off of user specified VCF; not just BAM one
+        FilterVCFButton.configure(state="normal")       # Ditto above
 
     # ******************************************************
     # Todo *** Temporary until we implement the buttons ***
-    InDelVCFButton.grid_remove()
+    # SNPVCFButton.grid_remove()
+    # InDelVCFButton.grid_remove()
     CNVVCFButton.grid_remove()
     SVVCFButton.grid_remove()
-    FilterVCFButton.grid_remove()
+    # AnnotateVCFButton.grid_remove()
+    # FilterVCFButton.grid_remove()
     # ******************************************************
 
     if newstate == "disabled":
@@ -150,10 +152,10 @@ def update_action_buttons():
     #   Disable buttons if data is not available (relies on Stats run)
     if wgse.BAM.chrom_types["A"] <= 1:
         autosomalFormatsButton.configure(state="disabled")
-        SNPVCFButton.configure(state="disabled")
-        InDelVCFButton.configure(state="disabled")
-        CNVVCFButton.configure(state="disabled")
-        SVVCFButton.configure(state="disabled")
+        # SNPVCFButton.configure(state="disabled")
+        # InDelVCFButton.configure(state="disabled")
+        # CNVVCFButton.configure(state="disabled")
+        # SVVCFButton.configure(state="disabled")
         runMicroParallelButton.configure(state="disabled")
 
     if wgse.BAM.chrom_types["M"] <= 1:
@@ -177,13 +179,14 @@ def update_action_buttons():
         autosomalFormatsButton.configure(state="disabled")
         haplogroupYButton.configure(state="disabled")
         haplogroupMtButton.configure(state="disabled")
-        SNPVCFButton.configure(state="disabled")
+        # SNPVCFButton.configure(state="disabled")
         runMicroParallelButton.configure(state="disabled")
 
     if wgse.BAM.RefMito != "rCRS":
         haplogroupMtButton.configure(state="disabled")
 
-    InDelVCFButton.configure(state="disabled")
+    # SNPVCFButton.configure(state="disabled")
+    # InDelVCFButton.configure(state="disabled")
     CNVVCFButton.configure(state="disabled")
     SVVCFButton.configure(state="disabled")
 
@@ -1781,15 +1784,16 @@ def button_yOnly_VCF():
 
     # So use bamfile name chosen (without extension) to create various intermediate temp and final file names
     bamfile_FB = os.path.basename(os.path.splitext(bamfile_FN)[0])
-    temp_called_bcf = f'"{wgse.tempf.FP}{bamfile_FB}.called.bcf.gz"'
-    annotated_vcf = f'"{wgse.outdir.FP}{bamfile_FB}.annotated.vcf.gz"'      # Note: not in temp area and not compressed
+    called_bcf = f'"{wgse.tempf.FP}{bamfile_FB}.called.bcf.gz"'             # Note: in temp area and not compressed
+    annotated_vcf = f'"{wgse.outdir.FP}{bamfile_FB}.annotated.vcf.gz"'
     bamfile_qFN = f'"{bamfile_FN}"'
 
     ploidy = "1"    # Y only; not enabled for female so ...
+    anncol = "+ID,+INFO/HG,+INFO/ISOGG"
 
     """  Trying to include and left-justify (normalize) InDels but did not get it working quite right
     temp_norm_bcf = f'"{wgse.tempf.FP}{bamfile_FB}.norm.bcf.gz"'
-    f'{bcftools} norm -f {refgenome_qFN} {temp_called_bcf} -O b -o {temp_norm_bcf}\n'
+    f'{bcftools} norm -f {refgenome_qFN} {temp_called_bcf} -Ob -o {temp_norm_bcf}\n'
     f'{bcftools} index {temp_norm_bcf}\n'
     """
     # Note: -B required for Nanopore long read tools; minimal effect on paired-end, mpp sequencer output
@@ -1798,9 +1802,9 @@ def button_yOnly_VCF():
     # Note: Cladefinder cannot handle BCF so output as compressed VCF
     commands = (
         f'{bcftools} mpileup -B -I -C 50 -T {refVCFtab_qFN} -f {refgenome_qFN} -Ou {bamfile_qFN} | '
-        f'  {bcftools} call --ploidy {ploidy} -V indels -m -P 0 --threads {cpus} -Ob -o {temp_called_bcf}\n'
-        f'{bcftools} index {temp_called_bcf}\n'
-        f'{bcftools} annotate -a {refVCFtab_qFN} -c +ID,+INFO/HG,+INFO/ISOGG {temp_called_bcf} --threads {cpus} -Oz -o {annotated_vcf}\n'
+        f'  {bcftools} call --ploidy {ploidy} -V indels -m -P 0 --threads {cpus} -Ob -o {called_bcf}\n'
+        f'{bcftools} index {called_bcf}\n'
+        f'{bcftools} annotate -a {refVCFtab_qFN} -c {anncol} {called_bcf} --threads {cpus} -Oz -o {annotated_vcf}\n'
         f'{tabix} -p vcf {annotated_vcf}\n'
     )
     run_bash_script("AnnotatedVCF-yOnly", commands)
@@ -2129,12 +2133,67 @@ def button_extract_WES():
     mainwindow_resume()
 
 
+minVCFSize = 50000
+
+
 def button_SNP_VCF():
-    wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
+    # wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
+    # return
+
+    bcftools = wgse.bcftoolsx_qFN
+    tabix = wgse.tabixx_qFN
+    cpus = wgse.os_threads
+    ploidy_qFN = f'"{wgse.reflib.cma_FP}ploidy.txt"'
+
+    final_vcf_FN  = f'{wgse.outdir.FPB}.snp.vcf.gz'
+    final_vcf_oFN = nativeOS(final_vcf_FN)
+    final_vcf_qFN = f'"{final_vcf_FN}"'
+    bamfile = f'"{wgse.BAM.file_FN}"'
+    refgen_qFN = wgse.BAM.Refgenome_qFN
+    if not wgse.reflib.check_reference_genome_qFN(refgen_qFN):
+        return False  # check() reports error if reference genome does not exist
+
+    if not (os.path.exists(final_vcf_oFN) and
+            os.path.getmtime(final_vcf_oFN) > os.path.getmtime(wgse.BAM.file_oFN) and
+            os.path.getsize(final_vcf_oFN) > minVCFSize):
+
+        commands = (
+            f'{bcftools} mpileup -B -I -C 50 -f {refgen_qFN} -Ou {bamfile} | '
+            f'  {bcftools} call --ploidy-file {ploidy_qFN} -V indels -v -m -P 0 --threads {cpus} -Oz -o {final_vcf_qFN}\n'
+            f'{tabix} -p vcf {final_vcf_qFN}\n'
+        )
+
+        run_bash_script("ButtonSNPVCF", commands, parent=wgse.window)
 
 
 def button_InDel_VCF():
-    wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
+    # wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
+    # return
+
+    bcftools = wgse.bcftoolsx_qFN
+    tabix = wgse.tabixx_qFN
+    cpus = wgse.os_threads
+    ploidy_qFN = f'"{wgse.reflib.cma_FP}ploidy.txt"'
+
+    final_vcf_FN = f'{wgse.outdir.FPB}.indel.vcf.gz'
+    final_vcf_oFN = nativeOS(final_vcf_FN)
+    final_vcf_qFN = f'"{final_vcf_FN}"'
+    bamfile = f'"{wgse.BAM.file_FN}"'
+    refgen_qFN = wgse.BAM.Refgenome_qFN
+    if not wgse.reflib.check_reference_genome_qFN(refgen_qFN):
+        return False  # check() reports error if reference genome does not exist
+
+    if not (os.path.exists(final_vcf_oFN) and
+            os.path.getmtime(final_vcf_oFN) > os.path.getmtime(wgse.BAM.file_oFN) and
+            os.path.getsize(final_vcf_oFN) > minVCFSize):
+        commands = (
+            f'{bcftools} mpileup -B -I -C 50 -f {refgen_qFN} -Ou {bamfile} | '
+            f'  {bcftools} call --ploidy-file {ploidy_qFN} -V snps -v -m -P 0 --threads {cpus} -Ou | '
+            f'  {bcftools} norm -f {refgen_qFN} --threads {cpus} -Oz -o {final_vcf_qFN}\n'
+            f'{tabix} -p vcf {final_vcf_qFN}\n'
+        )
+
+        run_bash_script("ButtonInDelVCF", commands, parent=wgse.window)
 
 
 def button_CNV_VCF():

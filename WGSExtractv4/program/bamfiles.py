@@ -71,6 +71,7 @@ class BAMFile:
 
         self.R1fastq_FN = None   # Now storing FASTQ file names associated with BAM / CRAM file (if known)
         self.R2fastq_FN = None
+        self.VCFs = None         # e.g. [ (f'{wgse.outdir.FPB}.vcf.gz', {'SNP'. 'InDel'}, {'A', 'X', 'Y', 'M'}) ]
 
         self.Header    = ""      # Will save complete BAM Header in text form (samtools view -H)
         self.file_stats = None   # File Stat result (for file size and other items)
@@ -1145,6 +1146,33 @@ class BAMFile:
         # todo seems case sensitive check is naive for case sensitive file systems. how does samtools handle?
         return self.Indexed
 
+    def realign_BAM_filename(self, new_refgenome):
+        """
+        For use when realigning BAM to different build (37 to 38; or 38 to 37)
+        To avoid lengthening the BAM name, see if we can simply replace the build ID already embedded in the file name
+        """
+        # Will never go back to hg19 in current form as do not generate Yoruba target models
+        if "GRCh38" in self.file_FB:
+            newBAM_FBS = self.file_FBS.replace("GRCh38", "GRCh37")
+        elif "GRCh37" in self.file_FB:
+            newBAM_FBS = self.file_FBS.replace("GRCh37", "GRCh38")
+        elif "_hg38" in self.file_FB:
+            newBAM_FBS = self.file_FBS.replace("_hg38", "_hg37")
+        elif "_hg37" in self.file_FB:
+            newBAM_FBS = self.file_FBS.replace("_hg37", "_hg38")
+        elif "_hg19" in self.file_FB:
+            newBAM_FBS = self.file_FBS.replace("_hg19", "_hg38")
+        elif "_hs37d5" in self.file_FB:
+            newBAM_FBS = self.file_FBS.replace("_hs37d5", "_hs38")
+        elif "_hs38" in self.file_FB:
+            newBAM_FBS = self.file_FBS.replace("_hs38", "_hs37d5")
+        elif "_T2Tv2" in self.file_FB:
+            newBAM_FBS = self.file_FBS.replace("_T2Tv2", "_hs38")
+        else:  # Could not find acceptable name to patch so append the new Refgenome to the current file name.
+            newBAM_FBS = f'{self.file_FB}_{new_refgenome}{self.file_FS}'
+        # Need to place the new file in the Output Directory
+        return f'{wgse.outdir.oFP}{newBAM_FBS}'
+
     def find_FASTQs(self):
         """
         A special to search for commonly-named FASTQs from vendor.  As a precursor to creating them from the BAM.
@@ -1221,29 +1249,56 @@ class BAMFile:
         self.R1fastq_FN = self.R2fastq_FN = None
         return False
 
-    def realign_BAM_filename(self, new_refgenome):
+    def find_VCFs(self):
         """
-        For use when realigning BAM to different build (37 to 38; or 38 to 37)
-        To avoid lengthening the BAM name, see if we can simply replace the build ID already embedded in the file name
+        A special to search for commonly-named VCFs from a vendor for the loaded BAM file.  As a precursor to creating
+        them from the BAM.  In here as if they are found, will set class variable so they can be used and associated.
+        Eventually, add "get_" routine like for reference_genome to ask the user if not found. Saves time and disk
+        space to reuse instead of recreating. Helpful especially when we start saving and restore BAM/FASTQ/VCF
+        library stats for a complete test kit.
         """
-        # Will never go back to hg19 in current form as do not generate Yoruba target models
-        if "GRCh38" in self.file_FB:
-            newBAM_FBS = self.file_FBS.replace("GRCh38", "GRCh37")
-        elif "GRCh37" in self.file_FB:
-            newBAM_FBS = self.file_FBS.replace("GRCh37", "GRCh38")
-        elif "_hg38" in self.file_FB:
-            newBAM_FBS = self.file_FBS.replace("_hg38", "_hg37")
-        elif "_hg37" in self.file_FB:
-            newBAM_FBS = self.file_FBS.replace("_hg37", "_hg38")
-        elif "_hg19" in self.file_FB:
-            newBAM_FBS = self.file_FBS.replace("_hg19", "_hg38")
-        elif "_hs37d5" in self.file_FB:
-            newBAM_FBS = self.file_FBS.replace("_hs37d5", "_hs38")
-        elif "_hs38" in self.file_FB:
-            newBAM_FBS = self.file_FBS.replace("_hs38", "_hs37d5")
-        elif "_T2Tv2" in self.file_FB:
-            newBAM_FBS = self.file_FBS.replace("_T2Tv2", "_hs38")
-        else:  # Could not find acceptable name to patch so append the new Refgenome to the current file name.
-            newBAM_FBS = f'{self.file_FB}_{new_refgenome}{self.file_FS}'
-        # Need to place the new file in the Output Directory
-        return f'{wgse.outdir.oFP}{newBAM_FBS}'
+        # todo checking dates (compared to BAM) and sizes (minimum)
+
+        # First check if names have already been set in this BAM class
+        if self.VCFs and len(self.VCFs) > 0:
+            return True
+
+        # First look in output directory for ones we create (our naming convention)
+        if wgse.outdir.FPB:
+            wgseVCFs = [
+                (f'{wgse.outdir.FPB}_SNP.vcf.gz', {'SNP'}, {'A', 'X', 'Y', 'M'}),
+                (f'{wgse.outdir.FPB}_InDel.vcf.gz', {'InDel'}, {'A', 'X', 'Y', 'M'}),
+                (f'{wgse.outdir.FPB}_CNV.vcf.gz', {'CNV'}, {'A', 'X', 'Y', 'M'}),
+                (f'{wgse.outdir.FPB}_SV.vcf.gz', {'SV'}, {'A', 'X', 'Y', 'M'}),
+                (f'{wgse.outdir.FPB}.vcf.gz', {'unk'}, {'A', 'X', 'Y', 'M'})
+            ]
+            for i, val in enumerate(wgseVCFs):
+                if os.path.exists(nativeOS(val[0])):
+                    self.VCFs += val
+
+        # Now look in BAM directory for common test company names that come with their BAMs
+        VCFs = [
+            (f'{self.file_FPB}.filtered.snp.vcf.gz', {'SNP'}, {'A', 'X', 'Y', 'M'}),      # Dante Labs
+            (f'{self.file_FPB}.filtered.indel.vcf.gz', {'InDel'}, {'A', 'X', 'Y', 'M'}),  # Dante Labs
+            (f'{self.file_FPB}.cnv.vcf.gz', {'CNV'}, {'A', 'X', 'Y', 'M'}),               # Dante Labs
+            (f'{self.file_FPB}.sv.vcf.gz', {'SV'}, {'A', 'X', 'Y', 'M'}),                 # Dante Labs
+            (f'{self.file_FPB}.vcf.gz', {'SNP'}, {'A', 'X', 'Y', 'M'}),                   # Nebula Genomics
+            (f'{self.file_FPB}.vcf.gz', {'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'}),          # ySeq (conflict with Nebula)
+            (f'chrY_called_{self.file_FPB}.vcf.gz', {'SNP'}, {'Y'}),                      # ySeq
+            (f'chrY_cleaned_{self.file_FPB}.vcf.gz', {'SNP'}, {'Y'}),                     # ySeq
+            (f'chrY_derived_{self.file_FPB}.vcf.gz', {'SNP'}, {'Y'}),                     # ySeq
+            (f'chrY_INDELS_{self.file_FPB}.vcf.gz', {'InDel'}, {'Y'}),                    # ySeq
+            (f'chrY_novel_SNPs_{self.file_FPB}.vcf.gz', {'SNP'}, {'Y'}),                  # ySeq
+            (f'{self.file_FPB}.snp-indel.genome.vcf.gz', {'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'}),   # Sequencing.com
+            (f'{self.file_FPB}.cnv.vcf.gz', {'CNV'}, {'A', 'X', 'Y', 'M'}),         # Sequencing.com (dup with Dante)
+            (f'{self.file_FPB}.sv.vcf.gz', {'SV'}, {'A', 'X', 'Y', 'M'}),           # Sequencing.com (dup with Dante)
+            (f'{self.file_FPB}.mito.vcf.gz', {'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'})                # Sequencing.com
+            # Full Genomes Corp?
+        ]
+        for i, val in enumerate(VCFs):
+            if os.path.exists(nativeOS(val[0])):
+                self.VCFs += val
+
+        # todo ask the user if they know where they are and let them set.  Implement once VCF stats save happens.
+
+        return self.VCFs and len(self.VCFs) > 0

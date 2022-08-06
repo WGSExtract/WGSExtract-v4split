@@ -98,6 +98,8 @@ expected_time = {    # hours[1] * Minutes[1] * Seconds
     'ButtonMitoFASTA':       3 * 60,  # ## ButtonMitoVCF; samtools fasta
     'ButtonMitoBAM':         3 * 60,  # ## samtools view
     'ButtonMitoVCF':         3 * 60,  # ## bcftools mpileup, call
+    'ButtonSNPVCF':         45 * 60,  # ## bcftools mpileup, call for SNP VCF
+    'ButtonInDelVCF':       45 * 60,  # ## bcftools mpileup, call for InDels VCF
     'ButtonYandMT':          3 * 60,  # ## samtools view
     'ButtonYonly':           3 * 60,  # ## samtools view
     'CRAMtoBAM':            90 * 60,  # ## samtools cram to bam (1hr); samtools index (30min)
