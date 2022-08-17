@@ -22,7 +22,7 @@ update_installer_json() {   # $1 is the release track being worked on, $2 the js
   case $1 in
     Beta)  URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgWXXZqgJboyjZiP-/root/content'  ;;
     Alpha) URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgWSDD7co74_hPjUx/root/content'  ;;
-    Dev)   URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgWG2wfTjd0MLmcLj/root/content'  ;;
+    Dev)   URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgXIeihUDXO830utT/root/content'  ;;
   esac
   if [ -e "$2" ]; then
     tmpfile=$(mktemp)
@@ -161,7 +161,7 @@ fi
 echo
 echo 'Making full release from the trimmed development BOM (remove items we know we do not want)'
 lsbom dev.bom | grep -v "^./jre\|^./python\|^./cygwin64\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
-  | grep -v "^./jartools/gatk-package-4\|^./jartools/picard\|^./jartools/GenomeAnalysisTK.jar"\
+  | grep -v "^./jartools/gatk-package-4\|^./jartools/picard\|^./jartools/GenomeAnalysisTK.jar\|^./jartools/DISCVRSeq.jar"\
   | grep -v "^./reference/genomes/\|^./temp/\|.idea\|__pycache__\|DS_Store\|samtools.exe.stackdump" > dev_full.lst
   # Strip out content of temp/ but leave temp/; ditto for reference/genomes/
 

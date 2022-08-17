@@ -965,12 +965,12 @@ class BAMFile:
 
         The BAM Header is set from the reference genome by the alignment tool creating the BAM.  It is generally
         carried through in full when subsets of the BAM are made (e.g. unmapped BAM).  So you may get an answer here
-        even if only an unmapped BAM body content.  Header SQ records should be based only on the reference model and
+        even if only an unmapped BAM body.  Header SQ records should be based only on the reference model and
         not alignment content.
 
         Original, generic, major model naming comes from:
          hg if old style "chr22/chrM" sequence names, GRCh if numeric-only
-         19 if old style hg with Yoruba, 37 if build 37 model lengths, 38 if Build 38 model lengths
+         19 if old style hg with Yoruba, 37 if build 37 model lengths, 38 if Build 38 model lengths, ditto T2T 99
          Number of Sequence Names in the header is a good indicator of class and other model characteristics
         """
 
@@ -984,11 +984,11 @@ class BAMFile:
         self.SNCount = self.Header.count('@SQ\tSN:')   # Almost sufficient for an analysis model determination
         DEBUG(f"SN: {self.SNTypeC}, {self.SNTypeM}; SN#:{self.SNCount}")
 
-        # Possible header has been shortened if subset BAM file? So use only chr1, Y and X to check length
+        # Possible that header has been shortened if a subset BAM file? So only use chr1, Y and X to check length
         # If only MT or Unmapped (*) in header, then cannot tell RefGenome
         self.Build, self.RefMito = \
             (99, "Custom") if any(x in self.Header for x in ["LN:248387561", "LN:248387328", "LN:248387497",
-                        "LN:248415701", "LN:62456832", "LN:62460029", "LN:62480187", "LN:154343774", "LN:25843790",
+                        "LN:248415701", "LN+:62456832", "LN:62460029", "LN:62480187", "LN:154343774", "LN:25843790",
                         "LN:154259566", "LN:154259625", "LN:154269076", "LN:154349815", "LN:154434329"]) else \
             (38, "rCRS")   if any(x in self.Header for x in ["LN:248956422", "LN:57227415", "LN:156040895"]) else \
             (37, "rCRS")   if any(x in self.Header for x in ["LN:249250621", "LN:59373566", "LN:155270560"]) else \
@@ -1031,12 +1031,12 @@ class BAMFile:
             elif "LN:154259664" in self.Header:  # Must be plain CHM13 v0.9
                 self.Refgenome = self.RefgenomeNew = "T2Tv09"
             else:  # Think it is T2T / HPP build but cannot recognize Y or X length
-                pass
+                DEBUG(f'Unrecognized T2T model; no matching X or Y length in BAM to known models.')
         elif "SN:NC_007605" in self.Header and self.SNCount in [85, 86]:
             # hs37 class have SN:NC007605 (EBV in Numeric naming) sans human_g1k / GRCh37.primary_assembly models
             # human_1kg model is 84 and one less SN than hs37.fa.gz; hs37d5 is 86 and one more than hs37 (hs37d5 decoy)
             # So simply use hs37d5 for all three until we incorporate the M5 signature of the SQ field to refine amswer
-            self.Refgenome = "hs37d5" if "@SQ\tSN:hs37d5" in self.Header else "hs37"    # Todo handle human_1kg model
+            self.Refgenome = "hs37d5" if "@SQ\tSN:hs37d5" in self.Header else "hs37"
             self.RefgenomeNew = "1k37g"
         elif "SN:chrEBV" in self.Header and self.SNCount in [85, 298]:
             self.Refgenome = None     # 1KGenome analysis models in NCBI Genbank Archive or UCSC; but not handled yet
@@ -1076,8 +1076,8 @@ class BAMFile:
 
     def chrom_types_str(self):
         """
-        Create a string of comma-separated BAM SN components: Auto(somes), X, Y, Mito, etc.
-        Typical 30x WGS male BAM file would return: "Auto, X, Y, Mito, Unmap, Other" (dependent on language)
+        Create a string of comma-separated BAM SN components: Auto(somes), X, Y, Mito, etc of BAM / CRAM for stats
+        Typical 30x WGS male BAM file would return: "Auto, X, Y, Mito, Unmap, Other" (in English lang setting)
         """
         count = 0
         chrom_types_str = ""
@@ -1091,7 +1091,7 @@ class BAMFile:
         return chrom_types_str
 
     def refgenome_str(self):
-        """ Create string of ref genome, mito genome, and SN Count  """
+        """ Create string of ref genome, mito genome, and SN Count of BAM / CRAM for stats """
 
         if self.Refgenome:
             result = self.Refgenome
@@ -1109,7 +1109,7 @@ class BAMFile:
         return result
 
     def filestatus_str(self):
-        """ Create string of sorted, indexed and file size status """
+        """ Create string of sorted, indexed and file size status of BAM / CRAM for stats """
         result = ""
         #if self.Sorted:
         result += ", " if result else ""
@@ -1139,11 +1139,11 @@ class BAMFile:
 
     def check_for_bam_index(self):
         """ Marko's original BAM Index file exists check.  """
-        # todo need to add checks in OUT directory, if specified, as well. And add option to use in samtools calls if there
+        # todo need to add check in OUT directory, if set. And add option to use in samtools calls if located there
         self.Indexed = \
             (os.path.isfile(self.file_oFN + ".bai") or os.path.isfile(self.file_oFN + ".BAI")) if self.file_type == "BAM" else \
             (os.path.isfile(self.file_oFN + ".crai") or os.path.isfile(self.file_oFN + ".CRAI")) if self.file_type == "CRAM" else None
-        # todo seems case sensitive check is naive for case sensitive file systems. how does samtools handle?
+        # todo case sensitive check needed? how does samtools handle?
         return self.Indexed
 
     def realign_BAM_filename(self, new_refgenome):
@@ -1183,7 +1183,7 @@ class BAMFile:
         paired = self.ReadType == "Paired"
         # todo checking dates and sizes
 
-        # First check if names have already been set in this BAM class
+        # First check if names have been set in this BAM class already
         if self.R1fastq_FN and (not paired or self.R2fastq_FN):
             if os.path.exists(nativeOS(self.R1fastq_FN)) and (not paired or os.path.exists(nativeOS(self.R2fastq_FN))):
                 return True

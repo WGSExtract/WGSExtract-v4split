@@ -63,13 +63,22 @@ def button_exit():
     exit()
 
 
+def ask_vcfs_to_process():
+    initialdir = wgse.BAM.file_FP if wgse.BAM and wgse.BAM.file_FP else \
+                 wgse.outdir.FP if wgse.outdir and wgse.outdir.FP else ""
+    vcf_FNs = filedialog.askopenfilenames(parent=wgse.window, initialdir=initialdir,
+                    title=wgse.lang.i18n['SelectVCFFiles'],
+                    filetypes=[(wgse.lang.i18n['FrameVCFFiles'], (".vcf.gz",)),])
+    return vcf_FNs
+
+
 def ask_fastq_to_align():
     initialdir = wgse.BAM.file_FP if wgse.BAM and wgse.BAM.file_FP else \
                  wgse.outdir.FP if wgse.outdir and wgse.outdir.FP else ""
     fastq_FNs = filedialog.askopenfilenames(parent=wgse.window, initialdir=initialdir,
                     title=wgse.lang.i18n['SelectFASTQFiles'],
-                    filetypes=[(wgse.lang.i18n['FrameFASTQFiles'], (".fastq", ".fastq.gz", ".fq", ".fq.gz"))])
-    # Todo Plural form of askopenfilename() is not accepting asterisk and comma separator on MacOS.
+                    filetypes=[(wgse.lang.i18n['FrameFASTQFiles'], (".fastq", ".fastq.gz", ".fq", ".fq.gz")),])
+    # Todo Plural form of askopenfilename() is not accepting asterisk or comma separator on MacOS.
     if not fastq_FNs:      # User must have cancelled; simply return as nothing to do
         DEBUG("FASTQ File Selection Cancelled ...")   # Do nothing
         return ""        # Does not really matter
@@ -92,7 +101,7 @@ def ask_BAM_filename(new=False):
                  wgse.BAM.file_FP if wgse.BAM and wgse.BAM.file_FP else ""
     file_BS = filedialog.asksaveasfilename(parent=wgse.window, initialdir=initialdir,
                 title=wgse.lang.i18n['SpecifyBamFile'],
-                filetypes=((wgse.lang.i18n['BamFiles'], ("*.bam", "*.cram")),))
+                filetypes=((wgse.lang.i18n['BamFiles'], (".bam", ".cram")),))
     if not (file_BS and file_BS.endswith(tuple(required_ext)) and is_legal_path(file_BS)):
         wgse_message("error", 'BAMNameOrExtTitle', False, 'BAMNameOrExt')
         return ""
@@ -130,9 +139,10 @@ def update_action_buttons():
         bamSelectButton.configure(state="normal")       # For BAM / CRAM file selection; may be set from saved settings
         bamAlignButton.configure(state="normal")        # For FASTQ; can do Align, fastp, and fastqc as soon as output
         fastqFastpButton.configure(state="normal")      # directory is specified.  It will query for FASTQ files if
-        fastqFastqcButton.configure(state="normal")     # not from BAM when BAM specified.
+        fastqFastqcButton.configure(state="normal")     # not from BAM when BAM specified
+        VarQCButton.configure(state="normal")           # Can work off of user specified VCF; not just BAM one
         AnnotateVCFButton.configure(state="normal")     # Can work off of user specified VCF; not just BAM one
-        FilterVCFButton.configure(state="normal")       # Ditto above
+        FilterVCFButton.configure(state="normal")       # Can work off of user specified VCF; not just BAM one
 
     # ******************************************************
     # Todo *** Temporary until we implement the buttons ***
@@ -140,6 +150,7 @@ def update_action_buttons():
     # InDelVCFButton.grid_remove()
     CNVVCFButton.grid_remove()
     SVVCFButton.grid_remove()
+    # VarQCButton.grid_remove()
     # AnnotateVCFButton.grid_remove()
     # FilterVCFButton.grid_remove()
     # ******************************************************
@@ -152,7 +163,7 @@ def update_action_buttons():
     #   Disable buttons if data is not available (relies on Stats run)
     if wgse.BAM.chrom_types["A"] <= 1:
         autosomalFormatsButton.configure(state="disabled")
-        # SNPVCFButton.configure(state="disabled")
+        # SNPVCFButton.configure(state="disabled")      # Have Mito and Y VCF buttons; guess could allow for X only?
         # InDelVCFButton.configure(state="disabled")
         # CNVVCFButton.configure(state="disabled")
         # SVVCFButton.configure(state="disabled")
@@ -295,10 +306,14 @@ def set_BAM_window_settings():
     # Not necessarily just BAM frame buttons ...
     bamRealignButton.config(bg='red')
     bamAlignButton.config(bg='red')
-    # Todo Do not color if results file available or specific direction (CRAM to BAM)
+    # Todo Do not color if results file available or specific direction (e.g. CRAM to BAM)
     autosomalFormatsButton.config(bg='#ffb3fe')
     fastqFastqcButton.config(bg='#ffb3fe')
     bamConvertButton.config(bg='#ffb3fe')
+    SNPVCFButton.config(bg='#ffb3fe')
+    InDelVCFButton.config(bg='#ffb3fe')
+    CNVVCFButton.config(bg='#ffb3fe')
+    SVVCFButton.config(bg='#ffb3fe')
 
 
 def button_select_BAM_file():
@@ -310,7 +325,7 @@ def button_select_BAM_file():
                  wgse.outdir.oFP if wgse.outdir and wgse.outdir.oFP else ""
     BAM_FN = filedialog.askopenfilename(parent=wgse.window, initialdir=initialdir,
                 title=wgse.lang.i18n['SelectBamFile'],
-                filetypes=((wgse.lang.i18n['BamFiles'], ("*.bam", "*.cram", "*.sam")),))
+                filetypes=((wgse.lang.i18n['BamFiles'], (".bam", ".cram", ".sam")),))
     if BAM_FN:  # User selected new file name; so process it
         set_BAM_file(BAM_FN)
     else:       # User must have cancelled; simply return as nothing to do
@@ -829,6 +844,38 @@ def button_header_BAM():
     result_window_simple(wgse.BAM.file_FBS + " Header", wgse.BAM.Header, "header", True)
 
 
+def _adjust_mem_threads(file_size, file_type):
+    """
+    Mainly for adjusting the os_mem and os_threads for MacOS which has a limit of 256 open files per process.
+    samtools sort creates temporary files equal to 43.5% pf the amount of memory per thread.  But if that
+    memory size will create more than 256 temporary files, sort will fail. So adjust memory per thread
+    up and # of threads down, if needed, to keep the temporary files under 225.
+    """
+
+    os_mem = wgse.os_mem    # Reminder: not an integer but a string with M suffix
+    os_threads = wgse.os_threads
+
+    mpt = wgse.os_totmem // wgse.os_threads
+    min_mpt = int(2.3 * file_size * (2 if file_type == "CRAM" else 1) / 225)    # Minimum memory per thread
+    os_mem_des = str((min_mpt // 10 ** 8) * 100 if min_mpt > 10 ** 8 else (min_mpt // 10 ** 6)) + 'M'
+    DEBUG(f'*** Adjusting Mem for Sort: File Size: {file_size//10**9} GB, {file_type}, '
+          f'MemPerThr Start: {os_mem}, Desired: {os_mem_des}')
+    if wgse.os_plat == "Darwin" and mpt < min_mpt:
+        # We need to adjust the memory per thread upwards to prevent oo many temp files in sort
+
+        if os_threads == 1 or wgse.os_totmem < min_mpt:     # If at limits already, then cannot sort on MacOS
+            fs_str = str(round(file_size / 10 ** 9, 0))
+            wgse_message("error", "errNoMemMacOSTitle", True, wgse.lang.i18n["errNoMemMacOS"].replace("SIZE", fs_str))
+            return "", 0
+
+        os_mem = str((min_mpt // 10 ** 8) * 100 if min_mpt > 10 ** 8 else (min_mpt // 10 ** 6)) + 'M'
+        os_threads = wgse.os_totmem // min_mpt      # Guaranteed 1 or greater
+        DEBUG(f'UPDATED (Perf) Processors: {wgse.os_threads} to {os_threads}, '
+              f'Memory per thread: {wgse.os_mem} to {os_mem} for sort command')
+
+    return os_mem, os_threads
+
+
 def button_sort_BAM():
     """
         Recreate BAM in coordinate sorted format. This is an exception where generated data is put where the current
@@ -851,14 +898,19 @@ def button_sort_BAM():
         mainwindow_resume()
         return      # Check routine reports error if reference does not exist
 
-    # Samtools sort cannot accept a CRAM and have a reference genome specified so ...
+    os_mem, os_threads = _adjust_mem_threads(wgse.BAM.file_stats.st_size, wgse.BAM.file_type)
+    if os_threads == 0:         # Not enough memory to run samtools sort on MacOS; already reported the error
+        mainwindow_resume()
+        return
+
+    # Samtools sort cannot accept a CRAM and have a reference genome specified so view first and pipe to sort
     # Although not clear if --reference works on sort command; does not complain but does not seem to help
     #   samtools view | sort on CRAM is 374min (67min real) on i9 - 9900 with 40GB DRAM and NVMe SSD
-    #   samtools sort --reference on CRAM directly is 434m (119min read)
+    #   samtools sort --reference on CRAM directly is 434m (119min real)
     #   sort on BAM is 370min (45min real) (BAM made from CRAM earlier)
     commands = (
         f'{samtools} view -uh --no-PG {cram_opt} {bamfile} | '
-        f'  {samtools} sort -T {tempdir} -m {wgse.os_mem} -@ {wgse.os_threads} -o {out_qFN} \n'
+        f'  {samtools} sort -T {tempdir} -m {os_mem} -@ {os_threads} -o {out_qFN} \n'
     )
 
     run_bash_script("GenSortedBAM", commands)
@@ -1020,6 +1072,7 @@ def button_align_BAM(inRealign=False):
     else:
         bwa = wgse.bwax_qFN
         rg = '"@RG\\tID:1\\tSM:WGSE\\tLB:lb"'
+
     bgzip = wgse.bgzipx_qFN
     python = wgse.python3x_qFN
     progress = f'{wgse.prog_FP}progress.py'
@@ -1072,7 +1125,6 @@ def button_align_BAM(inRealign=False):
         return False
 
     # wgse.FASTQ = set_FASTQ_file(f1_oFN, f2_oFN)
-    fastq_size = os.path.getsize(f1_oFN) + (os.path.getsize(f2_oFN) if paired else 0) + 1  # for divide by zero
     if inRealign and wgse.BAM.Stats:        # Can cheat and use BAM file for needed FASTQ stats
         sequencer = wgse.BAM.Sequencer
         numsegs_flt = wgse.BAM.raw_segs_read
@@ -1081,6 +1133,9 @@ def button_align_BAM(inRealign=False):
         # Only need to process FASTQ if BAM does not already have (rough) info needed
         (sequencer, numsegs_flt, read_length) = process_FASTQ(f1_FN, paired)
     numsegs = int(round(numsegs_flt, 0))
+
+    fastq_size = os.path.getsize(f1_oFN) + (os.path.getsize(f2_oFN) if paired else 0) + 1  # for divide by zero
+    sort_mem, sort_cpus = _adjust_mem_threads(fastq_size, "BAM")
 
     # ---------------------------------------------------------------------------------------------------------------
     # Determine Ref Genome file to align too; refgen-liftover if realign; otherwise query user; make sure exists
@@ -1180,10 +1235,13 @@ def button_align_BAM(inRealign=False):
             )
             #   f'  2> >({python} {progress} - {numsegs} {debug_mode}) '
         elif aligner == "minimap2":
-            # For long read, go directly to making TrueBAM file (no cleanup step (c)). No index file either.
+            # For long read, go directly to making TrueBAM file (no cleanup step (c)). No ref index file either.
+            if sort_cpus == 0:  # Not enough memory for sort; simply return as already reported error
+                mainwindow_resume() if not inRealign else ""
+                return True
             commands = (
                 f'{minimap2} -ax map-ont -t {cpus} {refgen_quFN} {f1_quFN} |' 
-                f'  {samtools} sort -T {tempdir_qFN} -m {mem} -@ {cpus} -o {trueBAM_qFN} \n'
+                f'  {samtools} sort -T {tempdir_qFN} -m {sort_mem} -@ {sort_cpus} -o {trueBAM_qFN} \n'
                 f'{samtools} index {trueBAM_qFN} \n'
             )
         else:   # if aligner == "hisat2":
@@ -1201,9 +1259,14 @@ def button_align_BAM(inRealign=False):
     elif aligner == "bwa":        # Cleanup built into minimap alignment stage
         # Todo document why using view before fixmate. No CRAM here to require it.
         # f'{samtools} view -uh --no-PG {outd_rawalign_qFN} | '
+        if sort_cpus == 0:      # Not enough memory for sort; report error again as alignment puts out lots of messages
+            fs_str = str(round(fastq_size / 10 ** 9, 0))
+            wgse_message("error", "errNoMemMacOSTitle", True, wgse.lang.i18n["errNoMemMacOS"].replace("SIZE", fs_str))
+            mainwindow_resume() if not inRealign else ""
+            return False
         commands = (
           f'{samtools} fixmate -m -O bam -@ {cpus} {outd_rawalign_qFN} - |'
-          f'  {samtools} sort -T {tempdir_qFN} -m {mem} -@ {cpus} -o {outd_sorted_qFN} - \n'
+          f'  {samtools} sort -T {tempdir_qFN} -m {sort_mem} -@ {sort_cpus} -o {outd_sorted_qFN} - \n'
         )
         run_bash_script("AlignCleanup", commands)
         # Note that a coordinate sorted BAM can be smaller than a name or unsorted BAM. Maybe
@@ -1283,14 +1346,16 @@ def _name_from_FASTQ(fastq_file):
     """
     templates = ("_SA_L001_R1_001.fastq.gz", "_SA_L001_R2_001.fastq.gz",    # Dante Labs
                  "_1.fq.gz", "_2.fq.gz",                                    # Nebula Genomics
+                 ".1.fq.gz", ".2.fq.gz",                                    # Sequencing
                  "_R1.fastq.gz", "_R2.fastq.gz",                            # WGSE unmap
-                 ".fq.gz", ".fastq.gz" )                    # Simply remove the extension; maybe single-end?
+                 ".fq.gz", ".fastq.gz")                 # Simply remove the extension; maybe single-end?
+    # (note: ySeq does not supply FASTQs)
 
     for template in templates:
         if template in fastq_file:
-            return fastq_file.replace(template, "")    # Remove extension; possibly leaving an original BAM base name only
+            return fastq_file.replace(template, "")    # Remove exension; leaving a BAM base name only
 
-    # Error if get here; cannot simplify FASTQ file name even to remove common extension
+    # Error if get here; cannot simplify FASTQ file name to remove common extension
     return os.path.splitext(fastq_file)[0]
 
 
@@ -1432,6 +1497,36 @@ def button_fastqc_FASTQ():
     mainwindow_resume()
 
 
+def button_varqc_VCF():
+    """
+    Run the VariantQC java command (from DISCVRSeq) on the available FASTQ file(s).
+    Note that DISCVRSeq requires jre8 (as does Picard and GATK3;which are embedded in it)
+    """
+    wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
+
+    # If BAM set and we can find it's matching VCFs, lets assume those are what they want.  Otherwise, ask which ones.
+    found = wgse.BAM and wgse.BAM.find_VCFs()
+    return
+
+    '''
+    if found:       # Use found BAM FASTQ file(s)
+        
+    else:           # Else, ask user for FASTQ(s) to use
+        vcf_FNs = ask_vcfs_to_process()
+        f1_FN = fastqs[0] if len(fastqs) >= 1 else None
+        f2_FN = fastqs[1] if len(fastqs) == 2 else None
+        paired = True if f2_FN else False
+    '''
+
+    ''' Dante VCFs analysis:
+    c:/wgse/jre8/bin/java -jar C:/wgse/jartools_dev/DISCVRSeq.jar VariantQC -R hs37d5*gz \
+    -V:snp *snp.vcf.gz -V:indel *indel.vcf.gz -V:cnv *cnv.vcf.gz -V:sv *sv.vcf.gz -O bamname_VarQC.html
+    '''
+    ''' Nebula VCFs analysis:
+    
+    '''
+
+
 def button_igv_BAM():
     # {javaw} --module-path={igv}/lib -Xmx8g -@{igv}/igv.args -Dproduction=true -Djava.net.preferIPv4Stack=true -Dsun.java2d.noddraw=true --module=org.igv/org.broad.igv.ui.Main --batch=batch.xml
     # batch.xml:
@@ -1439,7 +1534,8 @@ def button_igv_BAM():
     #   genome hg38
     #   load 10687_bwa-mem_hg38_sorted.bam
     #   goto chr1:21,100,100-21,100,150
-    # Need to figure out how to specify our local indexed genome fasta files with annotations added; needs a json packaged file with gff it seems
+    # Need to figure out how to specify our local indexed genome fasta files with annotations added; needs a json packaged file in gff it seems.
+    # Biggest issue has been creating the "name" / "search" track files for a WGS that is a reasonable size.
     pass
 
 
@@ -1819,7 +1915,7 @@ def button_Annotate_BigYVCF():
     Special for handling FTDNA BigY VCF which comes uncompressed and with incorrect format.
     Must filter first to correct format before using bcftools annotation.
     """
-    pass
+    wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
     '''
     # IN DEVELOPMENT; Pseudo-code so far
     if zip compressed:      # FTDNA delivers a .zip file with the source VCF, a readme.txt and regions.bed file
@@ -2137,8 +2233,6 @@ minVCFSize = 50000
 
 
 def button_SNP_VCF():
-    # wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
-    # return
 
     bcftools = wgse.bcftoolsx_qFN
     tabix = wgse.tabixx_qFN
@@ -2167,8 +2261,6 @@ def button_SNP_VCF():
 
 
 def button_InDel_VCF():
-    # wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
-    # return
 
     bcftools = wgse.bcftoolsx_qFN
     tabix = wgse.tabixx_qFN
@@ -2485,7 +2577,7 @@ def mainwindow_setup():
     global yANDmtButton, yOnlyButton, yVCFButton
     global haplogroupYButton, haplogroupMtButton, exportUnmappedReadsButton
     global bamAlignButton, bamUnalignButton, fastqFastpButton, fastqFastqcButton
-    global SNPVCFButton, InDelVCFButton, CNVVCFButton, SVVCFButton, AnnotateVCFButton, FilterVCFButton
+    global SNPVCFButton, InDelVCFButton, CNVVCFButton, SVVCFButton, AnnotateVCFButton, FilterVCFButton, VarQCButton
     # Debug_MODE only buttons
     global wslbwaButton, runMicroParallelButton
 
@@ -2810,7 +2902,7 @@ def mainwindow_setup():
     fastqFastpButton = Button(fastqFrame, text=wgse.lang.i18n['Fastp'], font=font['14'],
                               command=button_fastp_FASTQ, state="disabled")
     fastqFastqcButton = Button(fastqFrame, text=wgse.lang.i18n['Fastqc'], font=font['14'],
-                              command=button_fastqc_FASTQ, state="disabled")
+                               command=button_fastqc_FASTQ, state="disabled")
 
     bamUnalignLabel.grid(row=0, column=0, padx=5, pady=2)
     bamUnalignButton.grid(row=0, column=2, padx=5, pady=2)
@@ -2847,7 +2939,10 @@ def mainwindow_setup():
     AnnotateVCFButton.grid(column=1, columnspan=2, row=1, padx=5, pady=2)
     FilterVCFButton = Button(vcfFrame, text=wgse.lang.i18n['GenerateVCFFilter'], font=font['14'],
                              command=button_filter_VCF, state="disabled")
-    FilterVCFButton.grid(column=3, columnspan=2, row=1, padx=5, pady=2)
+    FilterVCFButton.grid(column=3, row=1, padx=5, pady=2)
+    VarQCButton = Button(vcfFrame, text=wgse.lang.i18n['VariantQC'], font=font['14'],
+                         command=button_varqc_VCF, state="disabled")
+    VarQCButton.grid(column=4, row=1, padx=5, pady=2)
 
     # Todo "Add to" check box option so it does not create a newly named VCF but instead modifies in-place
 
@@ -2960,6 +3055,7 @@ def mainwindow_setup():
         InDelVCFButton,
         CNVVCFButton,
         SVVCFButton,
+        # VarQCButton,
         # AnnotateVCFButton,     # Not a typical action button. Always available unless outputdir not set.
         # FilterVCFButton,       # Not a typical action button. Always available unless outputdir not set.
         # DEBUG Tab

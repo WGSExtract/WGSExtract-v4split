@@ -5,16 +5,17 @@ Steps to make a release:
  "mklink /j link_name target_path" to make a junction; "dir" to tell you which type of link is used.
  Under linux, "find . -links +1" reports hardlinks whereas "ls -ls" will show softlinks.)
 
-A new version control system is in place.  The URL to each release ZIP archive created is stored in a version
- file which are themselves stored in the ZIP files created.  So you have to fake create the new online ZIP file
- and get its share URL, edit it into the appropriate JSON file, and then make the actual release. Catch22. Note
- that the share URL is to the actual file and not file name. So you can rename the share URL target file and the
+A new version control system is in place.  The URL to each ZIP archive is stored in a version file which are
+ themselves stored in the ZIP files created.  So you have to fake-create the new ZIP file and get its share URL,
+ edit it into the appropriate JSON file, and then make the actual release. Catch22. Note that the share URL is to
+ the actual file and not file name. So you can rename the target file and move it to a different folder and the
  URL will not change.
 
 A top level file (release.json) in the installer package ZIP archive contains the "selected" release track of
- either Beta, Alpha or Dev(eloper) to use.  It also stores the base URL to find the latest available release JSON
- file for each track; a combined file of the 6 possible packages to install. This base nor the URLs are no longer
- hardcoded into the installer.
+ either Beta, Alpha or Dev(eloper).  It also stores the base URL to find the latest available release JSON file
+ for each track; a combined file of the 6 possible packages to install. This base and the URLs to each of the
+ combo JSON files are stored in the make_release.sh file here. As it creates each release.json from scratch when
+ making each installer.
 
 Each of the six mutex ZIP archive packages are independently version controlled with their own JSON files included
  in their ZIP archive and the installed package.  The package jsons have a version number, date created, and the URL to

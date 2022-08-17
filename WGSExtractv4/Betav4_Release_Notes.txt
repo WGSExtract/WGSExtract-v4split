@@ -8,12 +8,17 @@ Releases are shown newest first and back to the initial **Beta v3 release of 15 
 ALPHA Version 4 release:
 (items with a dash ('-') are still being completed)
 
+# **xx Aug 2022 (4.36 Installer)
+- Added VariantQC (major component of DISCVRSeq.jar). Issues are bundles GATK3, Picard and many other tools to make it a 300 MB jar file (like GATK4).  Requires JRE8 (like GATK3 and Picard).  GATL3 and Picard are only 35 MB on their own. Don't need all that code and features but no way to unbundle; it appears.
+* Fix for MacOS using samtools sort. MacOS has a limit of 256 open files per process; which samtools sort regularly exceeds for large BAMs (100GB and larger). So we now adjust the amount of memory available per thread so less than 250 temp files will be created. Must corresponding drop the number of available threads. Potentially report error and do not do the sort if not enough memory available. Was mostly a problem with very large BAM / CRAM files on low memory Apple desktops.
+* Minor (bug) fixes; internal updates
+    * Changed Ubuntu JRE 17 install from -headless to full.  MultiQC required access to an X library only available in the desktop version even though GUI functions are never called.
+    * Slight cleanup of README file for clarity (per Facebook posts / complaints by Alex)
+    * Typo fixed in Library command (get_and_process_refgenomes) "(10) hg38 (ySeq)" which prevented hg38 from being processed after selecting
+
 # **7 Aug 2022** (4.36)
 * Filled in SNP and InDel buttons with standard code already used internally for microarray, y SNP, etc buttons.  Still have never seen bcftools generate an InDel though.  Know this is not correct code but part of the Developer release as we push forward.
-* Added VCF stats capability. Relying on bcftools stats for now (really need a bcftools idxstats capability but they do not store the info in the TBI file like the BAI; although near identical).
-
-* Minor (bug) fixes; internal updates
-    *
+- Added VCF stats capability. Relying on bcftools stats for now (really need a bcftools idxstats capability but they do not store the info in the TBI file like the BAI; although near identical).
 
 # **31 Jul 2022** (4.35)
 * Properly recognize human_g1k reference model BAMs now (call it hs37- for short). Human_g1k is already in the Library manager and delivered since v2. Just never usable. Invitae delivers sparse gene-panel tests in BAMs with this model. Old Nebula 0.4x tests used it also. Oddly, was already a selection in the pop-up reference model selector. So just more automatic in recognizing it and properly handling it everywhere internally.
@@ -26,7 +31,7 @@ ALPHA Version 4 release:
     * Changed returns to return/exit in zcommon and zinstall ; just in case called dircetly and not sourced. zcommon is sourced by WGSE scripts so return was fine
     * Modified install_or_upgrade function in zcommon.sh to handle Alpha release 4m/4.33 version.json files. 4.34/4n changed them to package.json and the internal naming so they could be merged.
     * Errantly had the check of valid $OSTYPE after first use. Moved up appropriately.
-    * Gave up on trying to fool the 4m release to autoupgrade to the new 4n release and installer. Asked people to overlay the new installer of 4n.
+    * Gave up on trying to fool the 4m release to autoupgrade to the new 4n release and installer. Asked people to overlay the new 4n installer on 4m to upgrade.
     * Moved make_release files into the scripts/ folder and thus part of the Installer archive (removed during installation still)
     * Moved Library* and scripts/*refgenomes.sh script files from Reference Library to Program package. Thus isolating all scripts into Installer or Program. And making the large reference library more stable and less prone to needing updates. As a result, changed the version number and date of the reference library back to reflect what just its content represents (instead of version 35 it is now 5).  Patches in installer code to handle this special case of version number regression.
     * Fixed introduced error. If RefLib redirected with a setting at installation then the default reference/ directory will not exist in the installation directory.  So delay reporting error of an unset or bad reference library until after trying to set default and restore saved settings.
@@ -81,7 +86,7 @@ ALPHA Version 4 release:
 * Improved recognition of sequence naming type by expanding list of accession types checked for and understood (both in the bamfile reference model determination code and the reference library installer shell script)
 * Reference library installer now more formalized.  Added Library.xxxx for each OS to make the call to the installation script.  Scripts and installer picks up if the reference library has been moved in the stored settings and adjusts accordingly (putting the new files there; previously scripts only worked on original installation directory location.) New Library* script calls the get_and_process_refgenomes to get to that function directly. Installer only calls now IF a new installation with no previous reference library.  get_and_process_refgenomes script is parameterized for EBI vs NIH install sources on call.  Modified to reprint menu on each loop iteration. So took out exit on ALL / First-9. Only (1) Exit will exit now. Moved the scripts from reflib/genomes to scripts/ installation directory. (Removes issue of scripts run stand-alone not knowing where the WGSE installation is.)  Removed requirement in code when setting new reference library for it to be already populated.  So user can set new location of reference library and then either move the directory and content OR rerun the installer to install the latest in the new location. get_reference_genomes.sh functionality moved into get_and_process_refgenomes.sh file. process_reference_genomes.sh modified to handle more model types properly (accession names, T2T).
 * As continuation of above (reference library formalization), moved microarray template files from program/ to reference/ library.  Split the release ZIP file into two.  Main program/ directory, (new) scripts/ and tag-along programs (haplogrep, yleaf and new FastQC). Then separate reference/ with its new Library* scripts and any additions in the scripts/ directory for this module. This new ZIP / reflib module is separately version tagged with a JSON file.
-- Split the yleaf, jartools, and fastqc releases out from the Program ZIP release / version file.  Update dicated by the jartools/version.json file.  Even though a change of any will likely cause some program/ python changes and an update there, the changes to these large blobs are infrequent.
+* Split the yleaf, jartools, and fastqc releases out from the Program ZIP release / version file.  Update dicated by the jartools/version.json file.  Even though a change of any will likely cause some program/ python changes and an update there, the changes to these large blobs are infrequent.
 * Udpated Windows cygwin64 bioinformatic tools to the latest (samtools 1.15.1)
 
 * Minor (bug) fixes; internal updates:

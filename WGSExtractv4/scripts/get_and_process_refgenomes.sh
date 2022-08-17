@@ -187,7 +187,7 @@ select rg in "${option[@]}"; do
       ${curlx} -o hs38DH.fa 'ftp://ftp-trace.ncbi.nih.gov/1000genomes/ftp/technical/reference/GRCh38_reference_genome/GRCh38_full_analysis_set_plus_decoy_hla.fa'
       [ -f hs38DH.fa ] && ${bashx} "$process_refgenomes" hs38DH.fa
       ;;
-    "hg38 (yseq)")
+    "hg38 (ySeq)")
       echo "Downloading and Processing hg38 (UCSC) (used by ySeq)"
       [ -f hg38.fa.gz ] && rm -f hg38.fa.gz
       ${curlx} -o hg38.fa.gz 'ftp://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz'

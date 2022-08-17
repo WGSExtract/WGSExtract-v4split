@@ -98,8 +98,8 @@ expected_time = {    # hours[1] * Minutes[1] * Seconds
     'ButtonMitoFASTA':       3 * 60,  # ## ButtonMitoVCF; samtools fasta
     'ButtonMitoBAM':         3 * 60,  # ## samtools view
     'ButtonMitoVCF':         3 * 60,  # ## bcftools mpileup, call
-    'ButtonSNPVCF':         45 * 60,  # ## bcftools mpileup, call for SNP VCF
-    'ButtonInDelVCF':       45 * 60,  # ## bcftools mpileup, call for InDels VCF
+    'ButtonSNPVCF':        150 * 60,  # ## bcftools mpileup, call for SNP VCF over whole genome
+    'ButtonInDelVCF':      150 * 60,  # ## bcftools mpileup, call for InDels VCF over whole genome
     'ButtonYandMT':          3 * 60,  # ## samtools view
     'ButtonYonly':           3 * 60,  # ## samtools view
     'CRAMtoBAM':            90 * 60,  # ## samtools cram to bam (1hr); samtools index (30min)
@@ -260,7 +260,8 @@ os_arch     = None  # type: [str]  # OS CPU architecture (x86_64 / AMD64, arm64 
 os_slash    = None  # type: [str]  # OS Platform file path slash (forward or backward)
 os_batch_FS = None  # type: [str]  # OS Platform batch file suffix (.bat or .sh)
 os_threads  = 1     #              # OS Platform number of virtual processors; will set later but default is 1 until set
-os_mem      = "100M"               # OS Platform amount of memory per thread available (overriden later)
+os_totmem   = 10**9                # OS Platform Total available memory for large job use (less 5%)
+os_mem      = "100M"               # OS Platform amount of memory per thread available (overriden later) (string)
 os_pid      = 0     #              # OS Process ID of this run; just set to 1000 till read to get the type
 
 # from Typing import Optional
@@ -359,7 +360,7 @@ def init(top_level=False):
     # Globals we want to access from in here
     global DEBUG_MODE, wsl_bwa_patch                        # Some universal settings
     global tempf, lang, outdir, reflib, window, BAM         # Some universal classes
-    global os_plat, os_arch, os_slash, os_batch_FS, os_threads, os_mem, os_pid
+    global os_plat, os_arch, os_slash, os_batch_FS, os_threads, os_totmem, os_mem, os_pid
     global User_oFP, debugset_oFN, wgseset_oFN, wslbwa_oFN  # , langset_oFN
     global prog_oFP, prog_FP, language_oFN, image_oFP, dnaImage, icon_oFP
     global install_FP, install_oFP
@@ -384,13 +385,13 @@ def init(top_level=False):
         # cpu_count always returns total cores. But Apple M1 has Performance and Efficiency cores. Do not want to
         #  parallize onto Efficiency cores. (Samtools sends OS into thrashing mode on Efficiency cores)
         perfcpus = simple_command(['sysctl', '-n', 'hw.perflevel0.logicalcpu'])
-        if perfcpus and perfcpus.isdigit():
+        if perfcpus and perfcpus.isdigit() and int(perfcpus) < os_threads:
             os_threads = int(perfcpus)
 
-    os_memperthr = 0.9 * psutil.virtual_memory().available / os_threads  # Mainly for samtools sort; 10% less avail mem
-    # Get a nice floor (round down) per 100+ million bytes of memory; hopefully over 1GB
-    os_mem = str(int((os_memperthr // 10 ** 8) * 100)) + 'M' if os_memperthr > 10 ** 8 else \
-        str(int(os_memperthr // 10 ** 6)) + 'M'
+    os_totmem = int(0.95 * psutil.virtual_memory().available)
+    mpt = os_totmem // os_threads  # Mainly for samtools sort; per thread
+    # Get a nice floor (round down) per 100+ million bytes of memory if over 100 million; hopefully over 1GB
+    os_mem = str((mpt // 10 ** 8) * 100 if mpt > 10 ** 8 else (mpt // 10 ** 6)) + 'M'
 
     os_pid = os.getpid()  # Will use to create a unique area in the Temp directory for our run
 
