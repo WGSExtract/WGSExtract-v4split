@@ -213,14 +213,20 @@ for file in "${file_list[@]}" ; do
     # SN Count (whole DICT), Primary SN count (just chromosomes and mito), Y chromosome count, Mitochondria count
     declare -i snct pcnt ycnt mcnt
 
+    # ISSUE: How to best sort primary / chromosomes to get matching build ID's?  Sort on SN before - like done now?
+    #   But different naming has different order and so different md5p. Sort by LN and get alt contigs interspersed?
+    #   Cannot rely on M5 field existing. Leave as sort on SN before extracting primary chrosomes. And live with fact
+    #   that different SN name models will have different md5p (chromosome only M5 signatures) due to sort order diff.
+    #   Or maybe a sort natural on LN field instead of SN, if can be done in BASH and Python the same, would work?
+
     # Throw out DICT first line, take only columns 2 to 4, upcase and sort. Store temporarily. This is the key file.
     tail -n +2 "$filed.dict" | cut -f2-4 | awk '{print toupper($0)}' | sort -d > "$filed.tmp"
     # =sort -V would be optimal when manually viewing the result; but -V is not portable (GNU Util only)
 
+    # DO NOT sort again below; original sort is based on the SN field. So md5f changes if you sort again
     md5b=$(cut -f1-2 < "$filed.tmp" | md5sum | cut -d' ' -f1)     # MD5Sum BAM   (SN, LN)
     md5c=$(cut -f1-3 < "$filed.tmp" | md5sum | cut -d' ' -f1)     # MD5Sum CRAM  (SN, LN, MD)
     md5f=$(cut -f2-3 < "$filed.tmp" | md5sum | cut -d' ' -f1)     # MD5Sum FASTA (    LN, MD)
-    # DO NOT sort in the above; original sort is based on the SN field. So md5f changes if you sort again
 
     # Smallest Analysis model is 84 SN entries; if less than likely an error (24/25 is exception for t2t)
     snct=$(wc -l < "$filed.tmp")                      # True SN count
@@ -235,33 +241,35 @@ for file in "${file_list[@]}" ; do
     # Used to find just the primary chromosomes. In lieu of using only SNs which may be non-standard
     # Note: some alt contigs have the same length as the chromosomes so must use a second filter based on name anyway
     # Build   15/(33)        16/34         17/35         18/36         19/37        (20)/38     hg01243 v3    chm13 v0.9    chm13 v1.1    chm13 v1.0 (chm13 v0.7 X, hg002 v2 XY, hg002 v2.7 XY)
-    chrl="LN:245203898\|LN:246127941\|LN:245522847\|LN:247249719\|LN:249250621\|LN:248956422\|LN:248415701\|LN:248387561\|LN:248387328\|LN:248387497"    # chr1
-    chrl+="\|LN:243315028\|LN:243615958\|LN:243018229\|LN:242951149\|LN:243199373\|LN:242193529\|LN:242509959\|LN:242696759\|LN:242696752\|LN:242696747" # chr2
-    chrl+="\|LN:199411731\|LN:199344050\|LN:199505740\|LN:199501827\|LN:198022430\|LN:198295559\|LN:200717518\|LN:201106621\|LN:201105948\|LN:201106605" # chr3
-    chrl+="\|LN:191610523\|LN:191731959\|LN:191411218\|LN:191273063\|LN:191154276\|LN:190214555\|LN:193408891\|LN:193575384\|LN:193574945\|LN:193575430" # chr4
-    chrl+="\|LN:180967295\|LN:181034922\|LN:180857866\|LN:180857866\|LN:180915260\|LN:181538259\|LN:182049998\|LN:182045443\|LN:182045439\|LN:182045437" # chr5
-    chrl+="\|LN:170740541\|LN:170914576\|LN:170975699\|LN:170899992\|LN:171115067\|LN:170805979\|LN:171893897\|LN:172126875\|LN:172126628\|LN:172126870" # chr6
-    chrl+="\|LN:158431299\|LN:158545518\|LN:158628139\|LN:158821424\|LN:159138663\|LN:159345973\|LN:160394084\|LN:160567465\|LN:160567428\|LN:160567423" # chr7
-    chrl+="\|LN:145908738\|LN:146308819\|LN:146274826\|LN:146274826\|LN:146364022\|LN:145138636\|LN:146097661\|LN:146259347\|LN:146259331\|LN:146259322" # chr8
-    chrl+="\|LN:134505819\|LN:136372045\|LN:138429268\|LN:140273252\|LN:141213431\|LN:138394717\|LN:149697505\|LN:150617238\|LN:150617247\|LN:150617274" # chr9
-    chrl+="\|LN:135480874\|LN:135037215\|LN:135413628\|LN:135374737\|LN:135534747\|LN:133797422\|LN:134341430\|LN:134758139\|LN:134758134\|LN:134758122" # chr10
-    chrl+="\|LN:134978784\|LN:134482954\|LN:134452384\|LN:134452384\|LN:135006516\|LN:135086622\|LN:134654341\|LN:135129789\|LN:135127769\|LN:135127772" # chr11
-    chrl+="\|LN:133464434\|LN:132078379\|LN:132449811\|LN:132349534\|LN:133851895\|LN:133275309\|LN:133439878\|LN:133324792\|LN:133324548\|LN:133324781" # chr12
-    chrl+="\|LN:114151656\|LN:113042980\|LN:114142980\|LN:114142980\|LN:115169878\|LN:114364328\|LN:113815969\|LN:114240132\|LN:113566686\|LN:114240146" # chr13
-    chrl+="\|LN:105311216\|LN:105311216\|LN:106368585\|LN:106368585\|LN:107349540\|LN:107043718\|LN:100860689\|LN:101219190\|LN:101161492\|LN:101219177" # chr14
-    chrl+="\|LN:100114055\|LN:100256656\|LN:100338915\|LN:100338915\|LN:102531392\|LN:101991189\|LN:99808683\|LN:100338336\|LN:99753195\|LN:100338308"   # chr15
-    chrl+="\|LN:89995999\|LN:90041932\|LN:88827254\|LN:88827254\|LN:90354753\|LN:90338345\|LN:96296229\|LN:96330509\|LN:96330374\|LN:96330493"           # chr16
-    chrl+="\|LN:81691216\|LN:81860266\|LN:78774742\|LN:78774742\|LN:81195210\|LN:83257441\|LN:83946371\|LN:84277212\|LN:84276897\|LN:84277185"           # chr17
-    chrl+="\|LN:77753510\|LN:76115139\|LN:76117153\|LN:76117153\|LN:78077248\|LN:80373285\|LN:80696073\|LN:80537682\|LN:80542538\|LN:80542536"           # chr18
-    chrl+="\|LN:63790860\|LN:63811651\|LN:63811651\|LN:63811651\|LN:59128983\|LN:58617616\|LN:61612450\|LN:61707413\|LN:61707364\|LN:61707359"           # chr19
-    chrl+="\|LN:63644868\|LN:63741868\|LN:62435964\|LN:62435964\|LN:63025520\|LN:64444167\|LN:67262993\|LN:66210261\|LN:66210255\|LN:66210247"           # chr20
-    chrl+="\|LN:46976537\|LN:46976097\|LN:46944323\|LN:46944323\|LN:48129895\|LN:46709983\|LN:44996062\|LN:45827694\|LN:45090682\|LN:45827691"           # chr21
-    chrl+="\|LN:49476972\|LN:49396972\|LN:49554710\|LN:49691432\|LN:51304566\|LN:50818468\|LN:51228122\|LN:51353916\|LN:51324926\|LN:51353906"           # chr22
-    chrl+="\|LN:152634166\|LN:153692391\|LN:154824264\|LN:154913754\|LN:155270560\|LN:156040895\|LN:154343774\|LN:154259664\|LN:154259566\|LN:154259625\|LN:154269076\|LN:154349815\|LN:154434329" # chrX
+    chr1="LN:245203898\|LN:246127941\|LN:245522847\|LN:247249719\|LN:249250621\|LN:248956422\|LN:248415701\|LN:248387561\|LN:248387328\|LN:248387497"    # chr1
+    chr2="LN:243315028\|LN:243615958\|LN:243018229\|LN:242951149\|LN:243199373\|LN:242193529\|LN:242509959\|LN:242696759\|LN:242696752\|LN:242696747" # chr2
+    chr3="LN:199411731\|LN:199344050\|LN:199505740\|LN:199501827\|LN:198022430\|LN:198295559\|LN:200717518\|LN:201106621\|LN:201105948\|LN:201106605" # chr3
+    chr4="LN:191610523\|LN:191731959\|LN:191411218\|LN:191273063\|LN:191154276\|LN:190214555\|LN:193408891\|LN:193575384\|LN:193574945\|LN:193575430" # chr4
+    chr5="LN:180967295\|LN:181034922\|LN:180857866\|LN:180857866\|LN:180915260\|LN:181538259\|LN:182049998\|LN:182045443\|LN:182045439\|LN:182045437" # chr5
+    chr6="LN:170740541\|LN:170914576\|LN:170975699\|LN:170899992\|LN:171115067\|LN:170805979\|LN:171893897\|LN:172126875\|LN:172126628\|LN:172126870" # chr6
+    chr7="LN:158431299\|LN:158545518\|LN:158628139\|LN:158821424\|LN:159138663\|LN:159345973\|LN:160394084\|LN:160567465\|LN:160567428\|LN:160567423" # chr7
+    chr8="LN:145908738\|LN:146308819\|LN:146274826\|LN:146274826\|LN:146364022\|LN:145138636\|LN:146097661\|LN:146259347\|LN:146259331\|LN:146259322" # chr8
+    chr9="LN:134505819\|LN:136372045\|LN:138429268\|LN:140273252\|LN:141213431\|LN:138394717\|LN:149697505\|LN:150617238\|LN:150617247\|LN:150617274" # chr9
+    chr10="LN:135480874\|LN:135037215\|LN:135413628\|LN:135374737\|LN:135534747\|LN:133797422\|LN:134341430\|LN:134758139\|LN:134758134\|LN:134758122" # chr10
+    chr11="LN:134978784\|LN:134482954\|LN:134452384\|LN:134452384\|LN:135006516\|LN:135086622\|LN:134654341\|LN:135129789\|LN:135127769\|LN:135127772" # chr11
+    chr12="LN:133464434\|LN:132078379\|LN:132449811\|LN:132349534\|LN:133851895\|LN:133275309\|LN:133439878\|LN:133324792\|LN:133324548\|LN:133324781" # chr12
+    chr13="LN:114151656\|LN:113042980\|LN:114142980\|LN:114142980\|LN:115169878\|LN:114364328\|LN:113815969\|LN:114240132\|LN:113566686\|LN:114240146" # chr13
+    chr14="LN:105311216\|LN:105311216\|LN:106368585\|LN:106368585\|LN:107349540\|LN:107043718\|LN:100860689\|LN:101219190\|LN:101161492\|LN:101219177" # chr14
+    chr15="LN:100114055\|LN:100256656\|LN:100338915\|LN:100338915\|LN:102531392\|LN:101991189\|LN:99808683\|LN:100338336\|LN:99753195\|LN:100338308"   # chr15
+    chr16="LN:89995999\|LN:90041932\|LN:88827254\|LN:88827254\|LN:90354753\|LN:90338345\|LN:96296229\|LN:96330509\|LN:96330374\|LN:96330493"           # chr16
+    chr17="LN:81691216\|LN:81860266\|LN:78774742\|LN:78774742\|LN:81195210\|LN:83257441\|LN:83946371\|LN:84277212\|LN:84276897\|LN:84277185"           # chr17
+    chr18="LN:77753510\|LN:76115139\|LN:76117153\|LN:76117153\|LN:78077248\|LN:80373285\|LN:80696073\|LN:80537682\|LN:80542538\|LN:80542536"           # chr18
+    chr19="LN:63790860\|LN:63811651\|LN:63811651\|LN:63811651\|LN:59128983\|LN:58617616\|LN:61612450\|LN:61707413\|LN:61707364\|LN:61707359"           # chr19
+    chr20="LN:63644868\|LN:63741868\|LN:62435964\|LN:62435964\|LN:63025520\|LN:64444167\|LN:67262993\|LN:66210261\|LN:66210255\|LN:66210247"           # chr20
+    chr21="LN:46976537\|LN:46976097\|LN:46944323\|LN:46944323\|LN:48129895\|LN:46709983\|LN:44996062\|LN:45827694\|LN:45090682\|LN:45827691"           # chr21
+    chr22="LN:49476972\|LN:49396972\|LN:49554710\|LN:49691432\|LN:51304566\|LN:50818468\|LN:51228122\|LN:51353916\|LN:51324926\|LN:51353906"           # chr22
+    chrx="LN:152634166\|LN:153692391\|LN:154824264\|LN:154913754\|LN:155270560\|LN:156040895\|LN:154343774\|LN:154259664\|LN:154259566\|LN:154259625\|LN:154269076\|LN:154349815\|LN:154434329" # chrX
     chry="LN:50961097\|LN:50286555\|LN:57701691\|LN:57772954\|LN:59373566\|LN:57227415\|LN:62480187\|LN:62456832\|LN:62460029"                           # chrY (no CHM13 entries)
-    chrl+="\|${chry}"
+    # Need separate chrn / chry later so defined separate variable first before adding to chrl here
+    chrl="${chr1}\|${chr2}\|${chr3}\|${chr4}\|${chr5}\|${chr6}\|${chr7}\|${chr8}\|${chr9}\|${chr10}\|${chr11}\|${chr12}\|${chr13}"
+    chrl+="\|${chr14}\|${chr15}\|${chr16}\|${chr17}\|${chr18}\|${chr19}\|${chr20}\|${chr21}\|${chr22}\|${chrx}\|${chry}"
 
-    # Some alt contigs have same length as a chromosome; so further refine selection by known primary entry SNs
+    # Some alt contigs have same length as a chromosome; so further refine selection by known primary entry SNs (prefix)
     chrsnhg="SN:CHR[1-9XY]\>\|SN:CHR1[0-9]\>\|SN:CHR2[0-2]\>\|SN:CHRX_V0.7"  # HGP naming (special CHM13 v0.7)
     chrsneb="SN:[1-9XY]\>\|SN:1[0-9]\>\|SN:2[012]\>"                         # EBI naming
     chrsngb="CM0006\|SN:NC_0000[0-2][0-9]\|CP0682[567]\|CP08656[89]\|CM0349[567]\|SN:CHR[XY]_HG002"    # Accession
@@ -272,12 +280,7 @@ for file in "${file_list[@]}" ; do
     # Capture Primary (Chromosomes) key stats
     # <<< here-document with variables is not working in subsetted cygwin64 of Win10; so use temp file instead
     #primary=$(grep -w -e "$chrs" "$filed.tmp" | grep -e "$chrsn") 	# Length is not enough; need to then filter by SN
-    # ISSUE: How to best sort primary / chromosomes to get matching build ID's?  Sort on SN before - like done now -
-    #   and different naming has different order and so different md5p. Sort by LN and get alt contigs interspersed.
-    #   Cannot rely on M5 field. So simply leave as sort on SN before extracting primary chrosomes. And live with fact
-    #   that different SN name models will have different md5p (chromosome only M5 signatures) due to sort order diff.
-    #   But maybe a sort natural on LN field in middle instead of SN, if can be done in BASH and Python, would work?
-    # Do NOT sort again below; keep same order as original sort in whole DICT for md5 variables above.
+    # Do NOT sort again below; keep same order as original sort in whole DICT for md5 variables.
     grep -w -e "$chrl" "$filed.tmp" | grep -e "$chrsn"  > "$filed.ptmp"  # Need to filter by LN then SN also
 
     pcnt=$(wc -l < "$filed.ptmp")
@@ -435,15 +438,15 @@ if "$wholedir"; then
   echo "Entries: " $(wc -l "${sumFPB}.csv")
   cut -f2    "${sumFPB}.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2}'> "${sumFPB}_uniq_build.csv"
   echo "Entries: " $(wc -l "${sumFPB}_uniq_build.csv")
-  cut -f8    "${sumFPB}.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2}'> "${sumFPB}_uniq_ChrLNM5.csv"
+  cut -f7    "${sumFPB}.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2}'> "${sumFPB}_uniq_ChrLNM5.csv"
   echo "Entries: " $(wc -l "${sumFPB}_uniq_ChrLNM5.csv")
   cut -f3    "${sumFPB}.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2}'> "${sumFPB}_uniq_SNcnt.csv"
   echo "Entries: " $(wc -l "${sumFPB}_uniq_SNcnt.csv")
   # For convenience, create a table of all SNs in all FASTA's in the specified directory
-  grep "SN:" "$1"/*dict | sort --key=3.4bn,3 -k4.4b,4 -k2.4b,2 > "${sumFPB}_dict.csv"
+  grep -v "^@HD" "$1"/*dict | cut -f2- | sort --key=2.4brn,2 -k3.4b,3 -k1.4b,1 > "${sumFPB}_dict.csv"
   echo "Entries: " $(wc -l "${sumFPB}_dict.csv")
-  cut -f2-4 "${sumFPB}_dict.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2,$3,$4}'> "${sumFPB}_dict_uniq_SNLNM5.csv"
+  cut -f1-3 "${sumFPB}_dict.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2,$3,$4}'> "${sumFPB}_dict_uniq_SNLNM5.csv"
   echo "Entries: " $(wc -l "${sumFPB}_dict_uniq_SNLNM5.csv")
-  cut -f3-4 "${sumFPB}_dict.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2,$3}'> "${sumFPB}_dict_uniq_LNM5.csv"
+  cut -f2-3 "${sumFPB}_dict.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2,$3}'> "${sumFPB}_dict_uniq_LNM5.csv"
   echo "Entries: " $(wc -l "${sumFPB}_dict_uniq_LNM5.csv")
 fi

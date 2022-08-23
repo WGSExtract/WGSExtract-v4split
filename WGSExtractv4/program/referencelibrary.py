@@ -113,7 +113,9 @@ class ReferenceLibrary:
         self.FB = os.path.basename(dir_FP[:-1])  # Trick; remove trailing slash so basename returns directory name
 
         self.liftover_chain_oFN = f'{self.oFP}hg38ToHg19.over.chain.gz'
-        # Todo have chain files for T2T; can we make microarray work by creating T2T templates then liftover result?
+        # Todo have chain files for T2T; can we make microarray work by creating T2T chain files then liftover result?
+
+        # self.snlookup =
 
         DEBUG(f'New Reflib Directory: {self.FP}')
 

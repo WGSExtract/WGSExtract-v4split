@@ -153,9 +153,9 @@ parallelBAM = {
 
 # Same order as Valid Chromosomes; numbers originally from James Kane via GATK CallableLoci.
 # https://docs.google.com/spreadsheets/d/1S3a69mxHeiwRb2l3s_uyFK5KGjHhL9Qv1odObJBgOdQ/view#gid=477598766
-# Now from own scan tool to generate from the reference model directly (countingNs.py).
-# Confirmed no N's in T2T models but minor variances in major builds except 1K hs38 >> 3 mil.
-# So updated numbers that were different from GATK CallableLoci.
+# Now from our own scan tool that generates from the reference model directly (countingNs.py).
+# So refined original numbers that were different from GATK CallableLoci use by James.
+# Confirmed no N's in T2T models but minor variances in major builds except 1K hs38 >> 3 mil more.
 # Note: override chrM which actually has 1. Causes breadth of coverage to become 100.01%
 # Todo nadjust for major AND minor class (hs38 has 12 million more N's than the others)
 nadjust = {
@@ -181,9 +181,9 @@ nadjust = {
          "22": 14840121, "X": 3855000, "Y": 34789037, "M": 0}
 }
 
-# Stored sequence lengths for major builds (guaranteed identical)
+# Stored primary sequence lengths for major builds (guaranteed identical)
 # Todo change to file read in for seed; updated by ref library installs
-builds = {
+seqlen = {
     "ids": [ 36, 37, 38, 99 ],
     "1": [ 247249719, 249250621, 248956422, 248387328 ], 
     "2": [ 241251241, 241291271, 241291221, 241291252 ],
@@ -196,7 +196,7 @@ builds = {
     "9": [ 141271251, 141211231, 131291211, 151211247 ],
     "10": [ 131271231, 131231241, 131291221, 131251234 ],
     "11": [ 131251281, 131201211, 131281221, 131221269 ],
-    "12": [ 131241231, 131251291, 131271201, 131221248],
+    "12": [ 131241231, 131251291, 131271201, 131221248 ],
     "13": [ 111241281, 111261271, 111261221, 111261286 ],
     "14": [ ],
     "15": [ ],
@@ -211,6 +211,37 @@ builds = {
     "Y": [ ],
     "M": [ ]
 }
+
+# Stored primary Sequence Names for major reference models (non GRCh numeric and UCSC "chr1" style); no versions
+seqnam = {
+    "ids": ["RefSeq", "GenBank", "T2T CHM13", "T2T HG01243"],
+    "1": ["NC_000001", "CM000663", "CP068277", "CM034951"],
+    "2": ["NC_000002", "CM000664", "CP068276", "CM034952"],
+    "3": ["NC_000003", "CM000665", "CP068275", "CM034953"],
+    "4": [191271261, 191251271, 191211251, 191271245],
+    "5": [181251261, 181211261, 181231251, 181241239],
+    "6": [171291291, 171211261, 171201271, 171221228],
+    "7": [151221221, 151231261, 151241271, 161261228],
+    "8": [141271221, 141261221, 141231231, 141251231],
+    "9": [141271251, 141211231, 131291211, 151211247],
+    "10": [131271231, 131231241, 131291221, 131251234],
+    "11": [131251281, 131201211, 131281221, 131221269],
+    "12": [131241231, 131251291, 131271201, 131221248],
+    "13": [111241281, 111261271, 111261221, 111261286],
+    "14": [],
+    "15": [],
+    "16": [],
+    "17": [],
+    "18": [],
+    "19": [],
+    "20": [],
+    "21": [],
+    "22": [],
+    "X": [],
+    "Y": [],
+    "M": []
+}
+
 
 # Templates for sequencer ID's used in SN field of BAMs and @seqIDD of FASTQs; see http://bit.ly/2TfoAP2
 # relying on "ordered Dict" (Python 3.7 and later)
@@ -542,7 +573,7 @@ def init(top_level=False):
         bwax_qFN      = f'"{samtools_FP}bwa"'
         bwamem2x_qFN  = f'"{samtools_FP}bwamem2"'
         #minimap2x_qFN  = f'"{samtools_FP}minimap2"'
-        #fastpx_qFN   = f'"{samtools_FP}fastp"'
+        #fastpx_qFN   = f'"{samtools_FP}fastp"'         # Make sure to enable in fastp button as well
         fastqcx_qFN = f'"{install_FP}FastQC/FastQC.jar"'
     else:  # All others (Unix, Linux) are simply found in path; quotes not needed but keep for consistency
         python3_FP    = ''

@@ -844,34 +844,56 @@ def button_header_BAM():
     result_window_simple(wgse.BAM.file_FBS + " Header", wgse.BAM.Header, "header", True)
 
 
-def _adjust_mem_threads(file_size, file_type):
+def _adjust_mem_threads(file_size, file_type, sort_type):
     """
     Mainly for adjusting the os_mem and os_threads for MacOS which has a limit of 256 open files per process.
-    samtools sort creates temporary files equal to 43.5% pf the amount of memory per thread.  But if that
+    samtools sort creates temporary files equal to 1/2.3 pf the amount of memory per thread.  But if that
     memory size will create more than 256 temporary files, sort will fail. So adjust memory per thread
-    up and # of threads down, if needed, to keep the temporary files under 225.
+    up and # of threads down, as needed, to keep the temporary files under 225. Multiplier is based on BAM file
+    size.  Adjust if CRAM file size given.  Name sort is ~50% larger total temp files than coordinate sort.
     """
 
-    os_mem = wgse.os_mem    # Reminder: not an integer but a string with M suffix
-    os_threads = wgse.os_threads
+    DEBUG(f'In Adjust_Mem for Sort with File Size: {file_size // 10 ** 9} GB, {file_type}, "{sort_type}" Sort:')
 
-    mpt = wgse.os_totmem // wgse.os_threads
-    min_mpt = int(2.3 * file_size * (2 if file_type == "CRAM" else 1) / 225)    # Minimum memory per thread
-    os_mem_des = str((min_mpt // 10 ** 8) * 100 if min_mpt > 10 ** 8 else (min_mpt // 10 ** 6)) + 'M'
-    DEBUG(f'*** Adjusting Mem for Sort: File Size: {file_size//10**9} GB, {file_type}, '
-          f'MemPerThr Start: {os_mem}, Desired: {os_mem_des}')
+    temp_mult = 2.3         # If memory per thread is x, then actual temp file size per thread is x/2.3
+    cram_mult = 1.95 if file_type == "CRAM" else 1       # Adjust file size to BAM normalized
+    name_mult = 1.45 if sort_type == "Name" else 1       # Name sorting needs more temp file space
+    files_max  = 240         # Officially, for MacOS, it is 256 open files.  Drop lower to be safe
+
+    # Let user know how much free file space we need; giving them a chance to make it available
+    app = f'{sort_type} Sort'
+    tempsize = str(int(file_size * cram_mult * name_mult / 10**9))
+    outsize = str(int(file_size * cram_mult / 10**9))
+    message = wgse.lang.i18n["infoFreeSpace"].replace("{{APP}}", app).replace("{{SIZE}}", tempsize)
+    message = message.replace("{{FINAL}}", outsize)
+    wgse_message("info", "infoFreeSpaceTitle", True, message)
+
+    mpt = wgse.os_totmem // wgse.os_threads     # Current setting from program startup (os_mem as integer)
+    min_mpt = int(temp_mult * file_size * cram_mult * name_mult / files_max)    # Minimum mem per thread on MacOS
+
     if wgse.os_plat == "Darwin" and mpt < min_mpt:
-        # We need to adjust the memory per thread upwards to prevent oo many temp files in sort
 
-        if os_threads == 1 or wgse.os_totmem < min_mpt:     # If at limits already, then cannot sort on MacOS
-            fs_str = str(round(file_size / 10 ** 9, 0))
-            wgse_message("error", "errNoMemMacOSTitle", True, wgse.lang.i18n["errNoMemMacOS"].replace("SIZE", fs_str))
-            return "", 0
-
+        # We need to adjust the memory per thread up and # threads down to prevent to many temp files in sort
         os_mem = str((min_mpt // 10 ** 8) * 100 if min_mpt > 10 ** 8 else (min_mpt // 10 ** 6)) + 'M'
-        os_threads = wgse.os_totmem // min_mpt      # Guaranteed 1 or greater
-        DEBUG(f'UPDATED (Perf) Processors: {wgse.os_threads} to {os_threads}, '
-              f'Memory per thread: {wgse.os_mem} to {os_mem} for sort command')
+        os_threads = wgse.os_totmem // min_mpt      # Adjust OS threads downward to allow increase of mem per thread
+
+        DEBUG(f'*** Adjust MemPerThr: from {wgse.os_mem} to {os_mem}, #CPUs: from {wgse.os_threads} to {os_threads}')
+
+        # If 0 threads, cannot increase mem per thread to the needed value
+        if os_threads == 0:
+            size = str(round(file_size * cram_mult / 10 ** 9, 0))
+            wgse_message("error", "errNoMemMacOSTitle", True, wgse.lang.i18n["errNoMemMacOS"].replace("{{SIZE}}", size))
+            # Will return with os_threads = 0 to indicate error
+        else:
+            # We can adjust Mem per thread upward even more due to discrete number of processors
+            min_mpt = wgse.os_totmem // os_threads
+            os_mem = str((min_mpt // 10 ** 8) * 100 if min_mpt > 10 ** 8 else (min_mpt // 10 ** 6)) + 'M'
+
+            DEBUG(f'*** Changed Memory per thread: {wgse.os_mem} to {os_mem}, '
+                  f'(Perf) Processors: {wgse.os_threads} to {os_threads} for "{sort_type}" sort command')
+    else:       # No adjustment necessary; use values set at program startup
+        os_mem = wgse.os_mem            # Reminder: not an integer but a string with M suffix
+        os_threads = wgse.os_threads
 
     return os_mem, os_threads
 
@@ -898,8 +920,8 @@ def button_sort_BAM():
         mainwindow_resume()
         return      # Check routine reports error if reference does not exist
 
-    os_mem, os_threads = _adjust_mem_threads(wgse.BAM.file_stats.st_size, wgse.BAM.file_type)
-    if os_threads == 0:         # Not enough memory to run samtools sort on MacOS; already reported the error
+    sort_mem, sort_cpus = _adjust_mem_threads(wgse.BAM.file_stats.st_size, wgse.BAM.file_type, "Coord")
+    if sort_cpus == 0:         # Not enough memory to run samtools sort on MacOS; already reported the error
         mainwindow_resume()
         return
 
@@ -910,7 +932,7 @@ def button_sort_BAM():
     #   sort on BAM is 370min (45min real) (BAM made from CRAM earlier)
     commands = (
         f'{samtools} view -uh --no-PG {cram_opt} {bamfile} | '
-        f'  {samtools} sort -T {tempdir} -m {os_mem} -@ {os_threads} -o {out_qFN} \n'
+        f'  {samtools} sort -T {tempdir} -m {sort_mem} -@ {sort_cpus} -o {out_qFN} \n'
     )
 
     run_bash_script("GenSortedBAM", commands)
@@ -1135,7 +1157,11 @@ def button_align_BAM(inRealign=False):
     numsegs = int(round(numsegs_flt, 0))
 
     fastq_size = os.path.getsize(f1_oFN) + (os.path.getsize(f2_oFN) if paired else 0) + 1  # for divide by zero
-    sort_mem, sort_cpus = _adjust_mem_threads(fastq_size, "BAM")
+    sort_mem, sort_cpus = _adjust_mem_threads(fastq_size, "BAM", "Coord")
+    if sort_cpus == 0:         # Not enough memory to run samtools sort on MacOS; already reported the error
+        wgse.BAM = saveBAM
+        mainwindow_resume() if not inRealign else ""
+        return False
 
     # ---------------------------------------------------------------------------------------------------------------
     # Determine Ref Genome file to align too; refgen-liftover if realign; otherwise query user; make sure exists
@@ -1378,15 +1404,22 @@ def button_fastp_FASTQ():
 
     f1_oFN = nativeOS(f1_FN)
     f2_oFN = nativeOS(f2_FN)
-    if not (f1_FN and os.path.isfile(f1_oFN) and (not paired or os.path.isfile(f2_oFN))):
-        f1_FN = f1_FN if f1_FN else ""
-        f2_FN = f2_FN if f2_FN else ""
+
+    if not (f1_FN and os.path.isfile(f1_oFN) and (not paired or f2_FN and os.path.isfile(f2_oFN))):
+        f1 = "" if not f1_FN else f1_FN
+        f2 = "" if not f2_FN else f1_FN
         wgse_message("error", 'errFASTQMissingTitle', True,
-                     f'{wgse.lang.i18n["errFASTQMissing"]}'.replace("{{f1}}", f1_FN).replace("{{f2}}", f2_FN))
+                     f'{wgse.lang.i18n["errFASTQMissing"]}'.replace("{{f1}}", f1).replace("{{f2}}", f2))
         mainwindow_resume()
         return
 
     fastp = wgse.fastpx_qFN
+    if wgse.os_plat == "Darwin" and not fastp:
+        wgse_message("error", 'errAppMissingTitle', True,
+                     f'{wgse.lang.i18n["errAppMissing"]}'.replace("{{APP}}", "FASTP"))
+        mainwindow_resume()
+        return
+
     fastopt = f'-i "{f1_FN}"' + (f' -I "{f2_FN}"' if paired else "")
 
     # Name output file after BAM, if found, else strip FASTQ file name (smartly; not just split)
@@ -1566,11 +1599,16 @@ def button_unalign_BAM(inRealign=False):
             mainwindow_resume() if not inRealign else ""
             return False      # Check routine reports error if reference does not exist
 
+        sort_mem, sort_cpus = _adjust_mem_threads(wgse.BAM.file_stats.st_size, wgse.BAM.file_type, "Name")
+        if sort_cpus == 0:  # Not enough memory to run samtools sort on MacOS; already reported the error
+            mainwindow_resume()
+            return False
+
         # Sort in name order, then call fastq command to split and write FastQ's
         # Samtools sort cannot take the reference genome specification so have to view a CRAM first
         commands = (
             f'{samtools} view -uh --no-PG {cram_opt} {bamfile} | '
-            f'  {samtools} sort -n -T {tempdir} -m {wgse.os_mem} -@ {wgse.os_threads} -O sam | '
+            f'  {samtools} sort -n -T {tempdir} -m {sort_mem} -@ {sort_cpus} -O sam | '
             f'  {samtools} fastq -1 {r1fastq} -2 {r2fastq} -0 {sefastq} -s /dev/null -n -@ {wgse.os_threads} \n'
         )
 
@@ -2166,11 +2204,17 @@ def button_export_unmapped_reads(internal=False):
     unmapR2fastq = f'"{wgse.outdir.FPB}_unmapR2.fastq.gz"'
     tempdir = f'"{wgse.tempf.FP}"'
 
+    # Unmapped should normally be very small.  But just in case it is larger, pretend the subsetted file is 33% of BAM
+    sort_mem, sort_cpus = _adjust_mem_threads(wgse.BAM.file_stats.st_size // 3, wgse.BAM.file_type, "Name")
+    if sort_cpus == 0:  # Not enough memory to run samtools sort on MacOS; already reported the error
+        mainwindow_resume()
+        return False
+
     # bam2fq deprecated in 1.9; now use fastq
     # Subset BAM to unmapped, sort in name order, then call fastq command to split and write FastQ's
     commands = (
         f"{samtools} view -bh {cram_opt} -@ {wgse.os_threads} -o {unmapbam} {bamfile} '*' \n"
-        f"{samtools} sort -n -T {tempdir} -m {wgse.os_mem} -@ {wgse.os_threads} {unmapbam} | "
+        f"{samtools} sort -n -T {tempdir} -m {sort_mem} -@ {sort_cpus} {unmapbam} | "
         f"  {samtools} fastq -1 {unmapR1fastq} -2 {unmapR2fastq} -0 /dev/null -s /dev/null -n -@ {wgse.os_threads}\n"
     )
 

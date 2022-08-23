@@ -22,7 +22,7 @@ update_installer_json() {   # $1 is the release track being worked on, $2 the js
   case $1 in
     Beta)  URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgWXXZqgJboyjZiP-/root/content'  ;;
     Alpha) URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgWSDD7co74_hPjUx/root/content'  ;;
-    Dev)   URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgXIeihUDXO830utT/root/content'  ;;
+    Dev)   URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgXP6_gkUUaxAcRx_/root/content'  ;;
   esac
   if [ -e "$2" ]; then
     tmpfile=$(mktemp)
