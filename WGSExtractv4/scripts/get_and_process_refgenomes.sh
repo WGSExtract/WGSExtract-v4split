@@ -93,7 +93,7 @@ PS3='Choose which Reference Genome(s) to process now (1 to Exit): '
 # Main group, controlling options. All terminate program after being selected and run.
 option=("Exit" "Recommended (@US NIH)" "Recommended (@EU EBI)" "First 9 (@US NIH)" "First 9 (@EU EBI)" )
 # Recommended 3 individually and first of First 9
-option+=("hs38 (Nebula) (R)" "hs37d5 (Dante) (R)" "T2T_v2 (PGP/HPP chrN) (R)" "hs38DH (aDNA)" )
+option+=("hs38 (Nebula) (Rec)" "hs37d5 (Dante) (Rec)" "T2T_v2 (PGP/HPP chrN) (Rec)" "hs38DH (aDNA)" )
 # Rest of First 9 (was traditionally ALL in v3 release; v2 had 5 fixed and delivered with the tool)
 option+=("hg38 (ySeq)" "hg37 (rCRS, ySeq)" "hg19 (yoruba, ucsc)" "GRCh38 (@Ensembl)" "GRCh37 (@Ensembl)" )
 # EBI versions from Recommended and First 9; Sequencing.com custom model they deliver BAMs in
@@ -101,7 +101,7 @@ option+=("hs38 (@EU EBI)" "hs37d5 (@EU EBI)" "hs38DH (@EU EBI)" "hs38s (by Seque
 # Additional oddball T2T / HPP / PGP models that should be re-aligned to T2Tv2
 option+=("hg38+CP086569.1 (by ySeq)" "hg002xy_v2.7 (T2T)" "hg002xy_v2 (T2T)" "chm13y_v1.1 (HPP)" "chm13y_v1 (HPP)")
 # T2T v2 Genbank original with accession naming; Human_g1k model and custom Build37 model from early WGSE releases
-option+=("T2T_v2 (PGP/HPP Genbank)" "human_g1k_v37 (@US NIH)" "human_g1k_v37 (@EU EBI)" "hg19_wgse (in v1)")
+option+=("T2T_v2 (PGP/HPP Genbank)" "human_g1k_v37 (@US NIH)" "human_g1k_v37 (@EU EBI)" "hs38a (@NIH)")  # "hg19_wgse (in v1)"
 
 #  We only redisplay the menu after every 3 downloads; when menu will likely scroll off the screen. So keep track.
 declare -i menu_cnt
@@ -162,19 +162,19 @@ select rg in "${option[@]}"; do
 
     # Individual models covered by the Recommended (3) and First 9 (6 additional) commands (NIH and EBI source)
     # Compared to v3 ALL, removed human_g1k_v37 and hg19_wgse; added T2Tv2)
-    "hs38 (Nebula) (R)")
+    "hs38 (Nebula) (Rec)")
       echo "Downloading and Processing hs38 (default NIH server)"
       [ -f hs38.fa.gz ] && rm -f hs38.fa.gz
       ${curlx} -o hs38.fa.gz 'ftp://ftp.ncbi.nlm.nih.gov/genomes/archive/old_genbank/Eukaryotes/vertebrates_mammals/Homo_sapiens/GRCh38/seqs_for_alignment_pipelines/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz'
       [ -f hs38.fa.gz ] && ${bashx} "$process_refgenomes" hs38.fa.gz
       ;;
-    "hs37d5 (Dante) (R)")
+    "hs37d5 (Dante) (Rec)")
       echo "Downloading and Processing hs37d5 (default NIH server)"
       [ -f hs37d5.fa.gz ] && rm -f hs37d5.fa.gz
       ${curlx} -o hs37d5.fa.gz 'ftp://ftp-trace.ncbi.nih.gov/1000genomes/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz'
       [ -f hs37d5.fa.gz ] && ${bashx} "$process_refgenomes" hs37d5.fa.gz
       ;;
-    "T2T_v2 (PGP/HPP chrN) (R)")
+    "T2T_v2 (PGP/HPP chrN) (Rec)")
       echo "Downloading and Processing T2T v2.0: chm13 v1.1 with HG002 Y v2.7 using UCSC naming (T2T AWS)"
       [ -f chm13v2.0.fa.gz ] && rm -f chm13v2.0.fa.gz
       ${curlx} -o chm13v2.0.fa.gz 'https://s3-us-west-2.amazonaws.com/human-pangenomics/T2T/CHM13/assemblies/analysis_set/chm13v2.0.fa.gz'
@@ -280,7 +280,7 @@ select rg in "${option[@]}"; do
       ;;
 
     "human_g1k_v37 (@US NIH)")
-      echo "Downloading and Processing human_g1k_v37"
+      echo "Downloading and Processing human_g1k_v37 (NIH Server)"
       [ -f human_g1k_v37.fasta.gz ] && rm -f human_g1k_v37.fasta.gz
       ${curlx} -o human_g1k_v37.fasta.gz 'ftp://ftp-trace.ncbi.nih.gov/1000genomes/ftp/technical/reference/human_g1k_v37.fasta.gz'
       [ -f human_g1k_v37.fasta.gz ] && ${bashx} "$process_refgenomes" human_g1k_v37.fasta.gz
@@ -306,13 +306,20 @@ select rg in "${option[@]}"; do
       ${curlx} -o hg38_CP086569.fasta 'http://genomes.yseq.net/WGS/ref/CP086569.1/hg38_CP086569.fasta'
       [ -f hg38_CP086569.fasta.gz ] && ${bashx} "$process_refgenomes" hg38_CP086569.fasta
       ;;
-    "hg19_wgse (in v1)")
-      # Was in original WGS Extract v1 and v2 release; unique. Include simply for historical reasons. Should not be used.
-      echo "Downloading and Processing hg19_wgse (custom) (WGSE MS OneDrive)"
-      [ -f hg19_wgse.fa.gz ] && rm -f hg19_wgse.fa.gz
-      ${curlx} -o hg19_wgse.fa.gz 'https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjde1tXQ1bDvCrlFo/root/content'
-      [ -f hg19_wgse.fa.gz ] && ${bashx} "$process_refgenomes" hg19_wgse.fa.gz
+    "hs38a (@NIH)")
+      # Finally adding for completeness (aka GCA_000001405.15_GRCh38_full_analysis_set.fna.gz)
+      echo "Downloading and Processing hs38a (NIH Server)"
+      [ -f hs38a.fa.gz ] && rm -f hs38a.fa.gz
+      ${curlx} -o hs38a.fa.gz 'ftp://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_full_analysis_set.fna.gz'
+      [ -f hs38a.fa.gz ] && ${bashx} "$process_refgenomes" hs38a.fa.gz
       ;;
+#    "hg19_wgse (in v1)")
+#      # Was in original WGS Extract v1 and v2 release; unique. Include simply for historical reasons. Should not be used.
+#      echo "Downloading and Processing hg19_wgse (custom) (WGSE MS OneDrive)"
+#      [ -f hg19_wgse.fa.gz ] && rm -f hg19_wgse.fa.gz
+#      ${curlx} -o hg19_wgse.fa.gz 'https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjde1tXQ1bDvCrlFo/root/content'
+#      [ -f hg19_wgse.fa.gz ] && ${bashx} "$process_refgenomes" hg19_wgse.fa.gz
+#      ;;
     *)
       echo "Please enter a valid option (emter 1 to exit)"
       ;;

@@ -99,7 +99,10 @@ For EACH package planned on doing a new release for (program, reflib, tools):
     In the appropriate package.json, update the URL. Being careful to only take the "key" and paste it
     into the existing template there. So now there is a new version number, date and URL in the package.json file.
 
-FOR THE INSTALLER PACKAGE ONLY (if updated; not if other packages updated but installer will not update)
+FOR THE INSTALLER PACKAGE ONLY (if updated; not if other packages updated but installer is not updated)
+  (NOTE: currently, make_release.sh, made release.json files, and latest_release.json files point to file
+     WGSExtract-Dev_latest_installer.zip on the MS Onedrive. So now you just need to manually copy the latest
+     installer desired over that latest_installer.zip file to activate the latest installer for that release type)
 (4) Duplicate the multiple installer package files (depending on how many tracks you will release on)
 (5) You can edit the scripts/installer.json file to have one of the package names; but this file will be
     patched when each installer package is created.
@@ -119,8 +122,8 @@ FOR THE INSTALLER PACKAGE ONLY (if updated; not if other packages updated but in
 Loop until satisfied:
 ------------------------------------------------------------------------------------------------------------
 (1) Run ./make_release.sh all all (or subset as desired) on a MacOS-only in the dev/ folder
-(2) Copy any newly created ZIP files that need to be updated to the MS Onedrive Public area (overwriting
-    the just-duplicated-and-renamed files made earlier). You should be asked to replace the existing files if
+(2) It will copy any newly created ZIP files that need to be updated to the MS Onedrive Public area (overwriting
+    the just-duplicated-and-renamed files made earlier). You should replace the existing files if
     everything is done correctly. Thus not changing the share URL's edited into the package.json file(s) stored
     inside the newly created ZIP(s).
 
@@ -140,8 +143,8 @@ Once Satisfied:
 If Alpha release:
 -----------------------------------------------------------------------------------------------------------
 (1) Make an ALPHA release by copying its new latest-release-<TRACK>.json file to the online repository. And the new
-    Alpha installer to the online share space (OneDrive).
-(2) Notify Alpha testers of a new release in the acebook group and paste the URL of _installer.zip in the message.
+    Alpha installer to the "latest_installer.zip" online share space (OneDrive).
+(2) Notify Alpha testers of a new release in the Facebook group and paste the URL of _installer.zip in the message.
     The new URL is only needed for first time users. Others simply have to run their installer to get the new release.
     Technically, new users can download an old installer and it will upgrade itself during install.  So the published
     installer link has to rarely change even if the track release version is updated.

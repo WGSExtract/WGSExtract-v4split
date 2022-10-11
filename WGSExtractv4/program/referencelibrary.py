@@ -1,5 +1,5 @@
 # coding: utf8
-# Copyright (C) 2020-2021 Randy Harr
+# Copyright (C) 2020-2022 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -21,9 +21,9 @@ import os.path
 # from tkinter.ttk import Button, Label
 from tkinter import Toplevel, Radiobutton, Button, Label, StringVar
 
+from utilities import DEBUG, nativeOS, is_legal_path, unquote, wgse_message
 import settings as wgse
 font = wgse.font
-from utilities import DEBUG, nativeOS, is_legal_path, unquote, wgse_message
 
 
 class ReferenceLibrary:
@@ -126,38 +126,41 @@ class ReferenceLibrary:
         in conversion back to something useful.
         """
         # Used to use SN_Cnt but if user set Refgenome then SN_cnt may not be correct so ...
-        RefGenome_FBS = "hg19.fa.gz"             if ref_genome == "hg19"  else \
-                        "hg19_yseq.fa.gz"        if ref_genome == "hg37" else \
-                        "hg19_wgse.fa.gz"        if ref_genome == "hg37wg" else \
-                        "hs37d5.fa.gz"           if ref_genome == "hs37d5" else \
-                        "hs37.fa.gz"             if ref_genome == "hs37" else \
-                        "human_g1k_v37.fasta.gz" if ref_genome == "hs37-" else \
-                        "GRCh37.primary_assembly.genome.fa.gz" if ref_genome == "GRCh37-" else \
-                        "Homo_sapiens.GRCh37.dna.toplevel.fa.gz" if ref_genome == "GRCh37" else \
-                        "hg38.fa.gz"             if ref_genome == "hg38" else \
-                        "hs38DH.fa.gz"           if ref_genome == "hs38DH" else \
-                        "hs38.fa.gz"             if ref_genome == "hs38" else \
-                        "hs38s.fa.gz"            if ref_genome == "hs38s" else \
-                        "Homo_sapiens.GRCh38.dna.toplevel.fa.gz" if ref_genome == "GRCh38" else \
-                        "hg002xy_v2.7.fasta.gz" if ref_genome == "THGv27" else \
-                        "hg002xy_v2.fasta.gz" if ref_genome == "THGv20" else \
-                        "CHM13v11Y.fa.gz" if ref_genome == "HPPv11" else \
-                        "CHM13v1Y.fa.gz" if ref_genome == "HPPv1" else \
-                        "hg01243_v3.fna.gz" if ref_genome == "THG1243v3" else \
-                        "hg38_CP086569.fasta.gz" if ref_genome == "THGySeqp" else \
-                        "chm13v2.0.fa.gz" if ref_genome == "T2Tv20" else \
-                        "GCA_009914755.4.fa.gz" if ref_genome == "T2Tv20" else \
-                        "chm13.draft_v1.1.fasta.gz" if ref_genome == "T2Tv11" else \
-                        "chm13.draft_v1.0.fasta.gz" if ref_genome == "T2Tv10" else \
-                        "chm13.draft_v0.9.fasta.gz" if ref_genome == "T2Tv09" else \
-                        "unknown"  # Not recognized with current tool set; maybe xx18/xx36? or some intermediate patch?
+        RefGenome_FBS = {
+            'hg19'      : "hg19.fa.gz",
+            'hg37'      : "hg19_yseq.fa.gz",
+            'hg37wg'    : "hg19_wgse.fa.gz",
+            'hs37-'     : "human_g1k_v37.fasta.gz",
+            'hs37'      : "hs37.fa.gz",
+            'hs37d5'    : "hs37d5.fa.gz",
+            'GRCh37-'   : "GRCh37.primary_assembly.genome.fa.gz",
+            'GRCh37'    : "Homo_sapiens.GRCh37.dna.toplevel.fa.gz",
+            "hg38"      : "hg38.fa.gz",
+            "hg38DH"    : "hs38DH.fa.gz",
+            "hs38"      : "hs38.fa.gz",
+            "hs38a"     : "hs38a.fa.gz",
+            "hs38s"     : "hs38s.fa.gz",
+            "GRCh38"    : "Homo_sapiens.GRCh38.dna.toplevel.fa.gz",
+            "THGv27"    : "hg002xy_v2.7.fasta.gz",
+            "THGv20"    : "hg002xy_v2.fasta.gz",
+            "HPPv11"    : "CHM13v11Y.fa.gz",
+            "HPPv1"     : "CHM13v1Y.fa.gz",
+            "THG1243v3" : "hg01243_v3.fna.gz",
+            "THGySeqp"  : "hg38_CP086569.fasta.gz",
+            "T2Tv20"    : "chm13v2.0.fa.gz",
+            "T2Tv20a"   : "GCA_009914755.4.fa.gz",
+            "T2Tv11"    : "chm13.draft_v1.1.fasta.gz",
+            "T2Tv10"    : "chm13.draft_v1.0.fasta.gz",
+            "T2Tv09"    : "chm13.draft_v0.9.fasta.gz"
+        }
 
-        RefGenome_qFN = f'"{self.gen_FP}{RefGenome_FBS}"'
+        RefGenome_qFN = f'"{self.gen_FP}{RefGenome_FBS.get(ref_genome, "unknown")}"'
         # Ignore result of existence test here; just giving first pop-up warning that reference file does not exist
         # self.check_reference_genome_qFN(RefGenome_qFN)
         return RefGenome_qFN
 
-    def check_reference_genome_qFN(self, refgenome_qFN):
+    @staticmethod
+    def check_reference_genome_qFN(refgenome_qFN):
         """ Check stored reference genome filename for existing and large enough; report error if not; return status """
         refgenome_FN  = unquote(refgenome_qFN)
         refgenome_oFN = nativeOS(refgenome_FN)
@@ -168,7 +171,8 @@ class ReferenceLibrary:
                          wgse.lang.i18n["errRefGenFileMissingMesg"].replace("{{PATH}}", refgenome_FBS))
         return exists
 
-    def refgen_liftover(self, ref_genome):
+    @staticmethod
+    def refgen_liftover(ref_genome):
         """
         Return companion reference genome name and SN Count from the reference genome name (only) passed in.
         """
@@ -202,7 +206,8 @@ class ReferenceLibrary:
         else:  # type == "FullGenome" (use dbSNP)      # Found in reference_library; from https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/
             pass  # not yet implemented nor called; these files are very large. 15GB each or larger. should only be used for annotation
 
-    def get_wes_bed_file_qFN(self, build, chrtype, ymt_only=False):
+    @staticmethod
+    def get_wes_bed_file_qFN(build, chrtype, ymt_only=False):
         """
         These WES BED Files have been created / modified from the two originals.
         (1) The numeric naming versions have been created.
@@ -260,7 +265,7 @@ class ReferenceLibrary:
         # Technically, may not be mainwindow that we are forked from; could be anywhere. But have no current window.
         askRefgenWindow = Toplevel(wgse.window)
         askRefgenWindow.transient()
-        askRefgenWindow.protocol("WM_DELETE_WINDOW", 0)
+        askRefgenWindow.protocol("WM_DELETE_WINDOW", self.ask_reference_genome_done)
         askRefgenWindow.title(wgse.lang.i18n['SelectReferenceGenome'])
         # askRefgenWindow.geometry("")
         askRefgenWindow.iconbitmap(wgse.icon_oFP) if wgse.os_plat == "Windows" else ''
@@ -429,8 +434,6 @@ class ReferenceLibrary:
 
 
 # The rest of this file defines a stand-alone application to process the Final Assembly Reference Genome files
-#  After discovering the .dict file has the needed info, moved this functionality out to a shell script
-#  process_reference_genome.sh  This was the initial work before the study of reference genomes started in earnest.
 #
 #  A Final Assembly (FA) Human Reference Genome Processor to create keys to match to SAM/BAM/CRAM file header
 #  Used to create table to figure out what FA file was used to create a BAM; that can then be used for CRAM, etc

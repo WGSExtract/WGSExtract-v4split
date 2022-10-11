@@ -74,11 +74,19 @@ if [ -d /Library/Java/JavaVirtualMachines/adoptopenjdk-11.jre ]; then
     echo ' ... Leaving the OpenJDK v11 installed.'
   fi
 fi
-# WGS Extract Version 4 installs Azul JRE v17
+# WGS Extract Version 4 installs Azul JRE v17 AND Azul JRE v8
 if [ -d /Library/Java/JavaVirtualMachines/zulu-17.jre ]; then
-  read -p 'Do you want to remove Azul Java JRE (WGSE v4) [y/N]? ' -n 1 -r ; echo
+  read -p 'Do you want to remove Azul Java JRE 17 (WGSE v4) [y/N]? ' -n 1 -r ; echo
   if [[ $REPLY =~ ^[Yy]$ ]]; then
     sudo -H rm -rf /Library/Java/JavaVirtualMachines/zulu-17.jre
+  else
+    echo ' ... Leaving the Azul JRE installed.'
+  fi
+fi
+if [ -d /Library/Java/JavaVirtualMachines/zulu-8.jre ]; then
+  read -p 'Do you want to remove Azul Java JRE 8 (WGSE v4) [y/N]? ' -n 1 -r ; echo
+  if [[ $REPLY =~ ^[Yy]$ ]]; then
+    sudo -H rm -rf /Library/Java/JavaVirtualMachines/zulu-8.jre
   else
     echo ' ... Leaving the Azul JRE installed.'
   fi

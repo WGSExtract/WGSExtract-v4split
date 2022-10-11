@@ -1,5 +1,5 @@
 # coding: utf8
-# Copyright (C) 2021 Randy Harr
+# Copyright (C) 2022 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -16,10 +16,10 @@ import re
 import gzip
 from math import sqrt
 
-import settings as wgse
-font = wgse.font
 from utilities import DEBUG, is_legal_path, nativeOS, universalOS, unquote, Error, Warning, wgse_message
 from commandprocessor import run_bash_script
+import settings as wgse
+font = wgse.font
 
 
 def process_FASTQ(fastq_FN, paired=True):
@@ -32,10 +32,9 @@ def process_FASTQ(fastq_FN, paired=True):
     """
 
     fastq_oFN = nativeOS(fastq_FN)
-    line_cnt = 0
+    line_cnt = char_cnt = 0
     seqid = ""
-    rcnt = 0  ;  rlen = 0  ;  rmean = 0  ;  rM2 = 0
-    char_cnt = 0
+    rcnt = rlen = rmean = rM2 = 0
     with gzip.open(fastq_oFN, 'rt') as f:
         for line in f:
             if line_cnt % 4 == 2:       # more common case; checking length of sequencer read
@@ -52,11 +51,13 @@ def process_FASTQ(fastq_FN, paired=True):
                 else:   # line[0] == '@':   # First line and sequencer label
                     seqid = determine_sequencer(line.strip().split("\t")[0][1:])
                     line_cnt = 1
-            elif line_cnt > 20000:      # Only at end; Average first 10K lines
+            elif line_cnt > 20000:      # Only at end; Average first 5K segments (4 lines per segment)
                 line_cnt -= 1
                 break
             char_cnt += len(line)
             line_cnt += 1
+
+    avg_read_length = avg_read_stddev = 0
     if rcnt > 2:
         rstd = sqrt(rM2 / (rcnt - 1))
         avg_read_length = rmean
@@ -64,15 +65,16 @@ def process_FASTQ(fastq_FN, paired=True):
 
     # Counting all the lines; even as a wc -l subprocess, is just too long. So do a quick estimate based on the
     #  character count in the first 10,000 lines above (2500 read segments) divided into the file size
+    numsegs = 0
     fastq_stats = os.stat(fastq_oFN)
     if fastq_stats.st_size > 0:
-        numsegs = fastq_stats.st_size / (char_cnt / (line_cnt / 4))
+        numsegs = int(fastq_stats.st_size / (char_cnt / (line_cnt / 4)))
         numsegs *= 2 if paired else 1
 
-    DEBUG((
+    DEBUG(
         f'FASTQ Stats: ID - "{seqid}, # segs - {numsegs},' 
-        f' avg read length - {avg_read_length}, read len stddev - {avg_read_stddev}'))
-    return seqid, numsegs, avg_read_length          # return "Illumima", 660000000, 150
+        f' avg read length - {avg_read_length}, read len stddev - {avg_read_stddev}')
+    return seqid, numsegs, avg_read_length          # e.g. return "Illumima", 660000000, 150
 
 
 def determine_sequencer(seqid):
@@ -86,7 +88,8 @@ def determine_sequencer(seqid):
         return "Error"
     # Should be guaranteed match as last one is wildcard and returns unknown
     for key, val in wgse.sequencers.items():
-        # Should be stored compiled but is dictionary is defined in settings without acess to re module
+        # Should be stored compiled but the dictionary is defined in settings without acess to re module
+        # DEBUG(f'Sequencer Key to try: {key}')
         if re.compile(val[0]).match(seqid):
             if key != "Unknown":
                 return key

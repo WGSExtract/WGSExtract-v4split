@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2021 Randy Harr
+# Copyright (C) 2020-2022 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -16,11 +16,11 @@
 import os       # for path, stat
 from math import sqrt       # for process_bam_body
 
-import settings as wgse
-font = wgse.font
 from utilities import DEBUG, is_legal_path, nativeOS, universalOS, unquote, Error, Warning, wgse_message, check_exists
 from commandprocessor import run_bash_script
 from fastqfiles import determine_sequencer
+import settings as wgse
+font = wgse.font
 
 
 ######################################################################################################################
@@ -194,7 +194,7 @@ class BAMFile:
         run_bash_script("GetBAMHeader", commands)
 
         bamhead_oFN = unquote(nativeOS(bamhead_qFN))
-        if not os.path.exists(bamhead_oFN) or os.path.getsize(bamhead_oFN) == 0:  # Command success check
+        if not os.path.exists(bamhead_oFN) or os.path.getsize(bamhead_oFN) < 1000:  # Command success check
             raise BAMContentError('errBAMHeader')
         try:
             with open(bamhead_oFN, "r") as f:
@@ -300,7 +300,7 @@ class BAMFile:
                     if lencnt == 0:
                         # Only need single read to determine seqID; simply take last one still in memory
                         self.Sequencer = determine_sequencer(field[0]) if field and field[0] else "Unknown"
-                        DEBUG(f'Sequencer: {self.Sequencer}')
+                        DEBUG(f'Sequencer: {self.Sequencer} (ID: {field[0]})')
 
                 # Process SEQ field (10th col) for mean length and std dev (one pass); ignore if only '*'.
                 # Not using CIGAR field as discriminator; not reliable in the variety of BAMs
@@ -930,6 +930,10 @@ class BAMFile:
                 stats_grantot[col] = stats_total[col] + stats_altcont[col]
             stats_bin.append(stats_grantot)
 
+        # Save before normalizing (for WES case use)
+        total_bases = stats_bin[-1][2]
+        nonzero_bases_cnt = stats_bin[-1][8]
+
         # Normalize all entries (for percentage) including total row(s)
         for entry in stats_bin:
             real_base_cnt = entry[2] - entry[3]
@@ -947,15 +951,12 @@ class BAMFile:
             self.coverage = stats_total[8]
         elif scantype == "WES":
             self.stats_binwes = stats_bin       # Save table for display in coverage (WES) stats pop-up
-            # Simply calculate and save three summary values used in main stats page summary area
-            total_bases = stats_bin[-1][2]
-            nonzero_bases_cnt = stats_bin[-1][8]
+
+            # Calculate and save the three summary values used in main stats page summary area now
             self.raw_avg_read_depth_WES    = round(sumnz_bases / total_bases, 1)
             if self.raw_avg_read_depth_WES >= 10.0:
                 self.raw_avg_read_depth_WES = round(self.raw_avg_read_depth_WES)
-            self.mapped_avg_read_depth_WES = round(sumnz_bases / nonzero_bases_cnt, 1)
-            if self.mapped_avg_read_depth_WES >= 10.0:
-                self.mapped_avg_read_depth_WES = round(self.mapped_avg_read_depth_WES)
+            self.mapped_avg_read_depth_WES = self.raw_avg_read_depth_WES    # By definition, there are no unmapped bases
             self.coverage_WES              = nonzero_bases_cnt / total_bases
 
     def determine_reference_genome(self):
@@ -972,6 +973,10 @@ class BAMFile:
          hg if old style "chr22/chrM" sequence names, GRCh if numeric-only
          19 if old style hg with Yoruba, 37 if build 37 model lengths, 38 if Build 38 model lengths, ditto T2T 99
          Number of Sequence Names in the header is a good indicator of class and other model characteristics
+
+        NOTE: Much of this code is duplicated in the VCFFiles class call of the same name.  Should likely pull out
+        just the differences and make a single, generic call that adopts to the differences.  Maybe simply extract
+        the SN/ID and LN/length fields into separate entry and process that generically?
         """
 
         # Determine SN names as given as opposed to relying on reference model to determine
@@ -988,14 +993,15 @@ class BAMFile:
         # If only MT or Unmapped (*) in header, then cannot tell RefGenome
         self.Build, self.RefMito = \
             (99, "Custom") if any(x in self.Header for x in ["LN:248387561", "LN:248387328", "LN:248387497",
-                        "LN:248415701", "LN+:62456832", "LN:62460029", "LN:62480187", "LN:154343774", "LN:25843790",
+                        "LN:248415701", "LN:62456832", "LN:62460029", "LN:62480187", "LN:154343774", "LN:25843790",
                         "LN:154259566", "LN:154259625", "LN:154269076", "LN:154349815", "LN:154434329"]) else \
             (38, "rCRS")   if any(x in self.Header for x in ["LN:248956422", "LN:57227415", "LN:156040895"]) else \
             (37, "rCRS")   if any(x in self.Header for x in ["LN:249250621", "LN:59373566", "LN:155270560"]) else \
             (18, "Yoruba") if any(x in self.Header for x in ["LN:247249719", "LN:57772954", "LN:154913754"]) else \
             (17, "Yoruba") if any(x in self.Header for x in ["LN:245522847", "LN:57701691", "LN:154824264"]) else \
             (16, "Yoruba") if any(x in self.Header for x in ["LN:246127941", "LN:50286555", "LN:153692391"]) else \
-            (15, "Yoruba") if any(x in self.Header for x in ["LN:245203898", "LN:50961097", "LN:152634166"]) else 0
+            (15, "Yoruba") if any(x in self.Header for x in ["LN:245203898", "LN:50961097", "LN:152634166"]) else \
+            ( 0, "Unknown")
 
         # Modify Mitochondria model based on its length if Build 37 (only one with both types in releases)
         if self.Build == 37 and any(x in self.Header for x in ["M\tLN:16571", "MT\tLN:16571"]):
@@ -1021,7 +1027,7 @@ class BAMFile:
             elif "LN:57277415" in self.Header and "LN:154259625" in self.Header:  # CHM13 v1 X & GRCh38 Y
                 self.Refgenome = self.RefgenomeNew = "HPPv1"
             elif "LN:62456832" in self.Header and "LN:156040895" in self.Header:  # GRCh38 w/ HG002 v2 Y  (ySeq)
-                self.Refgenome = self.RefgenomeNew = "THGyseqp"
+                self.Refgenome = self.RefgenomeNew = "THGySeqp"
             elif "LN:62460029" in self.Header and "LN:154259566" in self.Header:  # CHM13 v1.1 & HG002 v2.7 Y
                 self.Refgenome = self.RefgenomeNew = "T2Tv20"
             elif "LN:154259566" in self.Header:  # Must be plain CHM13 v1.1 as special Y not found
@@ -1035,7 +1041,6 @@ class BAMFile:
         elif "SN:NC_007605" in self.Header and self.SNCount in [85, 86]:
             # hs37 class have SN:NC007605 (EBV in Numeric naming) sans human_g1k / GRCh37.primary_assembly models
             # human_1kg model is 84 and one less SN than hs37.fa.gz; hs37d5 is 86 and one more than hs37 (hs37d5 decoy)
-            # So simply use hs37d5 for all three until we incorporate the M5 signature of the SQ field to refine amswer
             self.Refgenome = "hs37d5" if "@SQ\tSN:hs37d5" in self.Header else "hs37"
             self.RefgenomeNew = "1k37g"
         elif "SN:chrEBV" in self.Header and self.SNCount in [85, 298]:
@@ -1049,10 +1054,11 @@ class BAMFile:
         elif ("SN:chrEBV" in self.Header or "SN:EBV" in self.Header) and self.SNCount in [195, 456, 2581, 3366]:
             # hs38DH is 3366 SN count and has SN:HLA- unique; hs38 is 195 and hs38a is 456; all uniquely have chrEBV
             # hs38s is sequencing.com model of GCA_000001405.15_GRCh38_no_alt_plus_hs38d1.fna.gz with 22_KI270879v1_alt
-            self.Refgenome = "hs38DH" if "SN:chr22_KI270879v1_alt" in self.Header else \
-                             "hs38s"  if "SN:22_KI270879v1_alt" in self.Header else \
-                             "hs38"         # todo handle hs38a
-            self.RefgenomeNew = "1k38" + ("g" if self.Refgenome == "hs38s" else "h")
+            self.Refgenome = "hs38DH"  if "SN:chr22_KI270879v1_alt" in self.Header and self.SNCount == 3366 else \
+                             "hs38s"   if "SN:22_KI270879v1_alt" in self.Header and self.SNCount == 2581 else \
+                             "hs38a"   if self.SNCount == 456 else \
+                             "hs38"  # if self.SNCount == 195
+            self.RefgenomeNew = "1k38" + ("pg" if self.Refgenome == "hs38s" else "h")
         elif self.SNCount in [25, 93, 297, 455, 639]:    # SNCounts of 6 hg/ebi models; 2 duplicated
             # Handle the hg (UCSC) and GRCh (EBI) models here
             self.Refgenome  = "hg" if self.SNTypeC == "Chr" else "GRCh"
@@ -1260,45 +1266,40 @@ class BAMFile:
         # todo checking dates (compared to BAM) and sizes (minimum)
 
         # First check if names have already been set in this BAM class
-        if self.VCFs and len(self.VCFs) > 0:
-            return True
+        if not (self.VCFs and len(self.VCFs) > 0):
+            self.VCFs = VCFs = {}
 
-        # First look in output directory for ones we create (our naming convention)
-        if wgse.outdir.FPB:
-            wgseVCFs = [
-                (f'{wgse.outdir.FPB}_SNP.vcf.gz', {'SNP'}, {'A', 'X', 'Y', 'M'}),
-                (f'{wgse.outdir.FPB}_InDel.vcf.gz', {'InDel'}, {'A', 'X', 'Y', 'M'}),
-                (f'{wgse.outdir.FPB}_CNV.vcf.gz', {'CNV'}, {'A', 'X', 'Y', 'M'}),
-                (f'{wgse.outdir.FPB}_SV.vcf.gz', {'SV'}, {'A', 'X', 'Y', 'M'}),
-                (f'{wgse.outdir.FPB}.vcf.gz', {'unk'}, {'A', 'X', 'Y', 'M'})
-            ]
-            for i, val in enumerate(wgseVCFs):
-                if os.path.exists(nativeOS(val[0])):
-                    self.VCFs += val
+            # First look in output directory for VCFs we create (our naming convention)
+            if wgse.outdir and wgse.outdir.FPB:
+                VCFs[f'{wgse.outdir.FPB}_SNP.vcf.gz']   = ({'SNP'}, {'A', 'X', 'Y', 'M'})
+                VCFs[f'{wgse.outdir.FPB}_InDel.vcf.gz'] = ({'InDel'}, {'A', 'X', 'Y', 'M'})
+                VCFs[f'{wgse.outdir.FPB}_CNV.vcf.gz']   = ({'CNV'}, {'A', 'X', 'Y', 'M'})
+                VCFs[f'{wgse.outdir.FPB}_SV.vcf.gz']    = ({'SV'}, {'A', 'X', 'Y', 'M'})
+                VCFs[f'{wgse.outdir.FPB}.vcf.gz']       = ({'unk'}, {'A', 'X', 'Y', 'M'})
 
-        # Now look in BAM directory for common test company names that come with their BAMs
-        VCFs = [
-            (f'{self.file_FPB}.filtered.snp.vcf.gz', {'SNP'}, {'A', 'X', 'Y', 'M'}),      # Dante Labs
-            (f'{self.file_FPB}.filtered.indel.vcf.gz', {'InDel'}, {'A', 'X', 'Y', 'M'}),  # Dante Labs
-            (f'{self.file_FPB}.cnv.vcf.gz', {'CNV'}, {'A', 'X', 'Y', 'M'}),               # Dante Labs
-            (f'{self.file_FPB}.sv.vcf.gz', {'SV'}, {'A', 'X', 'Y', 'M'}),                 # Dante Labs
-            (f'{self.file_FPB}.vcf.gz', {'SNP'}, {'A', 'X', 'Y', 'M'}),                   # Nebula Genomics
-            (f'{self.file_FPB}.vcf.gz', {'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'}),          # ySeq (conflict with Nebula)
-            (f'chrY_called_{self.file_FPB}.vcf.gz', {'SNP'}, {'Y'}),                      # ySeq
-            (f'chrY_cleaned_{self.file_FPB}.vcf.gz', {'SNP'}, {'Y'}),                     # ySeq
-            (f'chrY_derived_{self.file_FPB}.vcf.gz', {'SNP'}, {'Y'}),                     # ySeq
-            (f'chrY_INDELS_{self.file_FPB}.vcf.gz', {'InDel'}, {'Y'}),                    # ySeq
-            (f'chrY_novel_SNPs_{self.file_FPB}.vcf.gz', {'SNP'}, {'Y'}),                  # ySeq
-            (f'{self.file_FPB}.snp-indel.genome.vcf.gz', {'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'}),   # Sequencing.com
-            (f'{self.file_FPB}.cnv.vcf.gz', {'CNV'}, {'A', 'X', 'Y', 'M'}),         # Sequencing.com (dup with Dante)
-            (f'{self.file_FPB}.sv.vcf.gz', {'SV'}, {'A', 'X', 'Y', 'M'}),           # Sequencing.com (dup with Dante)
-            (f'{self.file_FPB}.mito.vcf.gz', {'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'})                # Sequencing.com
+            # Now look in BAM directory for common test company names that come with their BAMs
+            VCFs[f'{self.file_FPB}.filtered.snp.vcf.gz']    = ({'SNP'}, {'A', 'X', 'Y', 'M'})    # Dante Labs
+            VCFs[f'{self.file_FPB}.filtered.indel.vcf.gz']  = ({'InDel'}, {'A', 'X', 'Y', 'M'})  # Dante Labs
+            VCFs[f'{self.file_FPB}.cnv.vcf.gz']             = ({'CNV'}, {'A', 'X', 'Y', 'M'})  # Dante Labs & Sequencing
+            VCFs[f'{self.file_FPB}.sv.vcf.gz']              = ({'SV'}, {'A', 'X', 'Y', 'M'})   # Dante Labs & Sequencing
+            VCFs[f'{self.file_FPB}.vcf.gz']                 = ({'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'})  # Nebula & ySeq
+            VCFs[f'chrY_called_{self.file_FPB}.vcf.gz']     = ({'SNP'}, {'Y',})                  # ySeq
+            VCFs[f'chrY_cleaned_{self.file_FPB}.vcf.gz']    = ({'SNP'}, {'Y',})                  # ySeq
+            VCFs[f'chrY_derived_{self.file_FPB}.vcf.gz']    = ({'SNP'}, {'Y',})                  # ySeq
+            VCFs[f'chrY_INDELS_{self.file_FPB}.vcf.gz']     = ({'InDel'}, {'Y',})                # ySeq
+            VCFs[f'chrY_novel_SNPs_{self.file_FPB}.vcf.gz'] = ({'SNP'}, {'Y',})                  # ySeq
+            VCFs[f'{self.file_FPB}.snp-indel.genome.vcf.gz'] = ({'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'}) # Sequencing.com
+            VCFs[f'{self.file_FPB}.mito.vcf.gz']            = ({'SNP', 'InDel'}, {'A', 'X', 'Y', 'M'})  # Sequencing.com
             # Full Genomes Corp?
-        ]
-        for i, val in enumerate(VCFs):
-            if os.path.exists(nativeOS(val[0])):
-                self.VCFs += val
 
-        # todo ask the user if they know where they are and let them set.  Implement once VCF stats save happens.
+            for key, val in VCFs.items():
+                if os.path.exists(nativeOS(key)):
+                    self.VCFs[key] = val
 
-        return self.VCFs and len(self.VCFs) > 0
+        if not (self.VCFs and len(self.VCFs) > 0):
+            # todo ask the user if they know where they are and let them set.  Implement once VCF stats save happens.
+            pass
+
+        # process_vcf_headers(self)
+
+        return self.VCFs

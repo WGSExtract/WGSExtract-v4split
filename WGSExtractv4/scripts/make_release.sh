@@ -14,15 +14,15 @@ source zcommon.sh dummy       # Leaves us in the main install / developer direct
 release=WGSExtractv4    # Set toplevel folder inside .zip (set separately in zcommon.sh for unzipping; must match)
 
 #---------------------------------------------------------------------------------------------------------------
-# IMPORTANT: Update below Installer and release.json URLs for each release track before calling this script.
-# Release.json is generated from scratch and stored in each installer archive. The ZIP archive scripts/install.json is
-# updated with the correct URL before being stored in an archive.
+# IMPORTANT: Update the below WGSExtract-<track>_latest_installer.zip file URL pointers for each release track before
+# calling this script. The ZIP installer archive scripts/install.json is updated with the below URL before being
+# stored in a newly created ZIP archive.
 declare URL=""
 update_installer_json() {   # $1 is the release track being worked on, $2 the json file to update
   case $1 in
-    Beta)  URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgWXXZqgJboyjZiP-/root/content'  ;;
-    Alpha) URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgWSDD7co74_hPjUx/root/content'  ;;
-    Dev)   URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgXP6_gkUUaxAcRx_/root/content'  ;;
+    Beta)  URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgVqeoqNh1CaEBFTP/root/content'  ;;
+    Alpha) URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgV6ikgKNxHey5rlV/root/content'  ;;
+    Dev)   URL='https://api.onedrive.com/v1.0/shares/s!AgorjTSMFYpjgV3LAoROT5vUw5tR/root/content'  ;;
   esac
   if [ -e "$2" ]; then
     tmpfile=$(mktemp)
@@ -32,23 +32,25 @@ update_installer_json() {   # $1 is the release track being worked on, $2 the js
 }
 
 #---------------------------------------------------------------------------------------------------------------
-# Update if you ever change the location of the online latest-release-<track>>.json files
+# IMPORTANT: Update the below online latest-release-<track>.json file URLs used to create the release.json file.
+# Release.json is generated from scratch and stored in each installer ZIP archive.
 # The baseURL is only used if the old Development directory of individual jsons is used.  Otherwise, complete
 # URLs for each track enable a local developer to set individual tracks to different test locations.
 # Developers can override a URL with a local file: file:////randy-pc2/wgse/dev/latest-release-Dev.json ,
 # file:///c:/wgse/dev/latest-release-Dev.json or file:///wgse/dev/latest-release-Dev.json ; for example.
-# smb://randy-oc/ and cifs://randy-pc/ is supposed to work but turned off or blocked on MacOS.
+# smb://randy-oc/ and cifs://randy-pc/ is supposed to work also but is turned off or blocked on MacOS.
 make_release_json() {     # parameter $1 is release track
   printf '{ \n'
   printf '  "release": { \n'
   printf '    "track": "%s", \n' "$1"
   printf '    "__comment0": "WGS Extract Installer release track control", \n'
-  printf '    "__comment1": "Set release.track to select the URL to find the latest version json.", \n'
-  printf '    "__comment2": "Only stored in _installer.zip. Can be edited before rerunning the installer.", \n'
+  printf '    "__comment1": "Set release.track to choose the URL below to find the latest version json.", \n'
+  printf '    "__comment2": "Stored in the installation root folder. Edit to change the track before (re)running the installer.", \n'
   printf '    "baseURL":"https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/", \n'
   printf '    "DevURL": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/latest-release-Dev.json", \n'
   printf '    "AlphaURL": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/latest-release-Alpha.json", \n'
-  printf '    "BetaURL": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/latest-release-Beta.json" \n'
+  printf '    "BetaURL": "https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/latest-release-Beta.json", \n'
+  printf '    "__comment3": "Developers, you can replace URLs above with file:///path to test before release." \n'
   printf '   } \n'
   printf '} \n'
 }
@@ -161,9 +163,10 @@ fi
 echo
 echo 'Making full release from the trimmed development BOM (remove items we know we do not want)'
 lsbom dev.bom | grep -v "^./jre\|^./python\|^./cygwin64\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
-  | grep -v "^./jartools/gatk-package-4\|^./jartools/picard\|^./jartools/GenomeAnalysisTK.jar\|^./jartools/DISCVRSeq.jar"\
   | grep -v "^./reference/genomes/\|^./temp/\|.idea\|__pycache__\|DS_Store\|samtools.exe.stackdump" > dev_full.lst
   # Strip out content of temp/ but leave temp/; ditto for reference/genomes/
+# added into v38 (Java) Tools Release
+#  | grep -v "^./jartools/gatk-package-4\|^./jartools/picard\|^./jartools/GenomeAnalysisTK.jar\|^./jartools/DISCVRSeq.jar"\
 
 mkbom -s -i dev_full.lst dev_full.bom
 rm dev_full.lst  # dev.bom  leave around as dev.bom is longest running step; so multiple make_release runs can be made
@@ -171,8 +174,8 @@ rm dev_full.lst  # dev.bom  leave around as dev.bom is longest running step; so 
 if "$make_installer"; then
   echo
   echo 'Making Installer BOM with only installer & uninstaller scripts, readme, scripts folder, temp folder'
-  lsbom dev_full.bom | grep "^./Install_\|^./Uninstall_\|^./00README\|^./scripts\|^.$" \
-    | grep -v "refgenomes\|bwa-kit" > dev_installer.lst   # Things to remove from scripts/
+  lsbom dev_full.bom | grep "^./Install_\|^./Uninstall_\|^./00README\|_Linux.sh\|^./scripts\|^.$" \
+    | grep -v "refgenomes\|bwa-kit" > dev_installer.lst   # Things to remove from scripts/: Ref Lib scripts
 
   mkbom -s -i dev_installer.lst dev_installer.bom
   rm dev_installer.lst
@@ -297,7 +300,7 @@ make_zip () {     # parameter $1 is the package name; $2 the release track for t
     if [[ "$1" == "installer" ]]; then
       echo "Copying package $1 files (track $track) to MS Onedrive"
       \cp latest-release-${track}.json "/Volumes/OneDrive/${track}"
-      \cp "${archive}" "/Volumes/OneDrive/${track}/WGSExtract-${track}_latest_installer.zip"
+      # \cp "${archive}" "/Volumes/OneDrive/${track}/WGSExtract-${track}_latest_installer.zip"  (do manually once ready)
     else
       echo "Copying package $1 files to MS Onedrive"
     fi

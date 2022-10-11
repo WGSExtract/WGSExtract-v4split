@@ -61,27 +61,67 @@ fi
 echo
 echo '======================================================================================================'
 # We check to see if Java command is already available; or if we have locally installed it already
-# GATK3 / Pxxxxx requires openJDK8; GATK4, FASTOC, etc require openJDK11. openJDK17 LTS came out in 2021.
-# OpenJDK stopped delivering binaries; switched to adoptium. Maybe should go to Azul like for Mac due to M1
-# Now first number updated with every release (e.g. 17) instead of the third / fourth (1.0.8.xx or 1.0.11.xx)
-if ! (command -v java &>/dev/null || [ -f jre/bin/java.exe ] ); then
-  echo 'Installing Java JRE 17'
+# GATK3 / Picard / VariantQC require JDK8; GATK4, FASTQC, etc require openJDK11+. openJDK17 LTS came out in 2021.
+# OpenJDK stopped delivering binaries; switched to adoptium. Maybe should go to Azul like for Mac due to M1.
+# Now first number updated with every release (e.g. 17) instead of the second (1.8.xx)
+
+# See if java already on the PATH; if so, determine the version so we can avoid installing it and simply use
+unset jre
+# Returns path to command if it exists
+jre=$(command -v java &>/dev/null)
+unset jre8
+unset jre17
+if [[ -v $jre ]] ; then
+  IFS='.'
+  # Check the version: take first line, 3rd grouping, strip double quote and dots to read into array of numerals
+  read -ra ver <<<$($jre -version 2>&1 >/dev/null | head -1 | cut -d" " -f3 | sed -e 's/"//g')
+  if [ "${ver[0]}" -eq 1 ] && [ "${ver[1]}" -eq 8 ]; then
+    jre8=$jre
+  elif [ "${ver[0]}" -ge 11 ]; then
+    jre17=$jre
+  fi
+fi
+
+# Check if ver 11+ installed; if not install jre17 now
+if [ -z "$jre17" ] && ! [ -f jre17/bin/java.exe ]; then
+  echo 'Installing Java JRE v17'
 
   # We do not need a standalone Java release but easier to setup that way on Windows from a script
   openjdk="https://github.com/adoptium/temurin17-binaries/releases/download/"
-  ${curlx} -o jre.zip $openjdk/jdk-17.0.2%2B8/OpenJDK17U-jre_x64_windows_hotspot_17.0.2_8.zip
+  ${curlx} -o jre17.zip $openjdk/jdk-17.0.2%2B8/OpenJDK17U-jre_x64_windows_hotspot_17.0.2_8.zip
 
-  if [ -e jre.zip ]; then
-    powershell Expand-Archive -LiteralPath "jre.zip" -DestinationPath "." -Force && rm -f jre.zip
-    mv jdk-17.0.2+8-jre jre
-    chmod a+x jre/bin/*.exe jre/bin/*.dll
+  if [ -e jre17.zip ]; then
+    powershell Expand-Archive -LiteralPath "jre17.zip" -DestinationPath "." -Force && rm -f jre17.zip
+    mv jdk-17.0.2+8-jre jre17
+    chmod a+x jre17/bin/*.exe jre17/bin/*.dll
     # Program does two similar checks; either simply available or if Win10, in the jre subdirectory
-    echo finished installing Java JRE
+    echo finished installing Java JRE v17
   else
-    echo "*** ERROR - failed to download Java JRE release."
+    echo "*** ERROR - failed to download Java JRE 17 release from Adptium."
   fi
 else
-  echo 'Java already installed.'
+  echo 'Java v17 already installed.'
+fi
+
+# Check if ver 8 installed; if not install jre8 now
+if [ -z "$jre8" ] && ! [ -f jre8/bin/java.exe ] ; then
+  echo 'Installing Java JRE v8'
+
+  # We do not need a standalone Java release but easier to setup that way on Windows from a script
+  openjdk="https://github.com/adoptium/temurin8-binaries/releases/download/"
+  ${curlx} -o jre8.zip $openjdk/jdk8u345-b01/OpenJDK8U-jre_x64_windows_hotspot_8u345b01.zip
+
+  if [ -e jre8.zip ]; then
+    powershell Expand-Archive -LiteralPath "jre8.zip" -DestinationPath "." -Force && rm -f jre8.zip
+    mv jdk8u345-b01-jre jre8
+    chmod a+x jre8/bin/*.exe jre8/bin/*.dll
+    # Program does two similar checks; either simply available or if Win10, in the jre subdirectory
+    echo finished installing Java JRE v8
+  else
+    echo "*** ERROR - failed to download Java JRE 8 release from Adoptium."
+  fi
+else
+  echo 'Java v8 already installed.'
 fi
 
 echo

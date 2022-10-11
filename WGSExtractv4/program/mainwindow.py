@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2021 Randy Harr
+# Copyright (C) 2020-2022 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -27,7 +27,7 @@ from tkinter import Tk, Toplevel, filedialog, Button, Label, LabelFrame, LEFT, C
 from tkinter.ttk import Notebook, Frame, Style
 
 from PIL import ImageTk, Image      # , ImageGrab -- not available in Linux
-# noinspection PyUnresolvedReferences
+# noinspection PyUnresolvedReferences,PyPep8Naming
 import pyscreenshot as ImageGrab    # Is available in Linux
 
 # Local modules from WGSE
@@ -45,6 +45,7 @@ font = wgse.font
 global binstatsWindow, statsWindow, yHaploResWindow, simResWindow, selectLanguageWindow
 # global errPopupWindow (utilities), selectAutosomalFormatsWindow (microarray)
 # global askRefgenWindow (bamfiles), pleaseWaitWindow (commandprocessor)
+
 
 def mainwindow_resume():
     """ General function to resume / restore the main window after some user button action(s). """
@@ -64,28 +65,45 @@ def button_exit():
 
 
 def ask_vcfs_to_process():
+    required_ext = (".vcf", ".vcf.gz")
+    files = (".vcf", ".gz") if wgse.os_plat == "Darwin" else required_ext   # Continually reintroduced MacOS library bug
     initialdir = wgse.BAM.file_FP if wgse.BAM and wgse.BAM.file_FP else \
                  wgse.outdir.FP if wgse.outdir and wgse.outdir.FP else ""
     vcf_FNs = filedialog.askopenfilenames(parent=wgse.window, initialdir=initialdir,
-                    title=wgse.lang.i18n['SelectVCFFiles'],
-                    filetypes=[(wgse.lang.i18n['FrameVCFFiles'], (".vcf.gz",)),])
-    return vcf_FNs
+                                          title=wgse.lang.i18n['SelectVCFFiles'],
+                                          filetypes=[(wgse.lang.i18n['FrameVCFFiles'], files), ])
+
+    if not vcf_FNs or len(vcf_FNs) == 0:      # User must have cancelled; simply return as nothing to do
+        DEBUG("VCF File Selection Cancelled ...")   # Do nothing
+        return ""        # Does not really matter
+    DEBUG(f"Selected VCFs (request): {vcf_FNs}")
+    VCFs = {}
+    for ofile in vcf_FNs:
+        if not (ofile and ofile.endswith(required_ext) and os.path.exists(ofile)):
+            wgse_message("error", 'VCFFileBadTitle', True, wgse.lang.i18n['VCFFileBad'].replace("{{VCF}}", ofile))
+            return ""
+        file = universalOS(ofile)
+        VCFs[file] = ({'unk'}, set())
+
+    return VCFs
 
 
 def ask_fastq_to_align():
+    required_ext = (".fq", ".fastq", ".fastq.gz", ".fq.gz")
+    files = (".fq", ".fastq", ".gz") if wgse.os_plat == "Darwin" else required_ext  # Bug in MacOS libraries
     initialdir = wgse.BAM.file_FP if wgse.BAM and wgse.BAM.file_FP else \
                  wgse.outdir.FP if wgse.outdir and wgse.outdir.FP else ""
     fastq_FNs = filedialog.askopenfilenames(parent=wgse.window, initialdir=initialdir,
                     title=wgse.lang.i18n['SelectFASTQFiles'],
-                    filetypes=[(wgse.lang.i18n['FrameFASTQFiles'], (".fastq", ".fastq.gz", ".fq", ".fq.gz")),])
-    # Todo Plural form of askopenfilename() is not accepting asterisk or comma separator on MacOS.
-    if not fastq_FNs:      # User must have cancelled; simply return as nothing to do
+                    filetypes=[(wgse.lang.i18n['FrameFASTQFiles'], files), ])
+
+    if not fastq_FNs or len(fastq_FNs) == 0:      # User must have cancelled; simply return as nothing to do
         DEBUG("FASTQ File Selection Cancelled ...")   # Do nothing
         return ""        # Does not really matter
-    f1 = fastq_FNs[0]
-    if not os.path.exists(f1):
-        wgse_message("error", 'FastqFileBadTitle', True, wgse.lang.i18n['FastqFileBad'].replace("{{FASTQ}}", f1))
-        return ""
+    for file in fastq_FNs:
+        if not (file and file.endswith(required_ext) and os.path.exists(file)):
+            wgse_message("error", 'FastqFileBadTitle', True, wgse.lang.i18n['FastqFileBad'].replace("{{FASTQ}}", file))
+            return ""
     DEBUG(f"Selected FASTQs (request): {fastq_FNs}")
     return fastq_FNs
 
@@ -96,13 +114,15 @@ def ask_BAM_filename(new=False):
     with complicated forms to simply derive from that. Use saveas instead of open as file does not yet exist.
     """
     title = 'SpecifyBamFile' if new else 'SelectBamFile'
-    required_ext = [".bam", ".cram"]
+    required_ext = (".bam", ".cram")
     initialdir = wgse.outdir.FP if wgse.outdir and wgse.outdir.FP else \
-                 wgse.BAM.file_FP if wgse.BAM and wgse.BAM.file_FP else ""
+        wgse.BAM.file_FP if wgse.BAM and wgse.BAM.file_FP else ""
     file_BS = filedialog.asksaveasfilename(parent=wgse.window, initialdir=initialdir,
-                title=wgse.lang.i18n['SpecifyBamFile'],
-                filetypes=((wgse.lang.i18n['BamFiles'], (".bam", ".cram")),))
-    if not (file_BS and file_BS.endswith(tuple(required_ext)) and is_legal_path(file_BS)):
+                                           title=wgse.lang.i18n[title],
+                                           filetypes=[(wgse.lang.i18n['BamFiles'], required_ext), ])
+
+    if not (file_BS and file_BS.endswith(required_ext) and
+            (is_legal_path(file_BS) if new else os.path.exists(file_BS))):
         wgse_message("error", 'BAMNameOrExtTitle', False, 'BAMNameOrExt')
         return ""
     return file_BS
@@ -438,8 +458,8 @@ def button_stats_BAM():
     # wgse.BAM.get_coverage_stats(wgse.window, button_directly=False)   # V4 replaced with bincoverage
     # covstats = False if wgse.BAM.coverage is None else True
     if wgse.BAM.Primary:   # Unmapped or Alt Contig only BAMs cannot have coverage
-        wgse.BAM.get_bincvg_stats(wgse.window, button_directly=False)
-        wgse.BAM.get_WEScvg_stats(wgse.window, button_directly=False)
+        wgse.BAM.get_bincvg_stats(wgse.window, "WGS", button_directly=False)    # button=false only reads stats if found
+        wgse.BAM.get_bincvg_stats(wgse.window, "WES", button_directly=False)    # - does not create if not found
 
     result_window_stats(wgse.BAM.coverage, wgse.BAM.coverage_WES)
 
@@ -493,7 +513,7 @@ def result_window_stats(covstats, WESstats):
         total_row = wgse.BAM.stats_chroms[row][0] == 'T'
         asterisk = "*" if "Y" in wgse.BAM.stats_chroms[row][0] or \
                           ("X" in wgse.BAM.stats_chroms[row][1] and wgse.BAM.gender == "Male") else None
-                #  '+' if "O" in wgse.BAM.stats_chroms[row][0]
+        #          '+' if "O" in wgse.BAM.stats_chroms[row][0]
         width = 0;  val = ""
         # First column is key with real start in 2nd; but want to add blank for missing last Coverage column
         for col in range(len(wgse.BAM.stats_chroms[row])-1):
@@ -713,7 +733,7 @@ def result_window_binstats(window, bamtype="WGS"):
             continue
         total_row = stats_bin[row][0] == 'T'
         asterisk = "*" if "Y" in wgse.BAM.stats_chroms[row][0] and wgse.BAM.gender == "Female" else None
-                 # "+" if "O" in wgse.BAM.stats_chroms[row][0] else None
+        #          "+" if "O" in wgse.BAM.stats_chroms[row][0] else None
 
         # First column is key with real name in 2nd; but will use key (generic name) for consistency
         for col in range(1, len(stats_bin[row])):       # Start with col 1 and not 0
@@ -858,7 +878,7 @@ def _adjust_mem_threads(file_size, file_type, sort_type):
     temp_mult = 2.3         # If memory per thread is x, then actual temp file size per thread is x/2.3
     cram_mult = 1.95 if file_type == "CRAM" else 1       # Adjust file size to BAM normalized
     name_mult = 1.45 if sort_type == "Name" else 1       # Name sorting needs more temp file space
-    files_max  = 240         # Officially, for MacOS, it is 256 open files.  Drop lower to be safe
+    files_max = 240         # Officially, for MacOS, it is 256 open files.  Drop lower to be safe
 
     # Let user know how much free file space we need; giving them a chance to make it available
     app = f'{sort_type} Sort'
@@ -985,7 +1005,7 @@ def button_CRAM_to_BAM():
     DEBUG(f"Output BAM (final): {BAM_FN}")
 
     samtools = wgse.samtoolsx_qFN       # Know we are using 64 bit samtools 1.10; 64 bit required for CRAM decode
-    commands  = (
+    commands = (
         f'{samtools} view -bh {cram_opt} -@ {wgse.os_threads} -o {BAM_qFN} {CRAM_qFN} \n'
         f'{samtools} index {BAM_qFN} \n'
     )
@@ -1072,7 +1092,7 @@ def button_align_BAM(inRealign=False):
 
         Inspirations for Samtools bioinformatics pipeline used here:
         https://eriqande.github.io/eca-bioinf-handbook/alignment-of-sequence-data-to-a-reference-genome-and-associated-steps.html
-        http://www.htslib.org/workflow/ (first section on FASTQ to BAM/CRAM)
+        https://www.htslib.org/workflow/ (first section on FASTQ to BAM/CRAM)
         https://gist.github.com/tkrahn/7dfc51c2bb97a6d654378a21ea0a96d4 (although some he copied from us :)
     """
     # Todo should main content be moved to bamfile.py?
@@ -1086,26 +1106,26 @@ def button_align_BAM(inRealign=False):
     wsl_mode = wgse.wsl_bwa_patch and wgse.os_plat == "Windows"
     if wsl_mode:     # if running WSL BWA, need WSL cmd paths
         bwa = 'wsl bwa'
-        #bgzip = f'"{universalOS(unquote(wgse.bgzipx_qFN), wsl_mode)}"'
+        # bgzip = f'"{universalOS(unquote(wgse.bgzipx_qFN), wsl_mode)}"'
         rg = '"@RG\\\\\\tID:1\\\\\\tSM:WGSE\\\\\\tLB:lb"'     # WSL takes a swipe at escape processing
-        #python = f'"{universalOS(unquote(wgse.python3x_qFN), wsl_mode)}"'
-        #progress = f'{wgse.prog_FP}progress.py'
-        #progress = f'"{universalOS(progress, True)}"'   # Change to WSL format
+        # python = f'"{universalOS(unquote(wgse.python3x_qFN), wsl_mode)}"'
+        # progress = f'{wgse.prog_FP}progress.py'
+        # progress = f'"{universalOS(progress, True)}"'   # Change to WSL format
     else:
         bwa = wgse.bwax_qFN
         rg = '"@RG\\tID:1\\tSM:WGSE\\tLB:lb"'
 
     bgzip = wgse.bgzipx_qFN
-    python = wgse.python3x_qFN
-    progress = f'{wgse.prog_FP}progress.py'
+    # python = wgse.python3x_qFN
+    # progress = f'{wgse.prog_FP}progress.py'
     samtools = wgse.samtoolsx_qFN
     minimap2 = wgse.minimap2x_qFN
     cpus = wgse.os_threads
-    mem = wgse.os_mem
+    # mem = wgse.os_mem
 
-    ## hardcoded value from settings when Linux (arggh)
-    ## progress = f'"{universalOS(progress, wgse.wsl_bwa_patch if wgse.os_plat == "Windows" else False)}"'
-    ## python = f'"python3"' if wgse.wsl_bwa_patch and wgse.os_plat == "Windows" else wgse.python3x_qFN}
+    # hardcoded value from settings when Linux (arggh)
+    # progress = f'"{universalOS(progress, wgse.wsl_bwa_patch if wgse.os_plat == "Windows" else False)}"'
+    # python = f'"python3"' if wgse.wsl_bwa_patch and wgse.os_plat == "Windows" else wgse.python3x_qFN}
 
     # ---------------------------------------------------------------------------------------------------------------
     # Determine FASTQs to align from and verify exists
@@ -1379,9 +1399,9 @@ def _name_from_FASTQ(fastq_file):
 
     for template in templates:
         if template in fastq_file:
-            return fastq_file.replace(template, "")    # Remove exension; leaving a BAM base name only
+            return fastq_file.replace(template, "")    # Remove extension; leaving a BAM base name only
 
-    # Error if get here; cannot simplify FASTQ file name to remove common extension
+    # Error if get here; cannot simplify FASTQ file name by simply removing known extension
     return os.path.splitext(fastq_file)[0]
 
 
@@ -1471,6 +1491,7 @@ def button_fastqc_FASTQ():
 
     # Unlike fastp, paired files are processed independently. So no BAM naming of a single output file to start.
     # Cannot get -D options in FastQC to work; so have to move files from FASTQ files location to Output Directory
+    ohtml1 = ohtml2 = None
     f1_FP, f1_FBS = os.path.split(f1_FN)
     f1_FB = os.path.splitext(f1_FBS.replace(".fastq.gz", "").replace(".fq.gz", ""))[0]
     phtml1 = f'"{f1_FP}/{f1_FB}_fastqc.html"'
@@ -1491,17 +1512,22 @@ def button_fastqc_FASTQ():
     if not(os.path.isfile(ohtml1) and (not paired or os.path.isfile(ohtml2))):
         fastqc = wgse.fastqcx_qFN
         fastq_FN = f'"{f1_FN}"' + (f' "{f2_FN}"' if paired else "")
-        javaopt = f'-Xmx2g'
         # fastopt = f'-Dfastqc.output_dir={wgse.outdir.oFP} -Djava.io.tmpdir={wgse.tempf.oFP} -Dfastqc.threads=2'
-        fastopt = ""  # Not accepting -D parameter setting
 
-        commands = f'{wgse.javax_FN} {javaopt} {fastopt} -jar {fastqc} {fastq_FN}\n'
+        if wgse.java17x_FN is None:  # Really still needed? Is not checked in Settings at startup?
+            wgse_message("error", 'MissingJavaTitle', False, 'MissingJava')
+            mainwindow_resume()
+            return
+
+        commands = f'{wgse.java17x_FNp} {fastqc} {fastq_FN}\n'
 
         if f1_FP != wgse.outdir.FP:
             commands += f'mv {phtml1} {fhtml1} ; mv {pzip1} {fzip1}\n'
 
+        # noinspection PyUnboundLocalVariable
         if paired and f2_FP != wgse.outdir.FP:
-            commands += f'mv {phtml2} {fhtml2} ; mv {pzip2} {fzip2}\n'
+            # noinspection PyUnboundLocalVariable
+            commands += f'{wgse.mv_qFN} {phtml2} {fhtml2} ; {wgse.mv_qFN} {pzip2} {fzip2}\n'
 
         run_bash_script('ButtonFastqc', commands)
 
@@ -1535,41 +1561,42 @@ def button_varqc_VCF():
     Run the VariantQC java command (from DISCVRSeq) on the available FASTQ file(s).
     Note that DISCVRSeq requires jre8 (as does Picard and GATK3;which are embedded in it)
     """
-    wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
 
     # If BAM set and we can find it's matching VCFs, lets assume those are what they want.  Otherwise, ask which ones.
     found = wgse.BAM and wgse.BAM.find_VCFs()
-    return
+    vcfs = wgse.BAM.VCFs if found else ask_vcfs_to_process()
 
-    '''
-    if found:       # Use found BAM FASTQ file(s)
-        
-    else:           # Else, ask user for FASTQ(s) to use
-        vcf_FNs = ask_vcfs_to_process()
-        f1_FN = fastqs[0] if len(fastqs) >= 1 else None
-        f2_FN = fastqs[1] if len(fastqs) == 2 else None
-        paired = True if f2_FN else False
-    '''
+    wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
+
+    command = f'{wgse.java8x_FNp} "{wgse.jartools_FP}DISCVRSeq.jar" VariantQC '
+    # Need the refgenome for (all) VCFs; if wgse.BAM, verify it is the same?
+    # Need to create command line entry for each file; creating unique(?) "V" label
+    # Need to create output file name; easy if wgse.BAM, ask user if not?
 
     ''' Dante VCFs analysis:
-    c:/wgse/jre8/bin/java -jar C:/wgse/jartools_dev/DISCVRSeq.jar VariantQC -R hs37d5*gz \
-    -V:snp *snp.vcf.gz -V:indel *indel.vcf.gz -V:cnv *cnv.vcf.gz -V:sv *sv.vcf.gz -O bamname_VarQC.html
+    {wgse.java8x_FNp} "{wgse.jartools_FP}DISCVRSeq.jar" VariantQC -R hs37d5*gz \
+      -V:snp bamname.snp.vcf.gz -V:indel bamname.indel.vcf.gz -V:cnv bamname.cnv.vcf.gz \
+      -V:sv bamname.sv.vcf.gz -O bamname_VarQC.html
     '''
     ''' Nebula VCFs analysis:
-    
+    {wgse.java8x_FNp} "{wgse.jartools_FP}DISCVRSeq.jar" VariantQC -R hs38*gz \
+      -V:snp bamname.vcf.gz -O bamname_VarQC.html
     '''
 
 
 def button_igv_BAM():
-    # {javaw} --module-path={igv}/lib -Xmx8g -@{igv}/igv.args -Dproduction=true -Djava.net.preferIPv4Stack=true -Dsun.java2d.noddraw=true --module=org.igv/org.broad.igv.ui.Main --batch=batch.xml
+    wgse_message("info", 'ComingSoonTitle', False, 'ComingSoonBody')
+    # {javaw} --module-path={igv}/lib -Xmx8g -@{igv}/igv.args -Dproduction=true \
+    #   -Djava.net.preferIPv4Stack=true -Dsun.java2d.noddraw=true - \
+    #   -module=org.igv/org.broad.igv.ui.Main --batch=batch.xml
     # batch.xml:
     #   new
     #   genome hg38
     #   load 10687_bwa-mem_hg38_sorted.bam
     #   goto chr1:21,100,100-21,100,150
-    # Need to figure out how to specify our local indexed genome fasta files with annotations added; needs a json packaged file in gff it seems.
-    # Biggest issue has been creating the "name" / "search" track files for a WGS that is a reasonable size.
-    pass
+    # Need to figure out how to specify our local indexed genome fasta files with annotations added;
+    #   needs a json packaged file in gff it seems.
+    # Biggest issue has been creating the "SNP - Gene name" / "search" track files for a WGS that is a reasonable size.
 
 
 def button_unalign_BAM(inRealign=False):
@@ -1780,7 +1807,7 @@ def button_mtdna_haplogroup():
         mainwindow_resume()
         return
 
-    if wgse.javax_FN is None:         # Really still needed? Is not checked in Settings at startup?
+    if wgse.java17x_FN is None:         # Really still needed? Is not checked in Settings at startup?
         wgse_message("error", 'MissingJavaTitle', False, 'MissingJava')
         mainwindow_resume()
         return
@@ -1788,9 +1815,9 @@ def button_mtdna_haplogroup():
     chrM_qFN = f'"{wgse.outdir.FPB}_chrM.vcf.gz"'
     if not button_mtdna_VCF(internal=True):
         mainwindow_resume()
-        return  # Generate button reports error message if does not exist
+        return  # button_mtdna_VCF will report an error message if it does not exist or is not created
 
-    haplogrep = f'{wgse.javax_FNp} "{wgse.jartools_FP}haplogrep.jar"'
+    haplogrep = f'{wgse.java17x_FNp} "{wgse.jartools_FP}haplogrep.jar"'
     haplogroup_qFN = f'"{wgse.tempf.FP}mtdna_haplogroup.txt"'
 
     commands = f'{haplogrep} classify --in {chrM_qFN} --format vcf --out {haplogroup_qFN}\n'
@@ -1973,7 +2000,7 @@ def button_Annotate_BigYVCF():
         f'{zip} -f {source_VCF} variants.vcf'
         f'{rm} -f variants.vcf'
     elif bgzip'ed:
-        f'{bgzip} {source_VCF}'
+        f'{wgsebgzip} {source_VCF}'
     f'{rm} -f {fixed_VCF}'
     '''
 
@@ -2186,9 +2213,7 @@ def result_window_simple(title, simple_text, file_ext, top=False):
 
 def button_export_unmapped_reads(internal=False):
     """ Process user button to export unmapped reads from BAM. """
-    # Todo give option for BAM and/or paired-end FASTQ generation (now does both)
-    # Todo use BAM Read Type to determine if paired-end (two files) or single-end (one file)
-    # Todo include key decoys added that should be considered unmapped (EBV, hs37d5?, etc)
+    # Todo include key non-human decoys that should be considered unmapped (EBV, hs37d5?, etc)
 
     # CRAM file requires reference genome be specified with VIEW command
     cram_opt = f'-T {wgse.BAM.Refgenome_qFN}' if wgse.BAM.file_type == "CRAM" else ""
@@ -2196,41 +2221,79 @@ def button_export_unmapped_reads(internal=False):
         mainwindow_resume()
         return      # Check routine reports error if reference does not exist
 
+    paired = wgse.BAM.ReadType == "Paired"
+
     samtools = wgse.samtoolsx_qFN
-    # bgzip    = wgse.bgzipx_qFN
-    bamfile  = wgse.BAM.file_qFN
-    unmapbam     = f'"{wgse.outdir.FPB}_unmap.bam"'
-    unmapR1fastq = f'"{wgse.outdir.FPB}_unmapR1.fastq.gz"'
-    unmapR2fastq = f'"{wgse.outdir.FPB}_unmapR2.fastq.gz"'
+    bamfile = wgse.BAM.file_qFN
     tempdir = f'"{wgse.tempf.FP}"'
+    commands = ""
 
-    # Unmapped should normally be very small.  But just in case it is larger, pretend the subsetted file is 33% of BAM
-    sort_mem, sort_cpus = _adjust_mem_threads(wgse.BAM.file_stats.st_size // 3, wgse.BAM.file_type, "Name")
-    if sort_cpus == 0:  # Not enough memory to run samtools sort on MacOS; already reported the error
-        mainwindow_resume()
-        return False
+    # Subset BAM to just unmapped; if not already existing
+    unmap_qFN = f'"{wgse.outdir.FPB}_unmap.bam"'
+    unmap_oFN = f'{wgse.outdir.oFPB}_unmap.bam'
+    unmap_good = os.path.exists(unmap_oFN) and os.path.getsize(unmap_oFN) > 10000 and \
+                 os.path.getmtime(unmap_oFN) > os.path.getmtime(wgse.BAM.file_oFN)
 
-    # bam2fq deprecated in 1.9; now use fastq
-    # Subset BAM to unmapped, sort in name order, then call fastq command to split and write FastQ's
-    commands = (
-        f"{samtools} view -bh {cram_opt} -@ {wgse.os_threads} -o {unmapbam} {bamfile} '*' \n"
-        f"{samtools} sort -n -T {tempdir} -m {sort_mem} -@ {sort_cpus} {unmapbam} | "
-        f"  {samtools} fastq -1 {unmapR1fastq} -2 {unmapR2fastq} -0 /dev/null -s /dev/null -n -@ {wgse.os_threads}\n"
-    )
+    if not unmap_good:
+        commands += (
+            f"{samtools} view -bh {cram_opt} -@ {wgse.os_threads} -o {unmap_qFN} {bamfile} '*' \n"
+            f"{samtools} index {bamfile} \n"
+        )
 
-    # wgse.window.withdraw()
-    run_bash_script('ButtonUnmappedReads', commands)
+    # Sort unmapped BAM in name order, then call fastq command to (split and) write FastQ's
+    r1_qFN = r2_qFN = r_qFN = None
+    files_exist = False
+    if paired:
+        r1_qFN = f'"{wgse.outdir.FPB}_unmapR1.fastq.gz"'
+        r2_qFN = f'"{wgse.outdir.FPB}_unmapR2.fastq.gz"'
+        r1_oFN = f'{wgse.outdir.oFPB}_unmapR1.fastq.gz'
+        r2_oFN = f'{wgse.outdir.oFPB}_unmapR2.fastq.gz'
+        if unmap_good:
+            r1_good = os.path.exists(r1_oFN) and os.path.getmtime(r1_oFN) > os.path.getmtime(unmap_oFN)
+            r2_good = os.path.exists(r2_oFN) and os.path.getmtime(r2_oFN) > os.path.getmtime(unmap_oFN)
+            files_exist = unmap_good and r1_good and r2_good
+    else:
+        r_qFN = f'"{wgse.outdir.FPB}_unmap.fastq.gz"'
+        r_oFN = f'{wgse.outdir.oFPB}_unmap.fastq.gz'
+        if unmap_good:
+            r_good = os.path.exists(r_oFN) and os.path.getmtime(r_oFN) > os.path.getmtime(unmap_oFN)
+            files_exist = unmap_good and r_good
 
-    if internal:        # Meaning, internal call not from a user button hit
-        wgse.tempf.list.append(f'{wgse.outdir.oFPB}_unmap.bam')
-    else:               # On user button, give a result pop-up
+    if not files_exist:
+        # Unmapped should normally be very small.  But just in case it is larger, pretend the unmapped file is 33%
+        #  the size of the BAM. Need to make sure enough CPUs / memory to do the name sort on MacOS
+        sort_mem, sort_cpus = _adjust_mem_threads(wgse.BAM.file_stats.st_size // 3, wgse.BAM.file_type, "Name")
+        if sort_cpus == 0:  # Not enough memory to run samtools sort on MacOS; already reported in _adjust call
+            mainwindow_resume()
+            return False
+
+        # bam2fq deprecated in 1.9; now use fastq
+        files = f"-1 {r1_qFN} -2 {r2_qFN} -0 /dev/null -s /dev/null" if paired else \
+                f"-1 /dev/null -2 /dev/null -0 {r_qFN} -s {r_qFN}"
+        commands += (
+            f"{samtools} sort -n -T {tempdir} -m {sort_mem} -@ {sort_cpus} {unmap_qFN} | "
+            f"  {samtools} fastq {files} -n -@ {wgse.os_threads}\n"
+        )
+
+    if commands:
+        run_bash_script('ButtonUnmappedReads', commands)
+
+    if internal:        # internal call; not from a user button click. So delete the intermediary unmap BAM file
+        wgse.tempf.list.append(unmap_oFN)
+    else:               # User button click, so give a result window pop-up
         # Want just file names; not full path
         unmapbam = f'{wgse.BAM.file_FB}_unmap.bam'
-        unmapR1fastq = f'{wgse.BAM.file_FB}_unmapR1.fastq.gz"'
-        unmapR2fastq = f'{wgse.BAM.file_FB}_unmapR2.fastq.gz"'
-        temp_descript = wgse.lang.i18n['DescriptionUploadCosmosId']\
-            .replace("{{fq1}}", unmapR1fastq).replace("{{fq2}}", unmapR2fastq).replace("{{obam}}", unmapbam)
-        result_window_simple(wgse.lang.i18n['HowToContinue'], temp_descript, "unmap", True)
+        script = wgse.lang.i18n['DescriptionUploadCosmosId'].replace("{{obam}}", unmapbam)
+
+        if paired:
+            unmapR1fastq = f'{wgse.BAM.file_FB}_unmapR1.fastq.gz'
+            unmapR2fastq = f'{wgse.BAM.file_FB}_unmapR2.fastq.gz'
+            tscript = script.replace("{{fq1}}", unmapR1fastq).replace("{{fq2}}", unmapR2fastq)
+        else:
+            unmapfastq = f'{wgse.BAM.file_FB}_unmap.fastq.gz"'
+            tscript = script.replace("{{fq1}}", unmapfastq).replace("{{fq2}}", "(single-end)")
+
+        result_window_simple(wgse.lang.i18n['HowToContinue'], tscript, "unmap", True)
 
     mainwindow_resume()
 
@@ -2350,11 +2413,10 @@ def button_filter_VCF():
 
 def _button_unindex_BAM():
     if wgse.BAM and wgse.BAM.Indexed and wgse.BAM.file_type in ["BAM", "CRAM"]:
-        bam = wgse.BAM.file_oFN + (".bai" if wgse.BAM.file_type == "BAM" else ".crai") # if wgse.BAM.file_type == "CRAM"
-        f'"{wgse.outdir.oFPB}_unmapped.bam"'
+        bam = wgse.BAM.file_oFN + (".bai" if wgse.BAM.file_type == "BAM" else ".crai")
         wgse.tempf.list.append(bam)
         wgse.BAM.Indexed = False
-        set_BAM_window_settings()       # Do not need full new BAM file setup / read-in; just process for Index file gone
+        set_BAM_window_settings()   # Do not need full new BAM file setup / read-in; just process for Index file gone
 
     mainwindow_resume()
 
@@ -2921,7 +2983,7 @@ def mainwindow_setup():
     Label(haplogroupFrame, text=wgse.lang.i18n['DetermineHaplogroups2'],
           font=font['13']).grid(columnspan=3, row=1, padx=5, pady=2)
 
-    oralMicrobiomeFrame = LabelFrame(tabAnalyze, text=wgse.lang.i18n['FrameOralMicrobiome'], font=font['14'])
+    oralMicrobiomeFrame = LabelFrame(tabAnalyze, text=wgse.lang.i18n['FrameOralMicrobiome'], font=font['16'])
     oralMicrobiomeFrame.grid(row=3, padx=10, pady=5, sticky=(N, S, E, W))
     oralMicrobiomeFrame.columnconfigure(0, weight=1)
     oralMicrobiomeFrame.rowconfigure(1, weight=1)
@@ -2933,7 +2995,7 @@ def mainwindow_setup():
     exportUnmappedReadsButton.grid(column=1, row=0, padx=5, pady=2)
 
     # FASTQ Files Frame
-    fastqFrame = LabelFrame(tabAnalyze, text=wgse.lang.i18n['FrameFASTQFiles'], font=font['14'])
+    fastqFrame = LabelFrame(tabAnalyze, text=wgse.lang.i18n['FrameFASTQFiles'], font=font['16'])
     fastqFrame.grid(row=4, padx=10, pady=5, sticky=(N, S, E, W))
     fastqFrame.columnconfigure(0, weight=1)
     fastqFrame.rowconfigure(1, weight=1)
@@ -2955,7 +3017,7 @@ def mainwindow_setup():
     fastqFastqcButton.grid(row=1, column=3, padx=5, pady=2)
 
     # VCF Files Frame
-    vcfFrame = LabelFrame(tabAnalyze, text=wgse.lang.i18n['FrameVCFFiles'], font=font['14'])
+    vcfFrame = LabelFrame(tabAnalyze, text=wgse.lang.i18n['FrameVCFFiles'], font=font['16'])
     vcfFrame.grid(row=5, padx=10, pady=5, sticky=(N, S, E, W))
     vcfFrame.columnconfigure(0, weight=1)
     vcfFrame.rowconfigure(1, weight=1)
@@ -2967,16 +3029,18 @@ def mainwindow_setup():
 
     SNPVCFButton = Button(vcfFrame, text=wgse.lang.i18n['GenerateVCFSNP'], font=font['14'],
                           command=button_SNP_VCF, state="disabled")
-    SNPVCFButton.grid(column=1, row=0, padx=5, pady=2)
     InDelVCFButton = Button(vcfFrame, text=wgse.lang.i18n['GenerateVCFInDel'], font=font['14'],
                             command=button_InDel_VCF, state="disabled")
-    InDelVCFButton.grid(column=2, row=0, padx=5, pady=2)
     CNVVCFButton = Button(vcfFrame, text=wgse.lang.i18n['GenerateVCFCNV'], font=font['14'],
                           command=button_CNV_VCF, state="disabled")
-    CNVVCFButton.grid(column=3, row=0, padx=5, pady=2)
     SVVCFButton = Button(vcfFrame, text=wgse.lang.i18n['GenerateVCFSV'], font=font['14'],
                          command=button_SV_VCF, state="disabled")
-    SVVCFButton.grid(column=4, row=0, padx=5, pady=2)
+
+    if wgse.DEBUG_MODE:
+        SNPVCFButton.grid(column=1, row=0, padx=5, pady=2)
+        InDelVCFButton.grid(column=2, row=0, padx=5, pady=2)
+        CNVVCFButton.grid(column=3, row=0, padx=5, pady=2)
+        SVVCFButton.grid(column=4, row=0, padx=5, pady=2)
 
     AnnotateVCFButton = Button(vcfFrame, text=wgse.lang.i18n['GenerateVCFAnnotate'], font=font['14'],
                                command=button_annotate_VCF, state="disabled")
@@ -3011,7 +3075,7 @@ def mainwindow_setup():
 
     # Windows 10 WSL2 BWA Aligner Override
     wsllabel = wgse.lang.i18n['Active'] if wgse.wsl_bwa_patch else wgse.lang.i18n['Inactive']
-    wslbwaLabel = Label(debugFrame, text=wgse.lang.i18n['Win10WslBwaOverride'],font=font['14'])
+    wslbwaLabel = Label(debugFrame, text=wgse.lang.i18n['Win10WslBwaOverride'], font=font['14'])
     wslbwaButton = Button(debugFrame, text=wsllabel, font=font['14'], command=button_wsl_bwa_patch)
 
     runMicroParallelLabel = Label(debugFrame, text=wgse.lang.i18n['buttonCombinedKitParallel'], font=font['14'])
@@ -3020,7 +3084,7 @@ def mainwindow_setup():
 
     subsetBAMLabel = Label(debugFrame, text=wgse.lang.i18n["SubsetBAM"], font=font['14'])
     subsetBAMButton = Button(debugFrame, text=wgse.lang.i18n['buttonSubsetBAM'],
-                    font=font['14'], command=_button_SubsetBAM)
+                             font=font['14'], command=_button_SubsetBAM)
 
     if wgse.DEBUG_MODE:
         # debugFrame will only become visible if we grid so ...

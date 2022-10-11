@@ -1,11 +1,11 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2021 Randy Harr
+# Copyright (C) 2020-2022 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
 
-# __version__ = "Dev ver4n (15 Jul 2022)"
+# __version__ = "Dev ver4n (15 Jul 2022)"  Now captured dynamically from program/program.json
 # manual_url = "https://bit.ly/3JCyZNa"       # Version 4 manual (not publicly released yet)
 
 __version__ = None      # Now read in and constructed from the program.json and release.json files
@@ -214,20 +214,20 @@ seqlen = {
 
 # Stored primary Sequence Names for major reference models (non GRCh numeric and UCSC "chr1" style); no versions
 seqnam = {
-    "ids": ["RefSeq", "GenBank", "T2T CHM13", "T2T HG01243"],
-    "1": ["NC_000001", "CM000663", "CP068277", "CM034951"],
+    "ids": ["GRCh", "UCSC", "RefSeq", "GenBank", "T2T CHM13", "T2T HG01243"],
+    "1": ["1", "chr1", "NC_000001", "CM000663", "CP068277", "CM034951"],
     "2": ["NC_000002", "CM000664", "CP068276", "CM034952"],
     "3": ["NC_000003", "CM000665", "CP068275", "CM034953"],
-    "4": [191271261, 191251271, 191211251, 191271245],
-    "5": [181251261, 181211261, 181231251, 181241239],
-    "6": [171291291, 171211261, 171201271, 171221228],
-    "7": [151221221, 151231261, 151241271, 161261228],
-    "8": [141271221, 141261221, 141231231, 141251231],
-    "9": [141271251, 141211231, 131291211, 151211247],
-    "10": [131271231, 131231241, 131291221, 131251234],
-    "11": [131251281, 131201211, 131281221, 131221269],
-    "12": [131241231, 131251291, 131271201, 131221248],
-    "13": [111241281, 111261271, 111261221, 111261286],
+    "4": [],
+    "5": [],
+    "6": [],
+    "7": [],
+    "8": [],
+    "9": [],
+    "10": [],
+    "11": [],
+    "12": [],
+    "13": [],
     "14": [],
     "15": [],
     "16": [],
@@ -239,29 +239,56 @@ seqnam = {
     "22": [],
     "X": [],
     "Y": [],
-    "M": []
+    "M": ["MT", "chrM", ""]
 }
 
 
 # Templates for sequencer ID's used in SN field of BAMs and @seqIDD of FASTQs; see http://bit.ly/2TfoAP2
-# relying on "ordered Dict" (Python 3.7 and later)
+# relying on "ordered Dict" (Python 3.7 and later). HWI- prefix appears to be for Solexa original Genome Analyzer series
 valid_markdup = ("Illumina", "MGI DNB")
 sequencers = {      # Wanted re.compile for the raw strings but import re not possible as this file is globally imported
-    # SeqID key :    [Regular Expression for seqID in FASTQ or QNAME in BAM , Regular Expression for fields in markdup, order for markdup]
-    'Illumina Novaseq 6000':    [r"^(A\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$", r":([a-zA-Z0-9]{9}:[0-9]):([0-9]+):([0-9]+):", "txy"],
-    'Illumina Novaseq (T2T)':   [r"^(D\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$", r":([a-zA-Z0-9]{9}:[0-9]):([0-9]+):([0-9]+):", "txy"],
-    'Illumina Novaseq 5000':    [r"^(NS5\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+}):(\d+)$", r":([a-zA-Z0-9]{9}:[0-9]):([0-9]+):([0-9]+):", "txy"],
-    'Illumina HiSeq':           [r"^(SN\d{6,8}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$", r":([a-zA-Z0-9]{9}:[0-9]):([0-9]+):([0-9]+):", "txy"],
-    'Illumina HiSeq X':         [r"^(E\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$", r":([a-zA-Z0-9]{9}:[0-9]):([0-9]+):([0-9]+):", "txy"],
-    'Solexa Casava':            [r"^(HW[-_A-Z0-9]+)::(\d):(\d+):(\d+):(\d+)$", r"", ""],
-    'MGI DNB T7':               [r"^(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$", r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T10':              [r"^(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$", r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB G400':             [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$", r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB G400 FAST':        [r"^([CV]100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$", r"[CV]100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    "MGI DNB G400 (ySeq)":      [r"^(YSEQ\d+):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$", r"ySEQ[0-9]+:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
-    'PacBio HiFi':              [r"^(m\d{5})_(\d{6})_(\d{6})/(\d{9})/", r"", ""],  # Note, not whole field
-    'Oxford Nanopore':          [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
-    'Unknown':                  [r"^[\S]+$", r"", ""]
+    # SeqID key :    [RegEx for seqID in FASTQ or QNAME in BAM , RegEx for fields in markdup, order for markdup]
+    'Illumina Novaseq 6000':     [r"^(M_)?(A\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Illumina NextSeq 500/550':  [r"^(N[BS]\d{6}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Illumina NextSeq 2000':     [r"^(V\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Solexa GAII (HiSeq 1000)':  [r"^(HWI-C\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Illumina HiSeq 1500':       [r"^(C\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Solexa GAIIx (HiSeq 2000)': [r"^(HWI-D\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Illumina HiSeq 2500':       [r"^(D\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Illumina HiSeq 3000':       [r"^(J\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Illumina HiSeq 4000':       [r"^(K\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Illumina HiSeq (FTDNA)':    [r"^(SN\d{6,8}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Illumina HiSeq X':          [r"^(ST[-_])?(E\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Illumina MiniSeq':          [r"^(MN\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Solexa GA (MiSeq)':         [r"^(HWI-M\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Illumina MiSeq':            [r"^(M\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'MGI DNB T7':                [r"^(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T10':               [r"^(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB G400':              [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB G400 FAST':         [r"^([CV]100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"[CV]100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    "MGI DNB G400 (ySeq)":       [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
+                                  r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
+    'PacBio HiFi':               [r"^(m\d{5})_(\d{6})_(\d{6})/(\d{9})/", r"", ""],  # Note, not whole field
+    'Oxford Nanopore':           [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
+    'Unknown':                   [r"^[\S]+$", r"", ""]
 }
 
 
@@ -290,10 +317,10 @@ os_plat     = None  # type: [str]  # OS Platform; to avoid multiple calls to sys
 os_arch     = None  # type: [str]  # OS CPU architecture (x86_64 / AMD64, arm64 for Apple M1)
 os_slash    = None  # type: [str]  # OS Platform file path slash (forward or backward)
 os_batch_FS = None  # type: [str]  # OS Platform batch file suffix (.bat or .sh)
-os_threads  = 1     #              # OS Platform number of virtual processors; will set later but default is 1 until set
+os_threads  = 1     #                OS Platform number of virtual processors; will set later but default is 1 until set
 os_totmem   = 10**9                # OS Platform Total available memory for large job use (less 5%)
 os_mem      = "100M"               # OS Platform amount of memory per thread available (overriden later) (string)
-os_pid      = 0     #              # OS Process ID of this run; just set to 1000 till read to get the type
+os_pid      = 0     #                OS Process ID of this run; just set to 1000 till read to get the type
 
 # from Typing import Optional
 # Users home area (determined from OS) and setting files we will look for and manipulate there
@@ -313,16 +340,21 @@ dnaImage     = None  #              # Placeholder for banner image (used in Main
 icon_oFP     = None  # type: [str]  # For Windows Icon image file pointer
 
 # Key external program path, names and suffixes (OS dependent)
-python3_FP    = None   # type: [str]  # Installation path to Python3 installation
-python3x_qFN  = None   # type: [str]  # Actual file name w/ path of Python3 executable
-python_version = [0, 0, 0] # Python major / minor version
+python3_FP     = None   # type: [str]  # Installation path to Python3 installation
+python3x_qFN   = None   # type: [str]  # Actual file name w/ path of Python3 executable
+python_version = [0, 0, 0]  # Python major / minor version
 
-yleaf_FP       = None  # type: [str]  # Installation path for our version of yLeaf
+yleaf_FP       = None   # type: [str]  # Installation path for our version of yLeaf
 
-javax_FN      = None    # type: [str]  # Java runtime path executable file name
-javargs       = None    # type: [str]  # "-Xmx2g --module-path=xxxx -jar"
-javax_FNp     = None    # type: [str]  # Java runtime executable with standard parameters (javaargs)
-java_version  = [0, 0, 0]  #              # Java runtime version major / minor
+java8x_FN      = None   # type: [str]  # Java 8 runtime path executable file name
+java8args      = None   # type: [str]  # "-Xmx2g --module-path=xxxx -jar"
+java8x_FNp     = None   # type: [str]  # Java 8 runtime executable with standard parameters (javaargs)
+java8_version  = [0, 0, 0]             # Java 8 runtime version major / minor
+
+java17x_FN     = None   # type: [str]  # Java 11+ runtime path executable file name
+java17args     = None   # type: [str]  # "-Xmx2g --module-path=xxxx -jar"
+java17x_FNp    = None   # type: [str]  # Java 11+ runtime executable with standard parameters (javaargs)
+java17_version = [0, 0, 0]             # Java 11+ runtime version major / minor
 
 jartools_FP   = None    # type: [str]  # Installation path for jars
 haplogrepx_FN = None    # type: [str]  # Haplogrep command (Java Jar file)
@@ -330,6 +362,7 @@ picardx_FN    = None    # type: [str]  # Broad Institute Picard (part of GATK3)
 gatk3x_FN     = None    # type: [str]  # Broad Institute GATK3
 gatk4x_FN     = None    # type: [str]  # Broad Institute GATK4 (maybe setup subfolder for release)
 igvx_FN       = None    # type: [str]  # IGV Genomics Viewer (maybe setup subfolder for release)
+varqcx_FN     = None    # type: [str]  # VarientQC command (Java Jar file)
 
 bashx_oFN     = None    # type: [str]  # Bash shell (needed in Windows and MacOS to run a specific shell)
 headx_qFN     = None    # type: [str]  # Unix head command
@@ -339,10 +372,11 @@ grepx_qFN     = None    # type: [str]  # Unix grep command
 sortx_qFN     = None    # type: [str]  # Unix sort command
 catx_qFN      = None    # type: [str]  # Unix cat/type command
 zcatx_qFN     = None    # type: [str]  # Unix zcat command (for compressed archives)
-wcx_qFN       = None    # type: [str]  # Unix wc command (word count); used wc -l for quick line count)
+wcx_qFN       = None    # type: [str]  # Unix wc (word count) command; used wc -l for quick line count)
 sedx_qFN      = None    # type: [str]  # Unix sed command
 zipx_qFN      = None    # type: [str]  # Unix zip command
 unzipx_qFN    = None    # type: [str]  # Unix unzip command
+mv_qFN        = None    # type: [str]  # Unix mv (move) command
 
 samtools_oFP  = None    # type: [str]  # Installation path to HTSLib Bioinformatic tools (samtools, bcftools, etc)
 samtools_FP   = None    # type: [str]  # Installation path to HTSLib Bioinformatic tools (samtools, bcftools, etc)
@@ -396,12 +430,13 @@ def init(top_level=False):
     global prog_oFP, prog_FP, language_oFN, image_oFP, dnaImage, icon_oFP
     global install_FP, install_oFP
     global python3_FP, python3x_qFN, yleaf_FP
-    global javax_FN, javargs, javax_FNp, jartools_FP, haplogrepx_FN, picardx_FN, gatk3x_FN, gatk4x_FN, igvx_FN
+    global java8x_FN, java8args, java8x_FNp, java17x_FN, java17args, java17x_FNp
+    global jartools_FP, haplogrepx_FN, picardx_FN, gatk3x_FN, gatk4x_FN, igvx_FN, varqcx_FN
     global bashx_oFN, headx_qFN, tailx_qFN, awkx_qFN, grepx_qFN, sortx_qFN
-    global catx_qFN, zcatx_qFN, wcx_qFN, sedx_qFN, zipx_qFN, unzipx_qFN
+    global catx_qFN, zcatx_qFN, wcx_qFN, sedx_qFN, zipx_qFN, unzipx_qFN, mv_qFN
     global samtools_oFP, samtools_FP, samtoolsx_qFN, bcftoolsx_qFN, tabixx_qFN, bgzipx_qFN, bwax_qFN, bwamem2x_qFN
     global minimap2x_qFN, fastqcx_qFN, fastpx_qFN
-    global java_version, python_version, samtools_version, cp_version
+    global java8_version, java17_version, python_version, samtools_version, cp_version
 
     #
     # OS / current host platform Specific values
@@ -428,11 +463,6 @@ def init(top_level=False):
 
     # Todo gather and update free disk space on temp and outputdir; do not start command if not enough left
     #  See https://psutil.readthedocs.io/en/latest/ for additional info (e.g. psutil.disk_usage(path)['free'])
-    #
-    # Todo determine Apple CPU (A14, M1, M1 Max, M1 Pro, M1 Ultra) and adjust to remove efficiency cores from usage.
-    #  (affinity?) Set priority higher. See https://en.wikipedia.org/wiki/Apple_M1
-    #  See pip3 install py-cpuinfo ; python3 ; import cpuinfo ; cpuinfo.get_cpu_info()['brand_raw'] -> M1, Intel i9, etc
-    #  also sysctl -n machdep.cpu.brand_string (MacOS only)
 
     #
     # Stored settings set per user / run
@@ -499,20 +529,19 @@ def init(top_level=False):
     yleaf_FP       = f'{install_FP}yleaf/'
     jartools_FP    = f'{install_FP}jartools/'
 
+    # Check for a preinstalled, default Java first; before checking platform specific versions
+    java8x_FN = java17x_FN = None
     if is_command_available("java", "--version", True) or is_command_available("java", "-version", True):
-        # Java 8 uses single dash version spec; Java 11 uses double dash and different format
-        javax_FN = "java"       # Most installations, if installed, on the call path and so just mentioned
-        java_version = cp_version
-    elif is_command_available(f'{install_FP}jre/bin/java', "--version", True):
-        javax_FN = f'{install_FP}jre/bin/java'      # If Win10 installer had to install, then local to WGSE
-        java_version = cp_version
-    else:
-        javax_FN = None
-        java_version = [0, 0, 0]
-    DEBUG(f'Java Version: {java_version}')
-    # javargs = f'-Xmx2g --module-path={jartools_FP} -jar'
-    javargs = f'-Xmx1500m -jar'        # Not sophisticated enough yet to have modules in jartools
-    javax_FNp = f'{javax_FN} {javargs}'
+        # Java 8 uses single dash version spec; Java 11+ also uses double dash and different format
+        # So try --version first and then fall back to -version. Simplifies lookup pattern match
+        if cp_version[0] == 1 and cp_version[1] == 8:      # Java version 8
+            java8x_FN = "java"       # Most installations, if installed, on the call path and so just mentioned
+            java8_version = cp_version
+        elif cp_version[0] >= 11:                           # Java version 11+
+            java17x_FN = "java"       # Most installations, if installed, on the call path and so just mentioned
+            java17_version = cp_version
+        # Else we ignore the preinstalled version as not being one of the two we need
+        DEBUG(f'Java preinstalled Version: {java17_version}{java8_version}')    # Only one if any will be set
 
     # Set all the OS platform specific path / program names; see file variable naming spec at end; 'x' is executable
     if os_plat == "Windows":  # .exe extension works in .sh and requried in .bat commands for Windows
@@ -536,6 +565,7 @@ def init(top_level=False):
         sedx_qFN  = f'"{cygwin64_FP}sed.exe"'       # Only in microarray
         zipx_qFN  = f'"{cygwin64_FP}zip.exe"'       # Only in microarray
         unzipx_qFN = f'"{cygwin64_FP}unzip.exe"'     # Only in microarray
+        mv_qFN    = f'"{cygwin64_FP}mv.exe"'
 
         samtoolsx_qFN = f'"{samtools_FP}samtools.exe"'
         bcftoolsx_qFN = f'"{samtools_FP}bcftools.exe"'
@@ -546,6 +576,16 @@ def init(top_level=False):
         minimap2x_qFN = f'"{samtools_FP}minimap2.exe"'
         fastpx_qFN    = f'"{samtools_FP}fastp.exe"'
         fastqcx_qFN   = f'"{install_FP}FastQC/FastQC.jar"'
+
+        jre8 = f'{install_FP}jre8/bin/java'     # If Win10 installer had to install, then local to WGSE
+        if not java8x_FN and is_command_available(jre8, "-version", True):
+            java8x_FN = jre8
+            java8_version = cp_version
+        jre17 = f'{install_FP}jre17/bin/java'   # If Win10 installer had to install, then local to WGSE
+        if not java17x_FN and is_command_available(jre17, "--version", True):
+            java17x_FN = jre17
+            java17_version = cp_version
+
     elif os_plat == "Darwin":  # Apple MacOS
         python3_FP    = '/usr/local/bin/'
         python3x_qFN  = f'"{python3_FP}python3"'
@@ -561,10 +601,11 @@ def init(top_level=False):
         sortx_qFN = '"/usr/bin/sort"'
         catx_qFN  = '"/bin/cat"'
         zcatx_qFN = '"/bin/zcat"'
-        wcx_qFN    = '"/bin/wc"'
+        wcx_qFN   = '"/bin/wc"'
         sedx_qFN  = '"sed"'
         zipx_qFN  = '"zip"'
         unzipx_qFN = '"unzip"'
+        mv_qFN    = '"mv"'
 
         samtoolsx_qFN = f'"{samtools_FP}samtools"'
         bcftoolsx_qFN = f'"{samtools_FP}bcftools"'
@@ -575,6 +616,21 @@ def init(top_level=False):
         #minimap2x_qFN  = f'"{samtools_FP}minimap2"'
         #fastpx_qFN   = f'"{samtools_FP}fastp"'         # Make sure to enable in fastp button as well
         fastqcx_qFN = f'"{install_FP}FastQC/FastQC.jar"'
+
+        jre8 = f'/Library/Java/JavaVirtualMachines/zulu-8.jre/Contents/Home/bin/java'
+        if not java8x_FN and is_command_available(jre8, "-version", True):
+            java8x_FN = jre8
+            java8_version = cp_version
+
+        if not java17x_FN:
+            import glob
+            jvms = glob.glob(f'/Library/Java/JavaVirtualMachines/zulu-[12]?.jre/Contents/Home')
+            if len(jvms) > 0:
+                jre17 = f'{jvms[0]}/bin/java'
+                if is_command_available(jre17, "--version", True):
+                    java17x_FN = jre17
+                    java17_version = cp_version
+
     else:  # All others (Unix, Linux) are simply found in path; quotes not needed but keep for consistency
         python3_FP    = ''
         python3x_qFN  = '"python3"'
@@ -594,6 +650,7 @@ def init(top_level=False):
         sedx_qFN  = '"sed"'
         zipx_qFN  = '"zip"'
         unzipx_qFN = '"unzip"'
+        mv_qFN    = '"mv"'
 
         samtoolsx_qFN = '"samtools"'
         bcftoolsx_qFN = '"bcftools"'
@@ -605,12 +662,40 @@ def init(top_level=False):
         fastpx_qFN    = '"fastp"'
         fastqcx_qFN = f'"{install_FP}FastQC/FastQC.jar"'
 
+        jre8 = f'/usr/lib/jvm/java-8-openjdk-amd64/bin/java'
+        if not java8x_FN and is_command_available(jre8, "-version", True):
+            java8x_FN = jre8
+            java8_version = cp_version
+        if not java17x_FN:
+            import glob
+            jvms = glob.glob(f'/usr/lib/jvm/java-[12]?-openjdk-amd64')
+            if len(jvms) > 0:
+                jre17 = f'{jvms[0]}/bin/java'
+                if is_command_available(jre17, "--version", True):
+                    java17x_FN = jre17
+                    java17_version = cp_version
+
     if is_command_available(unquote(python3x_qFN), "--version", True):
         python_version = cp_version
         DEBUG(f'Python Version: {python_version}')
     if is_command_available(unquote(samtoolsx_qFN), "--version", True):
         samtools_version = cp_version
         DEBUG(f'Samtools Version: {samtools_version}')
+
+    if java8x_FN:
+        # java8args = f'-Xmx2g --module-path={jartools_FP} -jar'
+        java8args = f'-Xmx1500m -jar'        # Not sophisticated enough yet to have modules in jartools
+        java8x_FNp = f'{java8x_FN} {java8args}'
+        DEBUG(f'Java 8 version: {java8_version}')
+    else:
+        DEBUG(f'*** ERROR: No Java 8 installation found')
+    if java17x_FN:
+        # java17args = f'-Xmx2g --module-path={jartools_FP} -jar'
+        java17args = f'-Xmx1500m -jar'        # Not sophisticated enough yet to have modules in jartools
+        java17x_FNp = f'{java17x_FN} {java17args}'
+        DEBUG(f'Java 11+ version: {java17_version}')
+    else:
+        DEBUG(f'*** ERROR: No Java 11+ installation found')
 
     #
     # Start up key subsystems:  Language Translation, Temporary Files directory, Reference Library directory

@@ -81,7 +81,7 @@ echo '==========================================================================
 # But command -v java -v returns true but is not a jvm; instead a dummy executable by Apple
 # Need to avoid Oracla Java as it requires interactive license pop-up during install
 # Azul is the only site with M1 and x86 code bases; so utilize them.
-if ! (ls /Library/Java/JavaVirtualMachines/* >/dev/null 2>&1 ); then
+if ! (ls /Library/Java/JavaVirtualMachines/zulu-17.jre >/dev/null 2>&1 ); then
   echo 'Installing Azul Java JRE 17 LTS ...'
   case "$cpu_arch" in
     x86_64*)  JAVAF="zulu17.32.13-ca-jre17.0.2-macosx_x64"  ;;
@@ -89,16 +89,35 @@ if ! (ls /Library/Java/JavaVirtualMachines/* >/dev/null 2>&1 ); then
     *) echo "*** Error: Unknown MacOS Architecture ${cpu_arch}" ; exit 1 ;;
   esac
   JAVAP="https://cdn.azul.com/zulu/bin/${JAVAF}.tar.gz"
-  ${curlx} -o azul.tgz $JAVAP
-  #/opt/local/bin/7z x -tzip -y azul.tgz >/dev/null && rm -f azul.tgz
-  tar xf azul.tgz
+  ${curlx} -o azul17.tgz $JAVAP
+  #/opt/local/bin/7z x -tzip -y azul17.tgz >/dev/null && rm -f azul17.tgz
+  tar xf azul17.tgz
   sudo -H mv -f ${JAVAF}/zulu-17.jre /Library/Java/JavaVirtualMachines
-  rm -rf $JAVAF azul.tgz
-  echo ' ... finished Java install.'
+  rm -rf $JAVAF azul17.tgz
+  echo ' ... finished Java v17 install.'
 else
-  echo 'Java already installed.'
+  echo 'Java v17 already installed.'
+fi
+
+if ! (ls /Library/Java/JavaVirtualMachines/zulu-8.jre >/dev/null 2>&1 ); then
+  echo 'Installing Azul Java JRE 8 LTS ...'
+  case "$cpu_arch" in
+    x86_64*)  JAVAF="zulu8.64.0.15-ca-fx-jre8.0.342-macosx_x64"  ;;
+    arm*)     JAVAF="zulu8.64.0.15-ca-fx-jre8.0.342-macosx_aarch64"  ;;
+    *) echo "*** Error: Unknown MacOS Architecture ${cpu_arch}" ; exit 1 ;;
+  esac
+  JAVAP="https://cdn.azul.com/zulu/bin/${JAVAF}.tar.gz"
+  ${curlx} -o azul8.tgz $JAVAP
+  #/opt/local/bin/7z x -tzip -y azul8.tgz >/dev/null && rm -f azul8.tgz
+  tar xf azul8.tgz
+  sudo -H mv -f ${JAVAF}/zulu-8.jre /Library/Java/JavaVirtualMachines
+  rm -rf $JAVAF azul8.tgz
+  echo ' ... finished Java v8 install.'
+else
+  echo 'Java v8 already installed.'
 fi
 echo
+
 
 echo '======================================================================================================'
 # Now install MacPorts as a way to get additional Unix executables and many of the bioinformatic tools

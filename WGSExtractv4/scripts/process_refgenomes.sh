@@ -10,11 +10,11 @@
 #
 
 # -----------------------------------------------------------------------------------------------------------------
-# Programs used (must be available on the PATH):
+# Programs used (that must be available on the PATH):
 # gunzip, unzip, bunzip2, 7z, sort, cut, (g)awk, sed, grep, tail, head, wc, md5sum, rm, bgzip, htsfile, samtools
 
-# Number of Processors to use when available (Todo should read from system)
-np=16
+np=16         # Number of Processors to use when available for bgzip  (Todo should read from system)
+LANG=POSIX		# Needed for sort command
 
 #
 # This script works off a directory or a file parameter list passed as arguments
@@ -30,19 +30,24 @@ np=16
 #  different index files as it is.
 #
 
+
+# -----------------------------------------------------------------------------------------------------------------
+# Check and Process arguments
+
 # Figure out what we have to do in the reflib genomes directory; or if explicitly set in the parameter list
 # That way we know how to respond with usage; if needed
 shopt -s nullglob
 sumFPB="WGSE"
 if [[ $# -eq 1 && "$1" == "clean" ]] ; then
-  rm -f ./*fai ./*gzi ./*dict ./*wgse "${sumFPB}.csv" "${sumFPB}_dict*csv" "${sumFPB}_uniq*csv" || true   # Files created here
+  rm -f ./*fai ./*gzi ./*dict || true       #
+  rm -f ./*wgse "${sumFPB}.csv" "${sumFPB}_dict*csv" "${sumFPB}_uniq*csv" || true   # Created here
   (return 0 2>/dev/null) && return || exit
 elif [[ $# -eq 1 &&"$1" == "clean_all" ]] ; then
-  rm -f ./*fai ./*gzi ./*dict ./*wgse "${sumFPB}.csv" "${sumFPB}_dict*csv" "${sumFPB}_uniq*csv" || true   # Files created here
-  rm -f ./*amb ./*ann ./*bwt ./*pac ./*sa || true   # BWA Index files
+  rm -f ./*fai ./*gzi ./*dict ./*wgse "${sumFPB}.csv" "${sumFPB}_dict*csv" "${sumFPB}_uniq*csv" || true   # Created here
+  rm -f ./*amb ./*ann ./*bwt ./*pac ./*sa || true   # BWA Index files (if enabled)
   read -p 'Do you really want to remove ALL the reference genomes in this library [y/N]? ' -n 1 -r ; echo
   if [[ $REPLY =~ ^[Yy]$ ]]; then
-    rm -f ./*fa.gz ./*fasta.gz ./*fna.gz || true  # Downloaded reference genomes; to get back to true delivery folder
+    rm -f ./*fa.gz ./*fasta.gz ./*fna.gz || true  # Delete downloaded reference genomes; get back to original folder
   else
     echo ' ... leaving reference genomes alone.'
   fi
@@ -54,7 +59,7 @@ elif [[ $# -eq 1 && -d "$1" ]] ; then   # Single, directory parameter. Create a 
   fi
   # Want to process whole directory; so start with clean slate of summary files (catalog cleared)
   rm -f "${sumFPB}.csv" "${sumFPB}_dict.csv" "$1"/*wgse || true
-  rm -f "${sumFPB}_uniq_build.csv" "${sumFPB}_uniq_ChrLNM5.csv" "${sumFPB}_uniq_SNcnt.csv" || true
+  rm -f "${sumFPB}_uniq_build.csv" "${sumFPB}_uniq_ChrLNM5.csv" "${sumFPB}_uniq_SNcnt.csv" "${sumFPB}_uniq_ChrSN.csv" || true
   rm -f "${sumFPB}_dict_uniq_SNLNM5.csv" "${sumFPB}_dict_uniq_LNM5.csv" || true
   wholedir=true
 else  # If multiple parameters (or single non-directory); treat as a file list
@@ -62,7 +67,7 @@ else  # If multiple parameters (or single non-directory); treat as a file list
   wholedir=false
 fi
 
-# Now that we have processed the passed parameters, we can determine usage (in case no files results after processing)
+# Now that we have processed the passed parameters, we can determine usage (in case no files listed after processing)
 if [[ $# -eq 0 || ${#file_list[@]} -eq 0 ]] ; then
   script=$(basename "$0")
   printf "Usage: %s [option]   where options are:\n" "$script"
@@ -81,6 +86,54 @@ if [[ $# -eq 0 || ${#file_list[@]} -eq 0 ]] ; then
   (return 0 2>/dev/null) && return || exit
 fi
 
+
+# -----------------------------------------------------------------------------------------------------------------
+# Setup variables for finding primary chromosomes.  Use LN entries as main source. But some alt contigs have
+#  same length.  So also then filter by common SN forms. Should change to read in file / table. That we can add too.
+#
+# Build   15/(33)        16/34         17/35         18/36         19/37        (20)/38     hg01243 v3    chm13 v0.9    chm13 v1.1    chm13 v1.0 (chm13 v0.7 X, hg002 v2 XY, hg002 v2.7 XY)
+chr[0]="LN:245203898\|LN:246127941\|LN:245522847\|LN:247249719\|LN:249250621\|LN:248956422\|LN:248415701\|LN:248387561\|LN:248387328\|LN:248387497"  # chr1
+chr[1]="LN:243315028\|LN:243615958\|LN:243018229\|LN:242951149\|LN:243199373\|LN:242193529\|LN:242509959\|LN:242696759\|LN:242696752\|LN:242696747"  # chr2
+chr[2]="LN:199411731\|LN:199344050\|LN:199505740\|LN:199501827\|LN:198022430\|LN:198295559\|LN:200717518\|LN:201106621\|LN:201105948\|LN:201106605"  # chr3
+chr[3]="LN:191610523\|LN:191731959\|LN:191411218\|LN:191273063\|LN:191154276\|LN:190214555\|LN:193408891\|LN:193575384\|LN:193574945\|LN:193575430"  # chr4
+chr[4]="LN:180967295\|LN:181034922\|LN:180857866\|LN:180857866\|LN:180915260\|LN:181538259\|LN:182049998\|LN:182045443\|LN:182045439\|LN:182045437"  # chr5
+chr[5]="LN:170740541\|LN:170914576\|LN:170975699\|LN:170899992\|LN:171115067\|LN:170805979\|LN:171893897\|LN:172126875\|LN:172126628\|LN:172126870"  # chr6
+chr[6]="LN:158431299\|LN:158545518\|LN:158628139\|LN:158821424\|LN:159138663\|LN:159345973\|LN:160394084\|LN:160567465\|LN:160567428\|LN:160567423"  # chr7
+chr[7]="LN:145908738\|LN:146308819\|LN:146274826\|LN:146274826\|LN:146364022\|LN:145138636\|LN:146097661\|LN:146259347\|LN:146259331\|LN:146259322"  # chr8
+chr[8]="LN:134505819\|LN:136372045\|LN:138429268\|LN:140273252\|LN:141213431\|LN:138394717\|LN:149697505\|LN:150617238\|LN:150617247\|LN:150617274"  # chr9
+chr[9]="LN:135480874\|LN:135037215\|LN:135413628\|LN:135374737\|LN:135534747\|LN:133797422\|LN:134341430\|LN:134758139\|LN:134758134\|LN:134758122"  # chr10
+chr[10]="LN:134978784\|LN:134482954\|LN:134452384\|LN:134452384\|LN:135006516\|LN:135086622\|LN:134654341\|LN:135129789\|LN:135127769\|LN:135127772" # chr11
+chr[11]="LN:133464434\|LN:132078379\|LN:132449811\|LN:132349534\|LN:133851895\|LN:133275309\|LN:133439878\|LN:133324792\|LN:133324548\|LN:133324781" # chr12
+chr[12]="LN:114151656\|LN:113042980\|LN:114142980\|LN:114142980\|LN:115169878\|LN:114364328\|LN:113815969\|LN:114240132\|LN:113566686\|LN:114240146" # chr13
+chr[13]="LN:105311216\|LN:105311216\|LN:106368585\|LN:106368585\|LN:107349540\|LN:107043718\|LN:100860689\|LN:101219190\|LN:101161492\|LN:101219177" # chr14
+chr[14]="LN:100114055\|LN:100256656\|LN:100338915\|LN:100338915\|LN:102531392\|LN:101991189\|LN:99808683\|LN:100338336\|LN:99753195\|LN:100338308"   # chr15
+chr[15]="LN:89995999\|LN:90041932\|LN:88827254\|LN:88827254\|LN:90354753\|LN:90338345\|LN:96296229\|LN:96330509\|LN:96330374\|LN:96330493"           # chr16
+chr[16]="LN:81691216\|LN:81860266\|LN:78774742\|LN:78774742\|LN:81195210\|LN:83257441\|LN:83946371\|LN:84277212\|LN:84276897\|LN:84277185"           # chr17
+chr[17]="LN:77753510\|LN:76115139\|LN:76117153\|LN:76117153\|LN:78077248\|LN:80373285\|LN:80696073\|LN:80537682\|LN:80542538\|LN:80542536"           # chr18
+chr[18]="LN:63790860\|LN:63811651\|LN:63811651\|LN:63811651\|LN:59128983\|LN:58617616\|LN:61612450\|LN:61707413\|LN:61707364\|LN:61707359"           # chr19
+chr[19]="LN:63644868\|LN:63741868\|LN:62435964\|LN:62435964\|LN:63025520\|LN:64444167\|LN:67262993\|LN:66210261\|LN:66210255\|LN:66210247"           # chr20
+chr[20]="LN:46976537\|LN:46976097\|LN:46944323\|LN:46944323\|LN:48129895\|LN:46709983\|LN:44996062\|LN:45827694\|LN:45090682\|LN:45827691"           # chr21
+chr[21]="LN:49476972\|LN:49396972\|LN:49554710\|LN:49691432\|LN:51304566\|LN:50818468\|LN:51228122\|LN:51353916\|LN:51324926\|LN:51353906"           # chr22
+chr[22]="LN:152634166\|LN:153692391\|LN:154824264\|LN:154913754\|LN:155270560\|LN:156040895\|LN:154343774\|LN:154259664\|LN:154259566\|LN:154259625\|LN:154269076\|LN:154349815\|LN:154434329"  # chrX
+chr[23]="LN:50961097\|LN:50286555\|LN:57701691\|LN:57772954\|LN:59373566\|LN:57227415\|LN:62480187\|LN:62456832\|LN:62460029"                        # chrY (no CHM13 entries)
+# Need separate entries later so define array first before concatinating to form chrl match string here
+chrl=${chr[0]}
+for val in "${chr[@]:1}" ; do
+  chrl+="\|${val}"
+done
+
+# Some alt contigs have same length as a chromosome; so further refine selection by known primary entry SNs (prefix)
+chrsnhg="SN:CHR[1-9XY]\>\|SN:CHR1[0-9]\>\|SN:CHR2[0-2]\>\|SN:CHRX_V0.7"  # HGP naming (special CHM13 v0.7)
+chrsneb="SN:[1-9XY]\>\|SN:1[0-9]\>\|SN:2[012]\>"                         # EBI naming
+chrsngb="CM0006\|SN:NC_0000[0-2][0-9]\|CP0682[567]\|CP08656[89]\|CM0349[567]\|SN:CHR[XY]_HG002"    # Accession
+chrsn="${chrsnhg}\|${chrsneb}\|${chrsngb}"
+# Alt contig names in HGP and EBI start with full chromosome name; so make sure checking whole field (>)
+# In accession naming, alt contigs have their own accession entries that start differently than the chromosomes
+
+
+# -----------------------------------------------------------------------------------------------------------------
+# Start processing ... first, setup global files if they do not exist.  Then loop on each argument / refgen file
+
 printf "================================================================================\n"
 printf "Processing Reference Genome file(s) ...\n"
 # echo "***DEBUG:${#file_list[@]} parameters: ${file_list[@]}"
@@ -90,12 +143,13 @@ printf "Processing Reference Genome file(s) ...\n"
 #              Mito: SN, LN, M5 ; Error Message(s)
 # Chromo LN/M5 identifies Major Build, Full LN/M5 the Minor Class (and also SN Cnt)
 if [[ ! -f "${sumFPB}.csv" ]] ; then
-  printf $'File\tBuild\tSN_CNT\tBAM_(SN,_LN)\tCRAM_(SN,_LN,_M5)\tFASTA_(LN,_M5)\tChromo_(LN,_M5)\tChromo_(SN)\tMito:_SN\tLN\tM5\tMessage\n' > "${sumFPB}.csv"
+  printf $'%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "File" "Build" "SN_CNT" "BAM_(SN,_LN)" "CRAM_(SN,_LN,_M5)" "FASTA_(LN,_M5)" "Chromo_(LN,_M5)" "Chromo_(SN)" \
+    "Mito:_SN" "LN" "M5" "Message" "SNs" > "${sumFPB}.csv"
 fi
 
-# ================================================================================================================
+# -----------------------------------------------------------------------------------------------------------------
 # Loop through for each file to process ...
-LANG=POSIX		# Needed for sort command
 for file in "${file_list[@]}" ; do
   # echo "***DEBUG: file = $file"
 
@@ -115,8 +169,8 @@ for file in "${file_list[@]}" ; do
   fi
 
   # Check if file content and extension correct
-  # <<< here-documents from variable not working in subsetted cygwin bootstrap; so change to temp file
-  # HTS=$(htsfile "$file")
+  # here-documents from variable not working in subsetted cygwin bootstrap; so change to temp file
+  # HTS=$(htsfile "$file") then use as <<< $HTS if here-documents working
   htsfile "$file" > "HTS.tmp"
 
   if [[ "$ext" =~ ^(zip|7z|bz|bz2)$ ]]; then
@@ -130,7 +184,7 @@ for file in "${file_list[@]}" ; do
     continue
   fi  # simply fall through as next check determines if you need to recompress or not
 
-  # ===========================================================================================================
+  # ---------------------------------------------------------------------------------------------------------------
   # Check for bgzip compression form; (re)compress if not in that form
   if grep "FASTA BGZF" < "HTS.tmp" &> /dev/null ; then
     # echo "$file: Already a BGZF compressed FASTA file!"   # simply keep silent
@@ -183,7 +237,7 @@ for file in "${file_list[@]}" ; do
 
   rm -f "HTS.tmp" || true
 
-  # ===========================================================================================================
+  # ---------------------------------------------------------------------------------------------------------------
   # Check and (re)create any supporting indices
   #
   # By this point, Ref Genome file ends in .gz, is a FASTA and is BGZF compressed. Does allow explicitely named file
@@ -206,29 +260,45 @@ for file in "${file_list[@]}" ; do
   # [ "$filen" -nt "$filen.bwt" ]  && echo "$filen: Creating BWA Indices: 45 min, 5.5 GB" && bwa index "$filen"
   # Todo add parameter to optionally turn on BWA index capability
 
-  # ===========================================================================================================
-  # Create special WGS Extract cata log entry from the DICT file; processing a directory cleared all .wgse files first
+  # ---------------------------------------------------------------------------------------------------------------
+  # Create special WGS Extract catalog entry from the DICT file; processing a directory cleared all .wgse files first
   [ "$filen" -nt "$filed.wgse" ] && echo "$fbnn: Creating WGS Extract Catalog Info"  && {
 
-    # SN Count (whole DICT), Primary SN count (just chromosomes and mito), Y chromosome count, Mitochondria count
-    declare -i snct pcnt ycnt mcnt
-
-    # ISSUE: How to best sort primary / chromosomes to get matching build ID's?  Sort on SN before - like done now?
+    # ISSUE: How to best sort DICT file to get matching build ID's on primary chromosomes?  We sort on SN now.
     #   But different naming has different order and so different md5p. Sort by LN and get alt contigs interspersed?
     #   Cannot rely on M5 field existing. Leave as sort on SN before extracting primary chrosomes. And live with fact
     #   that different SN name models will have different md5p (chromosome only M5 signatures) due to sort order diff.
-    #   Or maybe a sort natural on LN field instead of SN, if can be done in BASH and Python the same, would work?
+    # sort -V would be optimal when manually viewing the result; but -V is not portable (GNU Util only)
+    # sort --key=2.4brn,2 -k1.4b,1 -k3.4b,3   # to sort by descending LN first, then SN ; closest to original chr order
 
     # Throw out DICT first line, take only columns 2 to 4, upcase and sort. Store temporarily. This is the key file.
     tail -n +2 "$filed.dict" | cut -f2-4 | awk '{print toupper($0)}' | sort -d > "$filed.tmp"
-    # =sort -V would be optimal when manually viewing the result; but -V is not portable (GNU Util only)
 
     # DO NOT sort again below; original sort is based on the SN field. So md5f changes if you sort again
     md5b=$(cut -f1-2 < "$filed.tmp" | md5sum | cut -d' ' -f1)     # MD5Sum BAM   (SN, LN)
     md5c=$(cut -f1-3 < "$filed.tmp" | md5sum | cut -d' ' -f1)     # MD5Sum CRAM  (SN, LN, MD)
     md5f=$(cut -f2-3 < "$filed.tmp" | md5sum | cut -d' ' -f1)     # MD5Sum FASTA (    LN, MD)
 
-    # Smallest Analysis model is 84 SN entries; if less than likely an error (24/25 is exception for t2t)
+    # Capture Primary (Chromosomes) key stats
+    # <<< $var here-document with variables is not working in subsetted cygwin64 of Win10; so we use temp file instead
+    # primary=$(grep -w -e "$chrs" "$filed.tmp" | grep -e "$chrsn") 	# Length is not enough; need to then filter by SN
+    # Do NOT sort again; keep same order as original sort in whole DICT for md5 variables.
+    grep -w -e "$chrl" "$filed.tmp" | grep -e "$chrsn"  > "$filed.ptmp"  # Filter by LN then SN; keeps sorted order
+    # Note: above retains multiple chrM or chrY values if they exist
+
+    # To get "normal" sorted order; pull out each chromosome in order; should we do this for the capture as well?
+    # for val in "${chr[@]} ; do
+    #   sn=$(grep -w -e "${val}" "$filed.tmp" | grep -e "$chrsn" | head -n 1)  # Note, using original, full DICT
+    #   printf "%s\n" "${sn}" >> "${filed}.ptmp"
+    # done
+
+    md5s=$(cut -f1   "$filed.ptmp" | md5sum | cut -d' ' -f1)  # MD5Sum Chrs-only Names (SN) (but odd sorted order)
+    md5p=$(cut -f2-3 "$filed.ptmp" | md5sum | cut -d' ' -f1)  # MD5Sum Chrs-only FASTA (   LN, MD) (IMPORTANT)
+
+    # SN Count (whole DICT), Primary SN count (just chromosomes and mito), Y chromosome count, Mitochondria count
+    declare -i snct pcnt ycnt mcnt
+
+    # Smallest Analysis model is 84 SN entries; if less than likely an error (24/25 is exception for T2T)
     snct=$(wc -l < "$filed.tmp")                      # True SN count
 	  if (( snct < 25 )); then
 	    errp=" ***WARN: Too few SN entries (<25)***"     # First error; no need to concat to errp variable
@@ -236,55 +306,8 @@ for file in "${file_list[@]}" ; do
   	  errp=""		# Null out error report string that will become tail of WGSE entry
 	  fi
 
-    # ===========================================================================================================
-    # One long pattern line for GREP of (primary) Chromosome LN fields in major model builds.
-    # Used to find just the primary chromosomes. In lieu of using only SNs which may be non-standard
-    # Note: some alt contigs have the same length as the chromosomes so must use a second filter based on name anyway
-    # Build   15/(33)        16/34         17/35         18/36         19/37        (20)/38     hg01243 v3    chm13 v0.9    chm13 v1.1    chm13 v1.0 (chm13 v0.7 X, hg002 v2 XY, hg002 v2.7 XY)
-    chr1="LN:245203898\|LN:246127941\|LN:245522847\|LN:247249719\|LN:249250621\|LN:248956422\|LN:248415701\|LN:248387561\|LN:248387328\|LN:248387497"    # chr1
-    chr2="LN:243315028\|LN:243615958\|LN:243018229\|LN:242951149\|LN:243199373\|LN:242193529\|LN:242509959\|LN:242696759\|LN:242696752\|LN:242696747" # chr2
-    chr3="LN:199411731\|LN:199344050\|LN:199505740\|LN:199501827\|LN:198022430\|LN:198295559\|LN:200717518\|LN:201106621\|LN:201105948\|LN:201106605" # chr3
-    chr4="LN:191610523\|LN:191731959\|LN:191411218\|LN:191273063\|LN:191154276\|LN:190214555\|LN:193408891\|LN:193575384\|LN:193574945\|LN:193575430" # chr4
-    chr5="LN:180967295\|LN:181034922\|LN:180857866\|LN:180857866\|LN:180915260\|LN:181538259\|LN:182049998\|LN:182045443\|LN:182045439\|LN:182045437" # chr5
-    chr6="LN:170740541\|LN:170914576\|LN:170975699\|LN:170899992\|LN:171115067\|LN:170805979\|LN:171893897\|LN:172126875\|LN:172126628\|LN:172126870" # chr6
-    chr7="LN:158431299\|LN:158545518\|LN:158628139\|LN:158821424\|LN:159138663\|LN:159345973\|LN:160394084\|LN:160567465\|LN:160567428\|LN:160567423" # chr7
-    chr8="LN:145908738\|LN:146308819\|LN:146274826\|LN:146274826\|LN:146364022\|LN:145138636\|LN:146097661\|LN:146259347\|LN:146259331\|LN:146259322" # chr8
-    chr9="LN:134505819\|LN:136372045\|LN:138429268\|LN:140273252\|LN:141213431\|LN:138394717\|LN:149697505\|LN:150617238\|LN:150617247\|LN:150617274" # chr9
-    chr10="LN:135480874\|LN:135037215\|LN:135413628\|LN:135374737\|LN:135534747\|LN:133797422\|LN:134341430\|LN:134758139\|LN:134758134\|LN:134758122" # chr10
-    chr11="LN:134978784\|LN:134482954\|LN:134452384\|LN:134452384\|LN:135006516\|LN:135086622\|LN:134654341\|LN:135129789\|LN:135127769\|LN:135127772" # chr11
-    chr12="LN:133464434\|LN:132078379\|LN:132449811\|LN:132349534\|LN:133851895\|LN:133275309\|LN:133439878\|LN:133324792\|LN:133324548\|LN:133324781" # chr12
-    chr13="LN:114151656\|LN:113042980\|LN:114142980\|LN:114142980\|LN:115169878\|LN:114364328\|LN:113815969\|LN:114240132\|LN:113566686\|LN:114240146" # chr13
-    chr14="LN:105311216\|LN:105311216\|LN:106368585\|LN:106368585\|LN:107349540\|LN:107043718\|LN:100860689\|LN:101219190\|LN:101161492\|LN:101219177" # chr14
-    chr15="LN:100114055\|LN:100256656\|LN:100338915\|LN:100338915\|LN:102531392\|LN:101991189\|LN:99808683\|LN:100338336\|LN:99753195\|LN:100338308"   # chr15
-    chr16="LN:89995999\|LN:90041932\|LN:88827254\|LN:88827254\|LN:90354753\|LN:90338345\|LN:96296229\|LN:96330509\|LN:96330374\|LN:96330493"           # chr16
-    chr17="LN:81691216\|LN:81860266\|LN:78774742\|LN:78774742\|LN:81195210\|LN:83257441\|LN:83946371\|LN:84277212\|LN:84276897\|LN:84277185"           # chr17
-    chr18="LN:77753510\|LN:76115139\|LN:76117153\|LN:76117153\|LN:78077248\|LN:80373285\|LN:80696073\|LN:80537682\|LN:80542538\|LN:80542536"           # chr18
-    chr19="LN:63790860\|LN:63811651\|LN:63811651\|LN:63811651\|LN:59128983\|LN:58617616\|LN:61612450\|LN:61707413\|LN:61707364\|LN:61707359"           # chr19
-    chr20="LN:63644868\|LN:63741868\|LN:62435964\|LN:62435964\|LN:63025520\|LN:64444167\|LN:67262993\|LN:66210261\|LN:66210255\|LN:66210247"           # chr20
-    chr21="LN:46976537\|LN:46976097\|LN:46944323\|LN:46944323\|LN:48129895\|LN:46709983\|LN:44996062\|LN:45827694\|LN:45090682\|LN:45827691"           # chr21
-    chr22="LN:49476972\|LN:49396972\|LN:49554710\|LN:49691432\|LN:51304566\|LN:50818468\|LN:51228122\|LN:51353916\|LN:51324926\|LN:51353906"           # chr22
-    chrx="LN:152634166\|LN:153692391\|LN:154824264\|LN:154913754\|LN:155270560\|LN:156040895\|LN:154343774\|LN:154259664\|LN:154259566\|LN:154259625\|LN:154269076\|LN:154349815\|LN:154434329" # chrX
-    chry="LN:50961097\|LN:50286555\|LN:57701691\|LN:57772954\|LN:59373566\|LN:57227415\|LN:62480187\|LN:62456832\|LN:62460029"                           # chrY (no CHM13 entries)
-    # Need separate chrn / chry later so defined separate variable first before adding to chrl here
-    chrl="${chr1}\|${chr2}\|${chr3}\|${chr4}\|${chr5}\|${chr6}\|${chr7}\|${chr8}\|${chr9}\|${chr10}\|${chr11}\|${chr12}\|${chr13}"
-    chrl+="\|${chr14}\|${chr15}\|${chr16}\|${chr17}\|${chr18}\|${chr19}\|${chr20}\|${chr21}\|${chr22}\|${chrx}\|${chry}"
-
-    # Some alt contigs have same length as a chromosome; so further refine selection by known primary entry SNs (prefix)
-    chrsnhg="SN:CHR[1-9XY]\>\|SN:CHR1[0-9]\>\|SN:CHR2[0-2]\>\|SN:CHRX_V0.7"  # HGP naming (special CHM13 v0.7)
-    chrsneb="SN:[1-9XY]\>\|SN:1[0-9]\>\|SN:2[012]\>"                         # EBI naming
-    chrsngb="CM0006\|SN:NC_0000[0-2][0-9]\|CP0682[567]\|CP08656[89]\|CM0349[567]\|SN:CHR[XY]_HG002"    # Accession
-    chrsn="${chrsnhg}\|${chrsneb}\|${chrsngb}"
-    # Alt contig names in HGP and EBI start with full chromosome name; so make sure checking whole field (>)
-    # In accession naming, alt contigs have their own accession entries that start differently than the chromosomes
-
-    # Capture Primary (Chromosomes) key stats
-    # <<< here-document with variables is not working in subsetted cygwin64 of Win10; so use temp file instead
-    #primary=$(grep -w -e "$chrs" "$filed.tmp" | grep -e "$chrsn") 	# Length is not enough; need to then filter by SN
-    # Do NOT sort again below; keep same order as original sort in whole DICT for md5 variables.
-    grep -w -e "$chrl" "$filed.tmp" | grep -e "$chrsn"  > "$filed.ptmp"  # Need to filter by LN then SN also
-
     pcnt=$(wc -l < "$filed.ptmp")
-    ycnt=$(grep -c -w -e "$chry" "$filed.ptmp")
+    ycnt=$(grep -c -w -e "${chr[23]}" "$filed.ptmp")
 
     if (( pcnt == 0 )) ; then
       echo "$fbnn: ***ERROR: No Chromosomes found; unrecognized LN lengths? Build previously seen?"
@@ -302,12 +325,7 @@ for file in "${file_list[@]}" ; do
     # echo "Primary Chromosomes: $pcnt"
     # cat "$filed.ptmp"
 
-    md5s=$(cut -f1   "$filed.ptmp" | md5sum | cut -d' ' -f1)  # MD5Sum Chrs-only Names (SN) (not really needed)
-    md5p=$(cut -f2-3 "$filed.ptmp" | md5sum | cut -d' ' -f1)  # MD5Sum Chrs-only FASTA (   LN, MD) (IMPORTANT)
-
-    rm -f "$filed.ptmp" || true   # All done with primary (chromosome) listing from DICT file
-
-    # ===========================================================================================================
+    # ---------------------------------------------------------------------------------------------------------------
     # Capture the MT line to get SN name, LN, and M5 hash -- not directly captured in primary above
     # <<< here-document no longer works in subsetted cygwin64 bootstrap release here; so change to temp file
  	  # Models are rCRS, Yoruba, and individual T2T / HPP entries for samples (CHM13, hg01243, etc)
@@ -320,21 +338,23 @@ for file in "${file_list[@]}" ; do
     if (( mcnt > 1 )) ; then
       head -n 1 "$filed.mtmp" > "temp.mtmp" && mv "temp.mtmp" "$filed.mtmp" # Truncate to first line to simplify later
     fi
+    msn=$(cut -f1 "$filed.mtmp")
+    chrMSN="${msn:3}"              # Pull out SN of Mito
 
-    # Setup trailing ID based on Sequence Naming convention (could use md5s from primary chromosomes also)
-    chrMSN=$(cut -f1 "$filed.mtmp")
+    # Setup trailing ID based on Sequence Naming convention using Mito entry as primary identifier
+    #  (could use md5sum of SN from primary chromosomes also to be more precise)
     case $chrMSN in
- 	    SN:CHRM)		    msn="h"   ;;  # UCSC chrN with single numeric / alphabetic naming
-      SN:CHRMT)		    msn="ht"      # UCSC chrN naming with oddball chrMT
+ 	    CHRM)		     msn="h"   ;;  # UCSC chrN with single numeric / alphabetic naming
+      CHRMT)		   msn="ht"      # UCSC chrN naming with oddball chrMT
         errp="$errp ***WARN: chrMT name is non-standard ***"  ;;
-      SN:MT)          msn="g"   ;;  # EBI single mumeric / alphabetic naming except MT
- 	    SN:NC_012920.1)	msn="n"   ;;  # NCBI RefSeq Acquisition ID naming
- 	    SN:J01415.2)    msn="c"   ;;  # NCBI GenBank ID naming (T2T v2)
- 	    SN:CP068254.1)  msn="c"   ;;  # NCBI GenBank ID naming (T2T v1.x)
- 	    SN:CM032116.2)  msn="c"   ;;  # NCBI GenBank ID naming (T2T hg01243)
- 	    "SN:GI|113200490|GB|J01415.2|HUMMTCG")
-                      msn="c"   ;;  # NCBI GenBank ID naming (T2T)
-      *)  # Check if a model we already know; maybe just no MT in the file. Otherwise, truly unknown.
+      MT)          msn="g"   ;;  # EBI single mumeric / alphabetic naming except MT
+ 	    NC_012920.1) msn="n"   ;;  # NCBI RefSeq Acquisition ID naming
+ 	    J01415.2)    msn="c"   ;;  # NCBI GenBank ID naming (T2T v2)
+ 	    CP068254.1)  msn="c"   ;;  # NCBI GenBank ID naming (T2T v1.x)
+ 	    CM032116.2)  msn="c"   ;;  # NCBI GenBank ID naming (T2T hg01243)
+ 	    "GI|113200490|GB|J01415.2|HUMMTCG")
+                   msn="c"   ;;  # NCBI GenBank ID naming (T2T)
+      *)  # Check if a ref model we already know about; maybe just no MT. Otherwise, truly unknown.
         if (( pcnt > 0 )) ; then    # Model we know about; so has to be one of the three types we already checked for
           declare -i SNchrM SNMT
           SNchrM=$(grep -c -e "$chrsnhg" "$filed.tmp")
@@ -345,13 +365,13 @@ for file in "${file_list[@]}" ; do
           fi
         else
           msn="x"       # Unrecognized naming convention; or no MT in FASTA model file?
-          unkSN=$(grep -e "SN\:" "$filed.tmp" | head -1)
+          unkSN=$(grep -e "SN\:" "$filed.tmp" | head -n 1)
           echo "$fbnn: ***ERROR: Unregonized Sequence Naming (${unkSN})"
           errp="$errp ***ERROR: Unrecognized SN Name***"
         fi  ;;
  	  esac
 
-    chrMLN=$(cut -f2 "$filed.mtmp")
+    chrMLN=$(cut -f2 "$filed.mtmp")     # Used in WGSE line print out later
 
    	# Determine mitochondria model Build variation based on mitochondrial model found
     chrMM5=$(cut -f3 "$filed.mtmp")
@@ -368,9 +388,7 @@ for file in "${file_list[@]}" ; do
         fi ;;
     esac
 
- 	  rm -f "$filed.mtmp" || true
-
-    # ===========================================================================================================
+    # ---------------------------------------------------------------------------------------------------------------
     # Based on Primary-Chromosome-only MD5sum of LN and M5 fields; determine major/minor Build type (ignoring SN names)
     # Bug introduced by adding extra sort caused fields to change mid-release,so be careful if you think below is wrong.
     # ISSUE: How to best sort primary / chromosomes to get matching build ID's?  Sort on SN before - like done now -
@@ -379,7 +397,7 @@ for file in "${file_list[@]}" ; do
     #   that different SN name models will have different md5p (chromosome only M5 signatures) due to sort order diff.
     #   But maybe a sort -V -r on LN field in middle instead of SN, if can be done in BASH AND Python, would work?
  	  case $md5p in
-      13cbd449292df5bd282ff5a21d7d0b8f)   build="T2Tv20"        ;;  # T2T CHM13+HG002Y v2.0 (accession; diff sort order)
+      13cbd449292df5bd282ff5a21d7d0b8f)   build="T2Tv20a"       ;;  # T2T CHM13+HG002Y v2.0 (accession; diff sort order)
       1e34cdea361327b59b5e46aefd9c0a5e)   build="HG16"          ;;  # hg 16 / NCBI 34
       3566ee58361e920af956992d7f0124e6)   build="HG15"          ;;  # hg 15 / NCBI 33
       4136c29467b6757938849609bedd3996)   build="NCB38"         ;;  # NCBI 38 all patches (GENBANK, REFSEQ)
@@ -392,16 +410,17 @@ for file in "${file_list[@]}" ; do
       5e16e3cbdcc7b69d21420c332deecd3b)   build="T2Tv10"        ;;  # T2T CHM13 v1.0 (original)
       5f451c1014248af62b41c18fec1c3660)   build="T2Tv07"        ;;  # T2T CHM13 v0.7 (chr X only; not a true build)
       65a05319ad475cf51c929d3b55341bc2)   build="THGv20"        ;;  # T2T CHM13 v1.1 with HG002 xy v2
+      7083d4ee8aa126726961ab1ae41c66c1)   build="THG1243v3"     ;;  # T2T HG01243 (Pr1) (accession)
    	  7a5eb72fb45c4567431651aa6f9edfef) 	build="1K${mbuild}"   ;;  # 1K 19 / 37
       7cee777f1939f4028926017158ed5512)   build="T2Tv20"        ;;  # T2T v2.0 (CHM13 v1.1 w/ HG002 v2.7 Y) (chr name)
       84e78573982f3ea293bfeb54cd529309)   build="1K38p"         ;;  # Verily oddball GRCh38
-   	  85c436650ffe85696c0fb51de4a3a74f)   build="THG1243v3"     ;;  # T2T HG01243 (aka PR1 Puerto Rican)
+   	  85c436650ffe85696c0fb51de4a3a74f)   build="THG1243v3"     ;;  # T2T HG01243 (aka PR1 Puerto Rican) (chr name)
    	  90814fe70fd8bbc59cacf2a3fd08e24c)   build="T2Tv09"        ;;  # T2T CHM13 v0.9
  	    a2fe6ab831d884104783f9be437ddbc0)   build="EBI38p"        ;;  # EBI GRCh38 Errored models
       a9634b94a29618dc3faf15a3060006ec)   build="HG18"          ;;  # hg 18 / NCBI 36
  	    b05113b52031beadfb6737bc1185960b)	  build="HG${mbuild}"   ;;  # HG 19 / NCBI 37
       b7884451f3069579e5f2e885582b9434)   build="1K38"          ;;  # 1K 38
- 	    bbd2cf1448ccc0eaa2472408fa9d514a)   build="THGyseqp"       ;;  # ySeq HG38 w/ HG002 v2 Y
+ 	    bbd2cf1448ccc0eaa2472408fa9d514a)   build="THGySeqp"      ;;  # ySeq HG38 w/ HG002 v2 Y
  	    bc811d53b8a6fc404d279ab951f2be4d)   build="HG17"          ;;  # hg 17 / NCBI 35
  	    bee8aebc6243ff5963c30abbd738d1f6)	  build="NCB38"         ;;  # NCBI 38 Genbank (orig top_level)
       c182b40ef3513ef9a1196881a4315392)   build="HPPv1"         ;;  # HPP CHM13 v1 with GRCh38 Y
@@ -415,10 +434,20 @@ for file in "${file_list[@]}" ; do
     esac
     build="${build}${msn}"			# Append sequence naming convention used
 
+    chrSN=""
+    for val in "${chr[@]}" ; do
+      # shellcheck disable=SC2034
+      sn=$(grep -w -e "${val}" "$filed.ptmp" | head -n 1 | cut -f1)    # Extract SN for LN of chromosome in ptmp file
+      chrSN+="\t\"${sn:3}\""     # TSV format
+    done
+    chrSN+="\t\"${chrMSN}\""
+    chrSNt=$(printf "%b" "${chrSN:2}")   # Ugly. printf to get \t's converted; :2 to remove leading \t
+
     # Save all the values as single line, tab separated text file; append to project file for directory
 	  #  Note: chrM is already a 3 value, tab separated variable that we simply use to create 3 columns
-    printf $'\"%s\"\t%s\t%u\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\"%s\"\n' \
-      "$filen" $build "$snct" "$md5b" "$md5c" "$md5f" "$md5p" "$md5s" "$chrMSN" "$chrMLN" "$chrMM5" "$errp" > "$filed.wgse"
+    printf $'\"%s\"\t%s\t%u\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\"%s\"\t%s\n' \
+      "$filen" $build "$snct" "$md5b" "$md5c" "$md5f" "$md5p" "$md5s" \
+      "$chrMSN" "$chrMLN" "$chrMM5" "$errp" "$chrSNt" > "$filed.wgse"
 
     # Final error check -- in case previous uncaught error left intermediate .wgse file or multi-line stats (mtDNA)
     wcnt=$(wc -l < "$filed.wgse")
@@ -429,24 +458,28 @@ for file in "${file_list[@]}" ; do
       cat "$filed.wgse" >> "${sumFPB}.csv"
     fi
 
-    rm "$filed.tmp" || true
+    rm "$filed.tmp" "$filed.mtmp" "$filed.ptmp" || true
   }
 done
 
-# Some basic stats for the Reference Genome study document when run on a directory with all known models
+# Some basic stats for the Reference Genome study document when run on a directory with all known models (assume GNU utils)
 if "$wholedir"; then
-  echo "Entries: " $(wc -l "${sumFPB}.csv")
-  cut -f2    "${sumFPB}.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2}'> "${sumFPB}_uniq_build.csv"
+  tail -n +2 "${sumFPB}.csv" > temp.csv     # Create Headless CSV file (strip first line of labels)
+  echo "Entries: " $(wc -l "temp.csv") | sed "s/temp/${sumFPB}/"    # Use original file name; not headless temp one
+  cut -f2     "temp.csv" | sort -V | uniq -c | awk '{gsub(/^ +/,"") gsub(/ /,"\t")} {print $0}' > "${sumFPB}_uniq_build.csv"
   echo "Entries: " $(wc -l "${sumFPB}_uniq_build.csv")
-  cut -f7    "${sumFPB}.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2}'> "${sumFPB}_uniq_ChrLNM5.csv"
+  cut -f8,13- "temp.csv" | sort --key=3,3 | uniq -c | awk '{gsub(/^ +/,"") gsub(/ /,"\t")} {print $0}' > "${sumFPB}_uniq_ChrSN.csv"
+  echo "Entries: " $(wc -l "${sumFPB}_uniq_ChrSN.csv")
+  cut -f7     "temp.csv" | sort | uniq -c | awk '{gsub(/^ +/,"") gsub(/ /,"\t")} {print $0}' > "${sumFPB}_uniq_ChrLNM5.csv"
   echo "Entries: " $(wc -l "${sumFPB}_uniq_ChrLNM5.csv")
-  cut -f3    "${sumFPB}.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2}'> "${sumFPB}_uniq_SNcnt.csv"
+  cut -f3     "temp.csv" | sort -n | uniq -c | awk '{gsub(/^ +/,"") gsub(/ /,"\t")} {print $0}' > "${sumFPB}_uniq_SNcnt.csv"
   echo "Entries: " $(wc -l "${sumFPB}_uniq_SNcnt.csv")
-  # For convenience, create a table of all SNs in all FASTA's in the specified directory
+  rm temp.csv || true
+  # For convenience, create a table of all Sequence entries in all FASTA's in the specified directory
   grep -v "^@HD" "$1"/*dict | cut -f2- | sort --key=2.4brn,2 -k3.4b,3 -k1.4b,1 > "${sumFPB}_dict.csv"
   echo "Entries: " $(wc -l "${sumFPB}_dict.csv")
-  cut -f1-3 "${sumFPB}_dict.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2,$3,$4}'> "${sumFPB}_dict_uniq_SNLNM5.csv"
+  cut -f1-3 "${sumFPB}_dict.csv" | sort -V | uniq -c | awk '{gsub(/^ +/,"") gsub(/ /,"\t")} {print $0}' > "${sumFPB}_dict_uniq_SNLNM5.csv"
   echo "Entries: " $(wc -l "${sumFPB}_dict_uniq_SNLNM5.csv")
-  cut -f2-3 "${sumFPB}_dict.csv" | sort | uniq -c | awk 'BEGIN {OFS="\t"} {print $1,$2,$3}'> "${sumFPB}_dict_uniq_LNM5.csv"
+  cut -f2-3 "${sumFPB}_dict.csv" | sort -rV | uniq -c | awk '{gsub(/^ +/,"") gsub(/ /,"\t")} {print $0}' > "${sumFPB}_dict_uniq_LNM5.csv"
   echo "Entries: " $(wc -l "${sumFPB}_dict_uniq_LNM5.csv")
 fi

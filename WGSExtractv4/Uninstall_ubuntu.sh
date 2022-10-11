@@ -52,11 +52,11 @@ fi
 echo
 
 echo '======================================================================================================'
-read -p 'Do you want to remove OpenJDK Java 17 JRE and its libraries [y/N]? ' -n 1 -r ; echo
+read -p 'Do you want to remove OpenJDK Java 17 & 8 JRE and its libraries [y/N]? ' -n 1 -r ; echo
 if [[ $REPLY =~ ^[Yy]$ ]]; then
-  sudo apt -y remove openjdk-17-jre-headless # picard-tools
+  sudo apt -y remove openjdk-17-jre openjdk-8-jre # picard-tools
 else
-  echo ' ... Leaving OpenJDK 17 (Java) installed.'
+  echo ' ... Leaving OpenJDK 17 and 8 (Java) installed.'
 fi
 echo
 

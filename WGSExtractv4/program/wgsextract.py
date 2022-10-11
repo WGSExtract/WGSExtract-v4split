@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2021 Randy Harr
+# Copyright (C) 2020-2022 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.

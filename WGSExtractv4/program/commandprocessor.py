@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2021 Randy Harr
+# Copyright (C) 2020-2022 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -51,9 +51,12 @@ def is_command_available(command, opt, internal=True):
     import re
 
     # Table of known program version return strings that we can extract a version from; expect in first line returned
+    # --version on 11+ gives non-quoted, without "version". -version on all gives as shown except 11+ start with 11+
     lookup = {
       'openjdk v': r"openjdk version \"1[.](?P<major>\d+)[.](?P<minor>\d+)_(?P<sub>\d+)",  # openjdk version "1.8.0_312"
       'openjdk 1': r"openjdk (?P<major>\d+)[.](?P<minor>\d+)[.](?P<sub>\d+)",              # openjdk 11.0.14 2022-02-08
+      'openjdk 2': r"openjdk (?P<major>\d+)[.](?P<minor>\d+)[.](?P<sub>\d+)",              # openjdk 20.x.xx 2023-03-21
+      'java vers': r"java version \"1[.](?P<major>\d+)[.](?P<minor>\d+)_(?P<sub>\d+)",     # Oracle Java 8
       'samtools ': r"samtools (?P<major>\d+)[.](?P<minor>\d+)[.]?(?P<sub>[a-z0-9]*)",      # samtools 1.12  or 1.15.1
       'python 3.': r"python (?P<major>\d+)[.](?P<minor>\d+)[.](?P<sub>\d+)"                # python 3.8.9
     }
@@ -80,7 +83,7 @@ def is_command_available(command, opt, internal=True):
             if not internal:
                 wgse_message("warning", 'NoVersionTitle', True,
                              wgse.lang.i18n['NoVersionMessage'].replace("{{cmd}}", command))
-        if len(cp_version[2]) == 0:     # Special case when there is no <sub> match / element
+        if len(cp_version[2]) == 0:     # Special case when only two elements
             cp_version = [cp_version[0], cp_version[1], '0']
         wgse.cp_version = list(map(int, cp_version))
         return True

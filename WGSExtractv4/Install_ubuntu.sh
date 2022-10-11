@@ -67,7 +67,7 @@ echo
 echo '======================================================================================================'
 echo "${message} Java 17 JRE and its libraries."
 # shellcheck disable=SC2024
-sudo apt -y $aptcmd openjdk-17-jre &>> temp/install.log # picard-tools
+sudo apt -y $aptcmd openjdk-17-jre openjdk-8-jre &>> temp/install.log # picard-tools
 echo
 
 echo '======================================================================================================'

@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2021 Randy Harr
+# Copyright (C) 2020-2022 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -9,11 +9,12 @@ import sys      # for argv[] if called as separate process / program
 import os       # for os.path
 from tkinter import Toplevel, BooleanVar, W, Checkbutton, Button, Label, LabelFrame, Frame
 
-import settings as wgse
-font = wgse.font
-from utilities import nativeOS, DEBUG
+from utilities import nativeOS, DEBUG, unquote, wgse_message
 from commandprocessor import run_bash_script
 # from mainwindow import mainwindow_resume      # Localized inside cancel_autosomal_formats_window() due to loop
+import settings as wgse
+font = wgse.font
+
 # Todo Microarray Format Window update -- as tab to main window? New standalone program and class?
 
 """###################################################################################################################
@@ -26,42 +27,42 @@ from commandprocessor import run_bash_script
 """
 checkbuttons_results = []
 
-combinedButton      = None
-g23andmev3Button    = None
-g23andmev4Button    = None
-g23andmev5Button    = None
-g23andmev35Button   = None
-g23andmeAPIButton   = None
-ancestryV1Button    = None
-ancestryV2Button    = None
-ftdnav2Button       = None
-ftdnav3Button       = None
-ldnav1Button        = None
-ldnav2Button        = None
-myheritagev1Button  = None
-myheritagev2Button  = None
+# IMPORTANT: Names must match exactly as used in Button label definition ; order is not important
+kits = [
+    'CombinedKit', '23andMe_V3', '23andMe_V4', '23andMe_V5', '23andMe_SNPs_API', '23andMe_V35',
+    'Ancestry_V1', 'Ancestry_V2', 'FTDNA_V2', 'FTDNA_V3', 'LDNA_V1', 'LDNA_V2',
+    'MyHeritage_V1', 'MyHeritage_V2', "MTHFRGen", "Genera", "meuDNA", "1240K", "HOv1", "1240+H0"
+]
 
-combinedButtonResult      = None
-g23andmev3ButtonResult    = None
-g23andmev4ButtonResult    = None
-g23andmev5ButtonResult    = None
-g23andmev35ButtonResult   = None
-g23andmeAPIButtonResult   = None
-ancestryV1ButtonResult    = None
-ancestryV2ButtonResult    = None
-ftdnav2ButtonResult       = None
-ftdnav3ButtonResult       = None
-ldnav1ButtonResult        = None
-ldnav2ButtonResult        = None
-myheritagev1ButtonResult  = None
-myheritagev2ButtonResult  = None
+# Any use of these individual variables is not order important. Just kept the same order for consistency
+combinedButton      = None   ;   combinedButtonResult      = None
+g23andmev3Button    = None   ;   g23andmev3ButtonResult    = None
+g23andmev4Button    = None   ;   g23andmev4ButtonResult    = None
+g23andmev5Button    = None   ;   g23andmev5ButtonResult    = None
+g23andmeAPIButton   = None   ;   g23andmeAPIButtonResult   = None
+g23andmev35Button   = None   ;   g23andmev35ButtonResult   = None
+ancestryv1Button    = None   ;   ancestryv1ButtonResult    = None
+ancestryv2Button    = None   ;   ancestryv2ButtonResult    = None
+ftdnav2Button       = None   ;   ftdnav2ButtonResult       = None
+ftdnav3Button       = None   ;   ftdnav3ButtonResult       = None
+ldnav1Button        = None   ;   ldnav1ButtonResult        = None
+ldnav2Button        = None   ;   ldnav2ButtonResult        = None
+myheritagev1Button  = None   ;   myheritagev1ButtonResult  = None
+myheritagev2Button  = None   ;   myheritagev2ButtonResult  = None
+mthfrGenButton      = None   ;   mthfrGenButtonResult      = None
+generaButton        = None   ;   generaButtonResult        = None
+meuDNAButton        = None   ;   meuDNAButtonResult        = None
+g1240KButton        = None   ;   g1240KButtonResult        = None
+hov1Button          = None   ;   hov1ButtonResult          = None
+g1240hoButton       = None   ;   g1240hoButtonResult       = None
 
 selectAutosomalFormatsWindow = None
 generateSelectedFilesButton = None
 
+minMicZipsize = 2500000         # Minimum generated Microarray ZIP size; pretty stable at size of template
 minCbnKitSize = 500000          # Parameterized minimum Combined Kit size (zip'ped) that is considered valid (Bytes)
 # Most often is 17.5 MB. Had it set at 5 MB but Teemu wants it smaller for aDNA samples he runs through to get some
-#  ad-mixture analysis from. Cannot recall why was set at 5 MB; due to some common error we were encountering.
+#  ad-mixture analysis from. Cannot recall why was set at 5 MB; maybe due to some common error we were encountering.
 
 
 def button_select_autosomal_formats():
@@ -72,13 +73,15 @@ def button_select_autosomal_formats():
         Note: if finds an existing CombinedKit file, will start with that instead of recreating it
     """
     global combinedButton
-    global g23andmev3Button, g23andmev4Button, g23andmev5Button, g23andmev35Button, g23andmeAPIButton
-    global ancestryV1Button, ancestryV2Button, ftdnav2Button, ftdnav3Button
+    global g23andmev3Button, g23andmev4Button, g23andmev5Button, g23andmeAPIButton, g23andmev35Button
+    global ancestryv1Button, ancestryv2Button, ftdnav2Button, ftdnav3Button
     global ldnav1Button, ldnav2Button, myheritagev1Button, myheritagev2Button
+    global mthfrGenButton, generaButton, meuDNAButton, g1240KButton, hov1Button, g1240hoButton
     global combinedButtonResult
-    global g23andmev3ButtonResult, g23andmev4ButtonResult, g23andmev5ButtonResult, g23andmev35ButtonResult, g23andmeAPIButtonResult
-    global ancestryV1ButtonResult, ancestryV2ButtonResult, ftdnav2ButtonResult, ftdnav3ButtonResult
+    global g23andmev3ButtonResult, g23andmev4ButtonResult, g23andmev5ButtonResult, g23andmeAPIButtonResult, g23andmev35ButtonResult
+    global ancestryv1ButtonResult, ancestryv2ButtonResult, ftdnav2ButtonResult, ftdnav3ButtonResult
     global ldnav1ButtonResult, ldnav2ButtonResult, myheritagev1ButtonResult, myheritagev2ButtonResult
+    global mthfrGenButtonResult, generaButtonResult, meuDNAButtonResult, g1240KButtonResult, hov1ButtonResult, g1240hoButtonResult
     global generateSelectedFilesButton, checkbuttons_results, selectAutosomalFormatsWindow
 
     # Create main selection window for the Autosomal microarray file generator
@@ -121,10 +124,21 @@ def button_select_autosomal_formats():
     myheritageFrame.grid(row=6, padx=5, pady=3, sticky='W')
     myheritageFrame.columnconfigure(0, weight=1)
     myheritageFrame.rowconfigure(1, weight=1)
+    othersFrame = LabelFrame(selectAutosomalFormatsWindow, text=wgse.lang.i18n['FrameOthers'], font=font['14'])
+    othersFrame.grid(row=7, padx=5, pady=3, sticky='W') if wgse.DEBUG_MODE else othersFrame.grid_remove()
+    othersFrame.columnconfigure(0, weight=1)
+    othersFrame.rowconfigure(1, weight=1)
+    reichFrame = LabelFrame(selectAutosomalFormatsWindow, text=wgse.lang.i18n['FrameReichLab'], font=font['14'])
+    reichFrame.grid(row=8, padx=5, pady=3, sticky='W') if wgse.DEBUG_MODE else othersFrame.grid_remove()
+    reichFrame.columnconfigure(0, weight=1)
+    reichFrame.rowconfigure(1, weight=1)
     buttonsFrame = Frame(selectAutosomalFormatsWindow)
-    buttonsFrame.grid(row=7, padx=5, pady=3, sticky='W')
+    buttonsFrame.grid(row=9, padx=5, pady=3, sticky='W')
     buttonsFrame.columnconfigure(0, weight=1)
     buttonsFrame.rowconfigure(1, weight=1)
+
+    # Others are MTHFR Genetics (UK), Genera (Brazil), meuDNA (Brazil)
+    # Reich (Lab, Allen Ancient DNA Resource) are 1240K and Human Origins (HO)
 
     # Generate select box buttons for each available format
     checkbuttons_results = []
@@ -137,7 +151,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     combinedButton = Checkbutton(combinedFrame, variable=combinedButtonResult, font=font['14'], anchor=W,
                 text=wgse.lang.i18n['CombinedFileAllSNPs'],
-                command=lambda:adna_checkbutton_click(0))
+                command=lambda: adna_checkbutton_click("CombinedKit"))
     combinedButton.grid(row=0, column=1, padx=1, pady=1, sticky='W')
 
     combinedTrailingSpacer = Label(combinedFrame, text="     ", font=font['14'], anchor="w")
@@ -151,7 +165,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     g23andmev3Button = Checkbutton(g23andmeFrame, variable=g23andmev3ButtonResult, font=font['14'], anchor=W,
                 text='v3 (11/2010 - 11/2013) (' + wgse.lang.i18n['RECOMMENDED'] + ')',
-                command=lambda:adna_checkbutton_click(1))
+                command=lambda: adna_checkbutton_click("23andMe_V3"))
     g23andmev3Button.grid(row=0, column=1, padx=1, pady=1, sticky='W')
 
     g23andmev4ButtonResult = BooleanVar()
@@ -159,7 +173,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     g23andmev4Button = Checkbutton(g23andmeFrame, variable=g23andmev4ButtonResult, font=font['14'], anchor=W,
                 text='v4 (11/2013 - 08/2017)',
-                command=lambda:adna_checkbutton_click(2))
+                command=lambda: adna_checkbutton_click("23andMe_V4"))
     g23andmev4Button.grid(row=0, column=2, padx=1, pady=1, sticky='W')
 
     g23andmev5ButtonResult = BooleanVar()
@@ -167,7 +181,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     g23andmev5Button = Checkbutton(g23andmeFrame, variable=g23andmev5ButtonResult, font=font['14'], anchor=W,
                 text='v5 (' + wgse.lang.i18n['Since'] + ' 08/2017) (' + wgse.lang.i18n['RECOMMENDED'] + ')',
-                command=lambda:adna_checkbutton_click(3))
+                command=lambda: adna_checkbutton_click("23andMe_V5"))
     g23andmev5Button.grid(row=1, column=1, padx=1, pady=1, sticky='W')
 
     g23andmeAPIButtonResult = BooleanVar()
@@ -175,35 +189,35 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     g23andmeAPIButton = Checkbutton(g23andmeFrame, variable=g23andmeAPIButtonResult, font=font['14'], anchor=W,
                 text=wgse.lang.i18n['23andMeFutureSNPs'],
-                command=lambda:adna_checkbutton_click(5))
+                command=lambda: adna_checkbutton_click("23andMe_SNPs_API"))
     g23andmeAPIButton.grid(row=1, column=2, padx=1, pady=1, sticky='W')
 
     g23andmev35ButtonResult = BooleanVar()
     g23andmev35ButtonResult.set(False)
     checkbuttons_results.append(False)
     g23andmev35Button = Checkbutton(g23andmeFrame, variable=g23andmev35ButtonResult, font=font['14'], anchor=W,
-                text='v3/5 (' + wgse.lang.i18n['RECOMMENDED'] + ')',
-                command=lambda:adna_checkbutton_click(4))
+                text='v3 + v5 (' + wgse.lang.i18n['RECOMMENDED'] + ')',
+                command=lambda: adna_checkbutton_click("23andMe_V35"))
     g23andmev35Button.grid(row=2, column=1, padx=1, pady=1, sticky='W')
 
     ancestrySpacer = Label(ancestryFrame, text="     ", font=font['14'], anchor="w")
     ancestrySpacer.grid(row=0, column=0, padx=5, pady=2)
 
-    ancestryV1ButtonResult = BooleanVar()
-    ancestryV1ButtonResult.set(False)
+    ancestryv1ButtonResult = BooleanVar()
+    ancestryv1ButtonResult.set(False)
     checkbuttons_results.append(False)
-    ancestryV1Button = Checkbutton(ancestryFrame, variable=ancestryV1ButtonResult, font=font['14'], anchor=W,
+    ancestryv1Button = Checkbutton(ancestryFrame, variable=ancestryv1ButtonResult, font=font['14'], anchor=W,
                 text='v1 (01/2012 - 05/2016)',
-                command=lambda:adna_checkbutton_click(6))
-    ancestryV1Button.grid(row=0, column=1, padx=1, pady=1, sticky='W')
+                command=lambda: adna_checkbutton_click("Ancestry_V1"))
+    ancestryv1Button.grid(row=0, column=1, padx=1, pady=1, sticky='W')
 
-    ancestryV2ButtonResult = BooleanVar()
-    ancestryV2ButtonResult.set(False)
+    ancestryv2ButtonResult = BooleanVar()
+    ancestryv2ButtonResult.set(False)
     checkbuttons_results.append(False)
-    ancestryV2Button = Checkbutton(ancestryFrame, variable=ancestryV2ButtonResult, font=font['14'], anchor=W,
+    ancestryv2Button = Checkbutton(ancestryFrame, variable=ancestryv2ButtonResult, font=font['14'], anchor=W,
                 text='v2 (' + wgse.lang.i18n['Since'] + ' 05/2016)',
-                command=lambda:adna_checkbutton_click(7))
-    ancestryV2Button.grid(row=0, column=2, padx=1, pady=1, sticky='W')
+                command=lambda: adna_checkbutton_click("Ancestry_V2"))
+    ancestryv2Button.grid(row=0, column=2, padx=1, pady=1, sticky='W')
 
     ftdnaSpacer = Label(ftdnaFrame, text="     ", font=font['14'], anchor="w")
     ftdnaSpacer.grid(row=0, column=0, padx=5, pady=2)
@@ -213,7 +227,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     ftdnav2Button = Checkbutton(ftdnaFrame, variable=ftdnav2ButtonResult, font=font['14'], anchor=W,
                 text='v2 (02/2011 - 04/2019)',
-                command=lambda:adna_checkbutton_click(8))
+                command=lambda: adna_checkbutton_click("FTDNA_V2"))
     ftdnav2Button.grid(row=0, column=1, padx=1, pady=1, sticky='W')
 
     ftdnav3ButtonResult = BooleanVar()
@@ -221,7 +235,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     ftdnav3Button = Checkbutton(ftdnaFrame, variable=ftdnav3ButtonResult, font=font['14'], anchor=W,
                 text='v3 (' + wgse.lang.i18n['Since'] + ' 04/2019)',
-                command=lambda:adna_checkbutton_click(9))
+                command=lambda: adna_checkbutton_click("FTDNA_V3"))
     ftdnav3Button.grid(row=0, column=2, padx=1, pady=1, sticky='W')
 
     ldnaSpacer = Label(ldnaFrame, text="     ", font=font['14'], anchor="w")
@@ -232,7 +246,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     ldnav1Button = Checkbutton(ldnaFrame, variable=ldnav1ButtonResult, font=font['14'], anchor=W,
                 text='v1 (09/2016 - 10/2018)',
-                command=lambda:adna_checkbutton_click(10))
+                command=lambda: adna_checkbutton_click("LDNA_V1"))
     ldnav1Button.grid(row=0, column=1, padx=1, pady=1, sticky='W')
 
     ldnav2ButtonResult = BooleanVar()
@@ -240,7 +254,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     ldnav2Button = Checkbutton(ldnaFrame, variable=ldnav2ButtonResult, font=font['14'], anchor=W,
                 text='v2 (' + wgse.lang.i18n['Since'] + ' 10/2018)',
-                command=lambda:adna_checkbutton_click(11))
+                command=lambda: adna_checkbutton_click("LDNA_V2"))
     ldnav2Button.grid(row=0, column=2, padx=1, pady=1, sticky='W')
 
     myheritageSpacer = Label(myheritageFrame, text="     ", font=font['14'], anchor="w")
@@ -251,7 +265,7 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     myheritagev1Button = Checkbutton(myheritageFrame, variable=myheritagev1ButtonResult, font=font['14'], anchor=W,
                 text='v1 (11/2016 - 03/2019)',
-                command=lambda:adna_checkbutton_click(12))
+                command=lambda: adna_checkbutton_click("MyHeritage_V1"))
     myheritagev1Button.grid(row=0, column=1, padx=1, pady=1, sticky='W')
 
     myheritagev2ButtonResult = BooleanVar()
@@ -259,8 +273,62 @@ def button_select_autosomal_formats():
     checkbuttons_results.append(False)
     myheritagev2Button = Checkbutton(myheritageFrame, variable=myheritagev2ButtonResult, font=font['14'], anchor=W,
                 text='v2 (' + wgse.lang.i18n['Since'] + ' 03/2019)',
-                command=lambda:adna_checkbutton_click(13))
+                command=lambda: adna_checkbutton_click("MyHeritage_V2"))
     myheritagev2Button.grid(row=0, column=2, padx=1, pady=1, sticky='W')
+
+    othersSpacer = Label(othersFrame, text="     ", font=font['14'], anchor="w")
+    othersSpacer.grid(row=0, column=0, padx=5, pady=2)
+
+    mthfrGenButtonResult = BooleanVar()
+    mthfrGenButtonResult.set(False)
+    checkbuttons_results.append(False)
+    mthfrGenButton = Checkbutton(othersFrame, variable=mthfrGenButtonResult, font=font['14'], anchor=W,
+                text='MTHFR Genetics (UK)',
+                command=lambda: adna_checkbutton_click("MTHFRGen"))
+    mthfrGenButton.grid(row=0, column=1, padx=1, pady=1, sticky='W')
+
+    generaButtonResult = BooleanVar()
+    generaButtonResult.set(False)
+    checkbuttons_results.append(False)
+    generaButton = Checkbutton(othersFrame, variable=generaButtonResult, font=font['14'], anchor=W,
+                text='Genera (BR)',
+                command=lambda: adna_checkbutton_click("Genera"))
+    generaButton.grid(row=1, column=1, padx=1, pady=1, sticky='W')
+
+    meuDNAButtonResult = BooleanVar()
+    meuDNAButtonResult.set(False)
+    checkbuttons_results.append(False)
+    meuDNAButton = Checkbutton(othersFrame, variable=meuDNAButtonResult, font=font['14'], anchor=W,
+                text='meuDNA (BR)',
+                command=lambda: adna_checkbutton_click("meuDNA"))
+    meuDNAButton.grid(row=1, column=2, padx=1, pady=1, sticky='W')
+
+    reichSpacer = Label(reichFrame, text="     ", font=font['14'], anchor="w")
+    reichSpacer.grid(row=0, column=0, padx=5, pady=2)
+
+    g1240KButtonResult = BooleanVar()
+    g1240KButtonResult.set(False)
+    checkbuttons_results.append(False)
+    g1240KButton = Checkbutton(reichFrame, variable=g1240KButtonResult, font=font['14'], anchor=W,
+                text='AADR 1240K',
+                command=lambda: adna_checkbutton_click("1240K"))
+    g1240KButton.grid(row=0, column=1, padx=1, pady=1, sticky='W')
+
+    hov1ButtonResult = BooleanVar()
+    hov1ButtonResult.set(False)
+    checkbuttons_results.append(False)
+    hov1Button = Checkbutton(reichFrame, variable=hov1ButtonResult, font=font['14'], anchor=W,
+                text='Human Origins v1',
+                command=lambda: adna_checkbutton_click("HOv1"))
+    hov1Button.grid(row=0, column=2, padx=1, pady=1, sticky='W')
+    
+    g1240hoButtonResult = BooleanVar()
+    g1240hoButtonResult.set(False)
+    checkbuttons_results.append(False)
+    g1240hoButton = Checkbutton(reichFrame, variable=g1240hoButtonResult, font=font['14'], anchor=W,
+                text='1240K + Human Origins v1',
+                command=lambda: adna_checkbutton_click("1240+HO"))
+    g1240hoButton.grid(row=1, column=1, padx=1, pady=1, sticky='W')
 
     # Generate action buttons across the bottom row
     selectAllFileFormatsButton = Button(buttonsFrame, text=wgse.lang.i18n['buttonSelectEverything'],
@@ -295,15 +363,15 @@ def button_select_autosomal_formats():
 # noinspection PyUnresolvedReferences
 def button_select_recommended_autosomal_test():
     """ Routine to setup Recommended selections (default on entry; can be restored by user button).  """
-    global checkbuttons_results, generateSelectedFilesButton
+    global checkbuttons_results, generateSelectedFilesButton, kits
     global combinedButton, g23andmev3Button, g23andmev5Button, g23andmev35Button
 
-    # Unfortunately, no key index. So position dependent. Happens to be 0, 1, 3 and 4.
+    # Unfortunately, no key index. So position dependent. Happens to be 0, 1, 3 and 5.
     button_deselect_every_autosomal_test()
-    combinedButton.select();   checkbuttons_results[0] = True
-    g23andmev3Button.select(); checkbuttons_results[1] = True
-    g23andmev5Button.select(); checkbuttons_results[3] = True
-    g23andmev35Button.select(); checkbuttons_results[4] = True
+    combinedButton.select()     ;  checkbuttons_results[kits.index("CombinedKit")] = True
+    g23andmev3Button.select()   ;  checkbuttons_results[kits.index("23andMe_V3")]  = True
+    g23andmev5Button.select()   ;  checkbuttons_results[kits.index("23andMe_V5")]  = True
+    g23andmev35Button.select()  ;  checkbuttons_results[kits.index("23andMe_V35")] = True
     generateSelectedFilesButton.configure(state="normal")
 
 
@@ -311,24 +379,32 @@ def button_select_recommended_autosomal_test():
 def button_select_every_autosomal_test():
     global checkbuttons_results, generateSelectedFilesButton
     global combinedButton
-    global g23andmev3Button, g23andmev4Button, g23andmev5Button, g23andmev35Button, g23andmeAPIButton
-    global ancestryV1Button, ancestryV2Button, ftdnav2Button, ftdnav3Button
+    global g23andmev3Button, g23andmev4Button, g23andmev5Button, g23andmeAPIButton, g23andmev35Button
+    global ancestryv1Button, ancestryv2Button, ftdnav2Button, ftdnav3Button
     global ldnav1Button, ldnav2Button, myheritagev1Button, myheritagev2Button
+    global mthfrGenButton, generaButton, meuDNAButton, g1240KButton, hov1Button, g1240hoButton
 
     combinedButton.select()
     g23andmev3Button.select()
     g23andmev4Button.select()
     g23andmev5Button.select()
-    g23andmev35Button.select()
     g23andmeAPIButton.select()
-    ancestryV1Button.select()
-    ancestryV2Button.select()
+    g23andmev35Button.select()
+    ancestryv1Button.select()
+    ancestryv2Button.select()
     ftdnav2Button.select()
     ftdnav3Button.select()
     ldnav1Button.select()
     ldnav2Button.select()
     myheritagev1Button.select()
     myheritagev2Button.select()
+    mthfrGenButton.select()
+    generaButton.select()
+    meuDNAButton.select()
+    g1240KButton.select()
+    hov1Button.select()
+    g1240hoButton.select()
+
     for i in range(len(checkbuttons_results)):
         checkbuttons_results[i] = True
     generateSelectedFilesButton.configure(state="normal")
@@ -338,33 +414,41 @@ def button_select_every_autosomal_test():
 def button_deselect_every_autosomal_test():
     global checkbuttons_results, generateSelectedFilesButton
     global combinedButton
-    global g23andmev3Button, g23andmev4Button, g23andmev5Button, g23andmev35Button, g23andmeAPIButton
-    global ancestryV1Button, ancestryV2Button, ftdnav2Button, ftdnav3Button
+    global g23andmev3Button, g23andmev4Button, g23andmev5Button, g23andmeAPIButton, g23andmev35Button
+    global ancestryv1Button, ancestryv2Button, ftdnav2Button, ftdnav3Button
     global ldnav1Button, ldnav2Button, myheritagev1Button, myheritagev2Button
+    global mthfrGenButton, generaButton, meuDNAButton, g1240KButton, hov1Button, g1240hoButton
 
     combinedButton.deselect()
     g23andmev3Button.deselect()
     g23andmev4Button.deselect()
     g23andmev5Button.deselect()
-    g23andmev35Button.deselect()
     g23andmeAPIButton.deselect()
-    ancestryV1Button.deselect()
-    ancestryV2Button.deselect()
+    g23andmev35Button.deselect()
+    ancestryv1Button.deselect()
+    ancestryv2Button.deselect()
     ftdnav2Button.deselect()
     ftdnav3Button.deselect()
     ldnav1Button.deselect()
     ldnav2Button.deselect()
     myheritagev1Button.deselect()
     myheritagev2Button.deselect()
+    mthfrGenButton.deselect()
+    generaButton.deselect()
+    meuDNAButton.deselect()
+    g1240KButton.deselect()
+    hov1Button.deselect()
+    g1240hoButton.deselect()
 
     for i in range(len(checkbuttons_results)):
         checkbuttons_results[i] = False
     generateSelectedFilesButton.configure(state="disabled")
 
 
-def adna_checkbutton_click(i):
-    global checkbuttons_results, generateSelectedFilesButton
+def adna_checkbutton_click(kit):
+    global checkbuttons_results, generateSelectedFilesButton, kits
 
+    i = kits.index(kit)
     checkbuttons_results[i] = not checkbuttons_results[i]
 
     number_of_selected_buttons = 0
@@ -380,12 +464,13 @@ def get_target_type_suffix(target_type_name_all):
     elif "LDNA" in target_type_name_all or "23andMe" in target_type_name_all or "Ancestry" in target_type_name_all:
         return ".txt"
     else:
-        return ".err"                                 # REH 20Mar2020 Refactor
+        return ".err"                             # REH 20Mar2020 Refactor
+    # Todo need to add MTHFR, Genera, meuDNA, 1240K and HOv1
 
 
 def button_generate_selected_autosomal():
     """ Run Microarray format generator (originally based on Extract23) to generate selected formats. """
-    global selectAutosomalFormatsWindow
+    global selectAutosomalFormatsWindow, kits
 
     if wgse.BAM.chrom_types['A'] == 0:
         # Need at least Autosomes present to create microarray file. Button should not have been available but ...
@@ -405,16 +490,8 @@ def button_generate_selected_autosomal():
 
     # By this point, we should have a .zip and .txt CombinedKit file
 
-    # Make list of requested output formats from checked buttons  NOTE: IMPORTANT, order dependent
-    possible_output_formats = ['CombinedKit', '23andMe_V3', '23andMe_V4', '23andMe_V5', '23andMe_V35', '23andMe_SNPs_API',
-                               'Ancestry_V1', 'Ancestry_V2', 'FTDNA_V2', 'FTDNA_V3', 'LDNA_V1', 'LDNA_V2',
-                               'MyHeritage_V1', 'MyHeritage_V2']
-    output_formats_to_use = []
-    for i in range(len(checkbuttons_results)):
-        if checkbuttons_results[i]:
-            output_formats_to_use.append(possible_output_formats[i])
-
     out_FPB = wgse.outdir.FPB
+    out_oFPB = wgse.outdir.oFPB
     out_FPB_cmbkit = f'{wgse.outdir.FPB}_CombinedKit'
     CombinedKitTXT_oFN = nativeOS(f'{out_FPB_cmbkit}.txt')
     CombinedKitZIP_oFN = nativeOS(f'{out_FPB_cmbkit}.zip')
@@ -423,32 +500,42 @@ def button_generate_selected_autosomal():
         os.path.getmtime(CombinedKitTXT_oFN) > os.path.getmtime(wgse.BAM.file_oFN) and \
         os.path.getsize(CombinedKitTXT_oFN) > minCbnKitSize:
         # Now for EACH format selected (other than CombinedKit), add a run of aconv.py (our script)
-        #     to take the CombinedKit content and subset it to create the respective format
-        # Note that we are simply running aconv as a stand-alone python program; not importing and calling it.
+        #  to take the CombinedKit content and subset it to create the respective format. Note that we
+        #  are simply running aconv.py as a stand-alone python program; not importing and calling it.
+        # Todo modify below to simply call aconv routine, within same python thread, and use python zip command
 
         python = wgse.python3x_qFN
         aconv = f'"{wgse.prog_FP}aconv.py"'
         cmdzip = wgse.zipx_qFN
 
         commands = ""
-        # Todo modify below to simply call aconv routine, within same python thread, and use python zip command
-        for single_output_format in output_formats_to_use:
-            if single_output_format != "CombinedKit":
-                suffix = get_target_type_suffix(single_output_format)
-                out_uncompressed_FN = f'"{out_FPB}_{single_output_format}{suffix}"'
-                out_compressed_FN = f'"{out_FPB}_{single_output_format}.zip"'
+        stop = len(checkbuttons_results) - (0 if wgse.DEBUG_MODE else 6)    # New formats not quite ready for primetime
+        for i in range(stop):
+            out_compressed_oFN = f'{out_oFPB}_{kits[i]}.zip'
+            if i != kits.index("CombinedKit") and checkbuttons_results[i] and \
+                not (os.path.exists(out_compressed_oFN) and
+                     os.path.getmtime(out_compressed_oFN) > os.path.getmtime(CombinedKitTXT_oFN) and
+                     os.path.getsize(out_compressed_oFN) > minMicZipsize):
+                # These files only take a minute or two each to create; but if doing all 20, takes awhile. So check
+                suffix = get_target_type_suffix(kits[i])
+                out_uncompressed_qFN = f'"{out_FPB}_{kits[i]}{suffix}"'
+                out_compressed_qFN = f'"{out_FPB}_{kits[i]}.zip"'
                 commands += (
-                    f'echo "Generating microarray file for format {single_output_format}"\n'
-                    f'{python} {aconv} {single_output_format} "{out_FPB_cmbkit}.txt" "{out_FPB}" "{wgse.reflib.cma_FP}"\n'
-                    f'{cmdzip} -mj {out_compressed_FN} {out_uncompressed_FN}\n'  # Do a move; delete uncompressed
+                    f'echo "Generating microarray file for format {kits[i]}"\n'
+                    f'{python} {aconv} {kits[i]} "{out_FPB_cmbkit}.txt" "{out_FPB}" "{wgse.reflib.cma_FP}"\n'
+                    f'{cmdzip} -mj {out_compressed_qFN} {out_uncompressed_qFN}\n'  # Do a move; delete uncompressed
                 )
 
         run_bash_script("ButtonMicroarrayDNA", commands, parent=selectAutosomalFormatsWindow)
 
     # Handle CombinedKit file cleanup based on whether requested and/or reused an existing copy
-    wgse.tempf.list.append(CombinedKitTXT_oFN)           # Always delete the uncompressed version;
-    if not("CombinedKit" in output_formats_to_use or reuse) or os.path.getsize(CombinedKitZIP_oFN) < minCbnKitSize:
-        wgse.tempf.list.append(CombinedKitZIP_oFN)       # Not reused, not asked to save, nor error as too small
+    wgse.tempf.list.append(CombinedKitTXT_oFN)      # Always delete the uncompressed version;
+    # if reused or asked to save by clicking or big enough (to not be in an error), then delete the zip file also
+    if not (reuse or checkbuttons_results[kits.index("CombinedKit")]) or \
+       os.path.getsize(CombinedKitZIP_oFN) < minCbnKitSize:
+        wgse.tempf.list.append(CombinedKitZIP_oFN)
+
+    # button_autosomal_stats()
 
     cancel_autosomal_formats_window()
 
@@ -474,16 +561,23 @@ def _button_CombinedKit(parent_window, parallel=False):
 
     # Select reference genome. Add liftover command to modify CombinedKit if GRCh38/HG38
     refVCFtab_qFN = wgse.reflib.get_reference_vcf_qFN(wgse.BAM.Build, wgse.BAM.SNTypeC, type="Microarray")
+    if not os.path.isfile(nativeOS(unquote(refVCFtab_qFN))):
+        wgse_message("error", "errRefLibMissingFileTitle", True,
+                     wgse.lang.i18n["errRefLibMissingCombKitTable"].replace("{{FILE}}", refVCFtab_qFN))
+        return
 
     liftover_tohg19 = ""        # Default; no liftover needed
     if wgse.BAM.Build == 38:
         refmod = "hg38" if wgse.BAM.SNTypeC == "Chr" else "GRCh38" if wgse.BAM.SNTypeC == "Num" else "error"
         liftover_tohg19 = f'{python} {lifthg38} "{out_FPB_cmbkit}" {refmod}\n'
         if refmod == "error":
-            DEBUG("***Internal ERROR: Unknown reference model sequence name type")
+            wgse_message("error", "errBuildUnkSeqNameTitle", True,
+                         wgse.lang.i18n["errBuildUnkSeqNameType"].replace("{{SNType}}", wgse.BAM.SNTypeC))
+            return
     elif wgse.BAM.Build == 99:
-        DEBUG("***Internal ERROR: Liftover request from T2T to hg19 -- how did we get here?")
-
+        wgse_message("error", "errLitfoverUnsupTitle", True,
+                     wgse.lang.i18n["errLoftoverUnsuported"].replace("{{START}}", "T2T").replace("{{END}}", "19"))
+        return
 
     # Setup additional filenames and paths
     temp_called_vcf = f'"{wgse.tempf.FP}CombKit_called.vcf.gz"'
@@ -499,7 +593,7 @@ def _button_CombinedKit(parent_window, parallel=False):
     temp_head_qFN = f'"{wgse.reflib.cma_FP}raw_file_templates/head/23andMe_V3.txt"'
     ploidy_qFN = f'"{wgse.reflib.cma_FP}ploidy.txt"'
 
-    #samtools = wgse.samtoolsx_qFN
+    # samtools = wgse.samtoolsx_qFN
     bcftools = wgse.bcftoolsx_qFN
     tabix = wgse.tabixx_qFN
     sed = wgse.sedx_qFN
@@ -509,13 +603,19 @@ def _button_CombinedKit(parent_window, parallel=False):
     cmdunzip = wgse.unzipx_qFN
     cpus = wgse.os_threads
 
+    CombinedKitTXT_oFN = nativeOS(f'{out_FPB_cmbkit}.txt')
     CombinedKitZIP_oFN = nativeOS(f'{out_FPB_cmbkit}.zip')
 
     if os.path.exists(CombinedKitZIP_oFN) and \
-            os.path.getmtime(CombinedKitZIP_oFN) > os.path.getmtime(wgse.BAM.file_oFN) and \
-            os.path.getsize(CombinedKitZIP_oFN) > minCbnKitSize:
-        # Uncompress and reuse existing, newer CombinedKit file in the Output directory
-        commands = f'{cmdunzip} -oj "{out_FPB_cmbkit}.zip" -d "{out_FP}" "{out_FB_cmbkit}.txt"\n'
+       os.path.getmtime(CombinedKitZIP_oFN) > os.path.getmtime(wgse.BAM.file_oFN) and \
+       os.path.getsize(CombinedKitZIP_oFN) > minCbnKitSize:
+
+        if os.path.exists(CombinedKitTXT_oFN) and \
+           os.path.getmtime(CombinedKitTXT_oFN) > os.path.getmtime(wgse.BAM.file_oFN) and \
+           os.path.getsize(CombinedKitTXT_oFN) > minCbnKitSize:
+            commands = ""
+        else:  # Uncompress existing CombinedKit file in the Output directory; creating txt version
+            commands = f'{cmdunzip} -oj "{out_FPB_cmbkit}.zip" -d "{out_FP}" "{out_FB_cmbkit}.txt"\n'
         reuse = True
     else:  # Have to create a CombinedKit from scratch; use Outdir for result but delete if not requested later
         if not wgse.reflib.check_reference_genome_qFN(refgen_qFN):
@@ -526,13 +626,22 @@ def _button_CombinedKit(parent_window, parallel=False):
           With parallelization extension shown in: https://gist.github.com/tkrahn/ef62cfaab678f447ea53ddee09ce0eb2 
           Original Extract23 did this only for a single 23andMe v3 template.  Here we created a CombinedKit template
           of the merger of all known formats.  Then wrote our own aconv.py module to subset the CombinedKit for each
-          desired file format.
+          desired file format. Note that CombinedKit only includes valid calls; not no-call indication for ones missing.
         '''
-        if parallel:
-            # NOTE: Parallelization does not work on any platform (tried Win10, Ubuntu, MacOS; Intel, AMD, M1)
+        if not parallel:
+            # Old versus new pileup command; old using samtools generates a warning that we should switch to new
+            #   {samtools} mpileup -B    -C 50 -r {fchrom} -l {reftab_qFN} -f {refgenome} -hu {bamfile}
+            #   {bcftools} mpileup -B -I -C 50 -r {fchrom} -T {reftab_qFN} -f {refgenome} -Ou {bamfile}
+            # Note -B required for Nanopore long read tools; minimal effect on paired-end sequencer output
+            commands = (
+                f'{bcftools} mpileup -B -I -C 50 -T {refVCFtab_qFN} -f {refgen_qFN} -Ou {bamfile} | '
+                f'  {bcftools} call --ploidy-file {ploidy_qFN} -V indels -m -P 0 --threads {cpus} -Oz -o {temp_called_vcf}\n'
+            )
+        else:
+            # NOTE: Parallelization does NOT WORK on any platform (tried Win10, Ubuntu, MacOS; Intel, AMD, M1)
             #   Generates about 1% of values in error; especially chr 13-16 and 22 at start. Identical error on all
             #   platforms. Was true for 1K Genome ref models -- bcftools call clearly makes use of alt contigs.
-            #   Left it available in the DEBUG tab for further experimentation.
+            #   Left it available in the DEBUG tab for further experimentation. Maybe works for HG models?
             commands = (
                 f'set +x\n'  # Turn off command echo; otherwise get echo of echo. Comments are not printed unless -v
                 f'echo "Generating CombinedKit file from BAM (takes upwards of an hour)" \n'
@@ -546,7 +655,7 @@ def _button_CombinedKit(parent_window, parallel=False):
                 chrtmp = f'"{wgse.tempf.FP}{chrom}.vcf.gz"'  # Put each chromosome VCF in temp for later cleanup
                 # For GRCh numbering, need to remove "chr" from valid_chromosome name and add T to Mito name
                 fchrom = chrom.replace('chr', '').replace("M", "MT") if wgse.BAM.SNTypeC == "Num" else chrom
-                # Old versus new pileup command; old generates warning that should switch to new
+                # Old versus new pileup command; old using samtools generates a warning that we should switch to new
                 #   {samtools} mpileup -B    -C 50 -r {fchrom} -l {reftab_qFN} -f {refgenome} -hu {bamfile}
                 #   {bcftools} mpileup -B -I -C 50 -r {fchrom} -T {reftab_qFN} -f {refgenome} -Ou {bamfile}
                 # Note -B required for Nanopore long read tools; minimal effect on paired-end sequencer output
@@ -560,15 +669,6 @@ def _button_CombinedKit(parent_window, parallel=False):
                 f'wait\n'
                 f'(cd {wgse.tempf.FP}; {bcftools} concat -Oz -o {temp_called_vcf} '
                 f' chr[1-9].vcf.gz chr[1-2][0-9].vcf.gz chr[M,X,Y].vcf.gz )\n'
-            )
-        else:
-            # Old versus new pileup command; old generates warning that should switch to new
-            #   {samtools} mpileup -B    -C 50 -r {fchrom} -l {reftab_qFN} -f {refgenome} -hu {bamfile}
-            #   {bcftools} mpileup -B -I -C 50 -r {fchrom} -T {reftab_qFN} -f {refgenome} -Ou {bamfile}
-            # Note -B required for Nanopore long read tools; minimal effect on paired-end sequencer output
-            commands = (
-                f'{bcftools} mpileup -B -I -C 50 -T {refVCFtab_qFN} -f {refgen_qFN} -Ou {bamfile} | '
-                f'  {bcftools} call --ploidy-file {ploidy_qFN} -V indels -m -P 0 --threads {cpus} -Oz -o {temp_called_vcf}\n'
             )
 
         # Note: liftover_hg38to19 will be Null if not a Build38 BAM so simply puts an empty line when not used
@@ -585,7 +685,9 @@ def _button_CombinedKit(parent_window, parallel=False):
             f'{liftover_tohg19}'
             f'{cmdzip} -j "{out_FPB_cmbkit}.zip" "{out_FPB_cmbkit}.txt"\n'
         )
+
         reuse = False
+
     run_bash_script("ButtonCombinedKit", commands, parent=parent_window)
     # Todo really should check if completed OK; but general issue with all run_bash_script calls
 

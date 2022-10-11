@@ -60,7 +60,7 @@ if [ -d "$WGSEFIN" ]; then
       if [[ $REPLY =~ ^[Yy]$ ]]; then
         cd "$enclose"
         remwgse=true
-        if [[ "$save_reflib" && "$reflibdir" == "${WGSEFIN}/reference/" ]]; then
+        if [[ "$save_reflib" == true && "$reflibdir" == "${WGSEFIN}/reference/" ]]; then
           echo 'Saving the Reference Library that is inside the WGS Extract installation by moving it up one level.'
           mv "${wgsebase}/reference" "${wgsebase}_reference"
         fi
