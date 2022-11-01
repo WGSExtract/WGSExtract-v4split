@@ -390,8 +390,9 @@ def set_BAM_file(BAM_FN):
         wgse.BAM = BAMFile(BAM_FN)      # Process the BAM by opening file, reading header and setting up Class instance
     except BAMContentErrorFile as err:
         # Identical content at this point to normal error as file was added into reason already
-        wgse_message("error", 'InvalidBAMTitle', True,
-                     wgse.lang.i18n['errBAMFile'].replace("{{BAMF}}", BAM_FN) + err.reason)
+        if err.reason != "RefGen":
+            wgse_message("error", 'InvalidBAMTitle', True,
+                         wgse.lang.i18n['errBAMFile'].replace("{{BAMF}}", BAM_FN) + err.reason)
         if wgse.BAM:                    # If set, then delete due to error and restore old value ;
             wgse.BAM = save_orig_BAM    # garbage collect the new BAM
         # Leave old BAM in place as new one failed; fall through as deleted temporary
@@ -412,7 +413,7 @@ def set_BAM_file(BAM_FN):
                          wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) +
                          wgse.lang.i18n['warnBAMNoStatsNoIndex'])
         elif wgse.BAM.file_type == "CRAM" and not wgse.BAM.Stats:  # Do not need to warn about both; one is enough
-            # Warn about need to collect stats on CRAM file yet; if picked up stats from previous run or BAM run then OK
+            # Warn about need to collect stats on CRAM file; if did not pick up stats from a previous run
             wgse_message("warning", 'FrameBAM', True,
                          wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) +
                          wgse.lang.i18n['warnCRAMNoStats'])
@@ -710,7 +711,7 @@ def result_window_binstats(window, bamtype="WGS"):
     fontb3 = font['12']  # special for date/time/prog_version; by name table entries
 
     # Setup by-Chromosome Frame (main table, left)
-    frame_name = 'FrameBinCov' if bamtype == "WGS" else 'FrameBinCovWES'
+    frame_name = 'FrameBinCov' if bamtype == "WGS" else 'FrameBinCovWES'    # Todo account for POZ vs WES
     byChromFrame = LabelFrame(binstatsWindow, text=wgse.lang.i18n[frame_name], font=fontti)
     byChromFrame.grid(row=0, column=0, padx=5, pady=2)
     byChromFrame.columnconfigure(0, weight=1)
@@ -764,7 +765,7 @@ def result_window_binstats(window, bamtype="WGS"):
     Label(summaryFrame, text=wgse.lang.i18n[wgse.BAM.gender] if wgse.BAM.gender else "",
           font=fontb1).grid(row=0, column=1, padx=0, pady=0)
 
-    wtype = "binstats" if bamtype == "WGS" else "WESbinstats"
+    wtype = "binstats" if bamtype == "WGS" else "wesstats"      # Todo account for POZ instead of WES in Y only
     Button(summaryFrame, text=wgse.lang.i18n['SaveWindow'], font=fonth1,
            command=lambda win=binstatsWindow, wt=wtype: button_save(win, wt)).grid(row=1, column=0, padx=5, pady=2)
     Button(summaryFrame, text=wgse.lang.i18n['CloseWindow'], font=fonth1,
@@ -936,7 +937,7 @@ def button_sort_BAM():
     suffix = ".cram" if wgse.BAM.file_type == "CRAM" else ".bam"
     out_qFN = f'"{out_FPB}{suffix}"'
 
-    if wgse.BAM.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+    if wgse.BAM.file_type == "CRAM" and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
         mainwindow_resume()
         return      # Check routine reports error if reference does not exist
 
@@ -995,7 +996,7 @@ def button_CRAM_to_BAM():
     """
     # CRAM decode requires reference genome be specified with VIEW command
     cram_opt = f'-T {wgse.BAM.Refgenome_qFN}' if wgse.BAM.file_type == "CRAM" else ""
-    if wgse.BAM.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+    if wgse.BAM.file_type == "CRAM" and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
         mainwindow_resume()
         return      # Check routine reports error if reference does not exist
 
@@ -1024,7 +1025,7 @@ def button_BAM_to_CRAM():
     """
     # CRAM encode requires reference genome be specified with VIEW command
     cram_opt = f'-T {wgse.BAM.Refgenome_qFN}'
-    if not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+    if wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
         mainwindow_resume()
         return      # Check routine reports error if reference does not exist
 
@@ -1193,8 +1194,8 @@ def button_align_BAM(inRealign=False):
         new_refgenome, new_SNCnt = wgse.reflib.ask_reference_genome(inBAM=False)
         liftover = False
 
-    refgen_qFN = wgse.reflib.get_reference_genome_qFN(new_refgenome) if new_refgenome else ""
-    if not wgse.reflib.check_reference_genome_qFN(refgen_qFN):
+    refgen_qFN = wgse.reflib.get_refgenome_qFN(new_refgenome) if new_refgenome else ""
+    if wgse.reflib.missing_refgenome(refgen_qFN):
         # Check routine reports error if reference file does not exist
         wgse.BAM = saveBAM
         mainwindow_resume() if not inRealign else ""
@@ -1622,7 +1623,7 @@ def button_unalign_BAM(inRealign=False):
         bamfile  = wgse.BAM.file_qFN
         tempdir  = f'"{wgse.tempf.FP}"'
 
-        if wgse.BAM.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+        if wgse.BAM.file_type == "CRAM" and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
             mainwindow_resume() if not inRealign else ""
             return False      # Check routine reports error if reference does not exist
 
@@ -1701,7 +1702,7 @@ def button_mtdna_BAM():
 
     # CRAM file requires reference genome be specified with VIEW command
     cram_opt = f'-T {wgse.BAM.Refgenome_qFN}' if wgse.BAM.file_type == "CRAM" else  ""
-    if wgse.BAM.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+    if wgse.BAM.file_type == "CRAM" and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
         mainwindow_resume()
         return False     # Check routine reports error if reference does not exist
 
@@ -1734,7 +1735,7 @@ def button_mtdna_VCF(internal=False):
 
     if not (os.path.isfile(chrM_oFN) and os.path.getmtime(chrM_oFN) > os.path.getmtime(wgse.BAM.file_oFN)):
         refgenome_qFN = wgse.BAM.Refgenome_qFN
-        if not wgse.reflib.check_reference_genome_qFN(refgenome_qFN):
+        if wgse.reflib.missing_refgenome(refgenome_qFN):
             if not internal:
                 mainwindow_resume()
             return False    # Check routine reports error if reference does not exist
@@ -1781,7 +1782,7 @@ def button_mtdna_FASTA():
             return      # Generate button reports error message if does not exist
 
         refgenome_qFN = wgse.BAM.Refgenome_qFN
-        if not wgse.reflib.check_reference_genome_qFN(refgenome_qFN):
+        if wgse.reflib.missing_refgenome(refgenome_qFN):
             mainwindow_resume()
             return      # Check routine reports error if reference does not exist
 
@@ -1848,7 +1849,7 @@ def button_yAndMt_BAM():
     """ Processing user button to generate Y and mtDNA only BAM (e.g. for yFull) """
     # CRAM file requires reference genome be specified with VIEW command
     cram_opt = f'-T {wgse.BAM.Refgenome_qFN}' if wgse.BAM.file_type == "CRAM" else ""
-    if wgse.BAM.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+    if wgse.BAM.file_type == "CRAM" and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
         mainwindow_resume()
         return     # Check routine reports error if reference does not exist
 
@@ -1879,7 +1880,7 @@ def button_yOnly_BAM(internal=False):
 
     # CRAM file requires reference genome be specified with VIEW command
     cram_opt = f'-T {wgse.BAM.Refgenome_qFN}' if wgse.BAM.file_type == "CRAM" else  ""
-    if wgse.BAM.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+    if wgse.BAM.file_type == "CRAM" and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
         mainwindow_resume()
         return False     # Check routine reports error if reference does not exist
 
@@ -1926,7 +1927,7 @@ def button_yOnly_VCF():
         mainwindow_resume()
         return
     refgenome_qFN = wgse.BAM.Refgenome_qFN
-    if not wgse.reflib.check_reference_genome_qFN(refgenome_qFN):
+    if wgse.reflib.missing_refgenome(refgenome_qFN):
         mainwindow_resume()
         return      # Check routine reports error if reference does not exist
 
@@ -2018,7 +2019,7 @@ def button_ydna_haplogroup():
     position_FBS = "WGS_hg38.txt" if "38" in wgse.BAM.Refgenome else "WGS_hg19.txt"
     if wgse.BAM.file_type == "CRAM":
         filespec = f"-f {wgse.BAM.Refgenome_qFN} -cram {wgse.BAM.file_qFN}"
-        if not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+        if wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
             mainwindow_resume()
             return  # Check routine reports error if reference does not exist
     else:  # Is BAM or SAM; the same for the tool
@@ -2217,7 +2218,7 @@ def button_export_unmapped_reads(internal=False):
 
     # CRAM file requires reference genome be specified with VIEW command
     cram_opt = f'-T {wgse.BAM.Refgenome_qFN}' if wgse.BAM.file_type == "CRAM" else ""
-    if wgse.BAM.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+    if wgse.BAM.file_type == "CRAM" and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
         mainwindow_resume()
         return      # Check routine reports error if reference does not exist
 
@@ -2314,8 +2315,7 @@ def button_extract_WES():
     cramopts = f'-C --reference {wgse.BAM.Refgenome_qFN}' if wgse.BAM.file_type == "CRAM" else "-b"
 
     if (bedfile and not check_exists(nativeOS(unquote(bedfile)), 'errNoBEDFile')) or \
-            (cramopts and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN)):
-        # Todo report error popup before returning
+            (cramopts and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN)):
         mainwindow_resume()
         return
 
@@ -2351,7 +2351,7 @@ def button_SNP_VCF():
     final_vcf_qFN = f'"{final_vcf_FN}"'
     bamfile = f'"{wgse.BAM.file_FN}"'
     refgen_qFN = wgse.BAM.Refgenome_qFN
-    if not wgse.reflib.check_reference_genome_qFN(refgen_qFN):
+    if wgse.reflib.missing_refgenome(refgen_qFN):
         return False  # check() reports error if reference genome does not exist
 
     if not (os.path.exists(final_vcf_oFN) and
@@ -2379,7 +2379,7 @@ def button_InDel_VCF():
     final_vcf_qFN = f'"{final_vcf_FN}"'
     bamfile = f'"{wgse.BAM.file_FN}"'
     refgen_qFN = wgse.BAM.Refgenome_qFN
-    if not wgse.reflib.check_reference_genome_qFN(refgen_qFN):
+    if wgse.reflib.missing_refgenome(refgen_qFN):
         return False  # check() reports error if reference genome does not exist
 
     if not (os.path.exists(final_vcf_oFN) and
@@ -2435,7 +2435,7 @@ def _button_unsort_BAM():
 
         # CRAM decode requires reference genome be specified with VIEW command
         cram_opt = f'-T {wgse.BAM.Refgenome_qFN}' if wgse.BAM.file_type == "CRAM" else ""
-        if wgse.BAM.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+        if wgse.BAM.file_type == "CRAM" and wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
             mainwindow_resume()
             return  # Check routine reports error if reference does not exist
 
@@ -2472,7 +2472,7 @@ def _button_SubsetBAM():
 
     # CRAM decode requires reference genome be specified with VIEW command
     if wgse.BAM.file_type == "CRAM":
-        if not wgse.reflib.check_reference_genome_qFN(wgse.BAM.Refgenome_qFN):
+        if wgse.reflib.missing_refgenome(wgse.BAM.Refgenome_qFN):
             mainwindow_resume()
             return      # Check routine reports error if reference does not exist
         cram_opt = f'-C -T {wgse.BAM.Refgenome_qFN}'
@@ -2618,7 +2618,15 @@ def button_set_tempdir():
         wgse.tempf.clean(True)                      # Clean old area before leaving
         wgse.tempf.change(temp_FP)                  # Setup new Temporary Files area (checking validity first)
         tempDirectoryButton.configure(text=wgse.tempf.FB if wgse.tempf and wgse.tempf.set else
-                                       wgse.lang.i18n['Default'])
+                                      wgse.lang.i18n['Default'])
+
+    mainwindow_resume()
+
+
+def button_toggle_preferred_server():
+    """ Toggle current value of the Preferred server for automatic reference genome downloads."""
+    wgse.prefserver = "EBI" if wgse.prefserver == "NIH" else "NIH"
+    prefServerButton.config(text=wgse.prefserver)
 
     mainwindow_resume()
 
@@ -2672,7 +2680,7 @@ def mainwindow_setup():
     global documentationButton, exitButton, titleFileLabel
     global outputDirectoryLabel, outputDirectoryButton, langSelectLabel, langSelectButton, lreloadButton
     global reflibDirectoryLabel, reflibDirectoryButton, tempDirectoryLabel, tempDirectoryButton
-    global bamSelectedLabel, bamSelectButton, bamReferenceGenomeLabel
+    global prefServerButton, bamSelectedLabel, bamSelectButton, bamReferenceGenomeLabel
     # Need to globally adjust summary stats of BAM (and enable/disable its detailed stats button)
     global bamMapAvgReadDepthLabel, bamGenderLabel, bamChromsLabel, bamFsizeLabel      # bamAverageReadLengthLabel,
     global bamIdxstatsButton, bamHeaderButton, bamIndexButton, bamSortButton, bamConvertButton, bamWESButton
@@ -2770,7 +2778,11 @@ def mainwindow_setup():
     tempDirectoryLabel.grid(column=0, row=crow, padx=5, pady=2)
     butlabel = wgse.tempf.FB if wgse.tempf and wgse.tempf.set else wgse.lang.i18n['Default']
     tempDirectoryButton = Button(fileSelectFrame, text=butlabel, font=font['14'], command=button_set_tempdir)
-    tempDirectoryButton.grid(column=1, columnspan=3, row=crow, padx=5, pady=2, sticky=W); crow += 1
+    tempDirectoryButton.grid(column=1, columnspan=2, row=crow, padx=5, pady=2, sticky=W)
+
+    prefServerButton = Button(fileSelectFrame, text=wgse.prefserver, font=font['14'],
+                              command=button_toggle_preferred_server)
+    prefServerButton.grid(column=3, row=crow, padx=5, pady=5, stick=E); crow += 1
 
     # Language setting (with language reload and debug_mode toggle)
     langSelectLabel = Label(fileSelectFrame, text=wgse.lang.i18n["LanguageSetting"], font=font['14'])
@@ -2788,7 +2800,7 @@ def mainwindow_setup():
     selector = "buttonDebugModeOff" if wgse.DEBUG_MODE else "buttonDebugModeOn"
     debugToggleButton = Button(fileSelectFrame, text=wgse.lang.i18n[selector], font=font['14'],
                                command=button_debug_mode_toggle)
-    debugToggleButton.grid(column=3, row=crow, padx=5, pady=2); crow += 1
+    debugToggleButton.grid(column=3, row=crow, padx=5, pady=2, sticky=E); crow += 1
 
     # BAM File Selection and Stats      (Buttons initially disabled until enabled by other actions)
     fileInfoFrame = LabelFrame(tabSettings, text=wgse.lang.i18n['FrameBAM'], font=font['14'])
@@ -3133,7 +3145,7 @@ def mainwindow_setup():
     # Listing of main window action buttons that may need the state changed based on content of the loaded BAM file
     # Does not include Settings buttons nor BAM file button itself which are handled separately.
     all_action_buttons = [
-        # Settings Tab (inside BAM File setting)
+        # Settings Tab (inside BAM File setting only)
         # bamSelectButton,       # Not a typical action button. Always available unless outputdir not set.
         bamIdxstatsButton,
         bamHeaderButton,

@@ -22,6 +22,7 @@ import os.path
 from tkinter import Toplevel, Radiobutton, Button, Label, StringVar
 
 from utilities import DEBUG, nativeOS, is_legal_path, unquote, wgse_message
+from commandprocessor import run_bash_script
 import settings as wgse
 font = wgse.font
 
@@ -38,6 +39,36 @@ class ReferenceLibrary:
     # Todo Liftover files: http://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/ and
     #  https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/ should be added to reference library
     #  as should VCF annotations, BED files, etc
+
+    # Todo read in genomes.csv to create this table and more
+    _RefGenome_FBS = {
+        'hg19': "hg19.fa.gz",
+        'hg37': "hg19_yseq.fa.gz",
+        'hg37wg': "hg19_wgse.fa.gz",
+        'hs37-': "human_g1k_v37.fasta.gz",
+        'hs37': "hs37.fa.gz",
+        'hs37d5': "hs37d5.fa.gz",
+        'GRCh37-': "GRCh37.primary_assembly.genome.fa.gz",
+        'GRCh37': "Homo_sapiens.GRCh37.dna.toplevel.fa.gz",
+        "hg38": "hg38.fa.gz",
+        "hs38": "hs38.fa.gz",
+        "hs38a": "hs38a.fa.gz",
+        "hs38DH": "hs38DH.fa.gz",
+        "hs38s": "hs38s.fa.gz",
+        "GRCh38": "Homo_sapiens.GRCh38.dna.toplevel.fa.gz",
+        "GRCh38-": "GRCh37.primary_assembly.genome.fa.gz",
+        "THGv27": "hg002xy_v2.7.fasta.gz",
+        "THGv20": "hg002xy_v2.fasta.gz",
+        "HPPv11": "CHM13v11Y.fa.gz",
+        "HPPv1": "CHM13v1Y.fa.gz",
+        "THG1243v3": "hg01243_v3.fna.gz",
+        "THGySeqp": "hg38_CP086569.fasta.gz",
+        "T2Tv20": "chm13v2.0.fa.gz",
+        "T2Tv20a": "GCA_009914755.4.fa.gz",
+        "T2Tv11": "chm13.draft_v1.1.fasta.gz",
+        "T2Tv10": "chm13.draft_v1.0.fasta.gz",
+        "T2Tv09": "chm13.draft_v0.9.fasta.gz"
+    }
 
     def __init__(self, default_FP):
         self.valid = False      # If current reference library setting is valid (False if default and does not exist)
@@ -119,64 +150,66 @@ class ReferenceLibrary:
 
         DEBUG(f'New Reflib Directory: {self.FP}')
 
-    def get_reference_genome_qFN(self, ref_genome):
+    def get_refgenome_qFN(self, ref_genome):
         """
         This simplistic extension of the original does not recognize NCBI models nor minor patch variants
         It does continue to include the original models (even if in error and should not be used) to aid
         in conversion back to something useful.
         """
-        # Used to use SN_Cnt but if user set Refgenome then SN_cnt may not be correct so ...
-        RefGenome_FBS = {
-            'hg19'      : "hg19.fa.gz",
-            'hg37'      : "hg19_yseq.fa.gz",
-            'hg37wg'    : "hg19_wgse.fa.gz",
-            'hs37-'     : "human_g1k_v37.fasta.gz",
-            'hs37'      : "hs37.fa.gz",
-            'hs37d5'    : "hs37d5.fa.gz",
-            'GRCh37-'   : "GRCh37.primary_assembly.genome.fa.gz",
-            'GRCh37'    : "Homo_sapiens.GRCh37.dna.toplevel.fa.gz",
-            "hg38"      : "hg38.fa.gz",
-            "hg38DH"    : "hs38DH.fa.gz",
-            "hs38"      : "hs38.fa.gz",
-            "hs38a"     : "hs38a.fa.gz",
-            "hs38s"     : "hs38s.fa.gz",
-            "GRCh38"    : "Homo_sapiens.GRCh38.dna.toplevel.fa.gz",
-            "THGv27"    : "hg002xy_v2.7.fasta.gz",
-            "THGv20"    : "hg002xy_v2.fasta.gz",
-            "HPPv11"    : "CHM13v11Y.fa.gz",
-            "HPPv1"     : "CHM13v1Y.fa.gz",
-            "THG1243v3" : "hg01243_v3.fna.gz",
-            "THGySeqp"  : "hg38_CP086569.fasta.gz",
-            "T2Tv20"    : "chm13v2.0.fa.gz",
-            "T2Tv20a"   : "GCA_009914755.4.fa.gz",
-            "T2Tv11"    : "chm13.draft_v1.1.fasta.gz",
-            "T2Tv10"    : "chm13.draft_v1.0.fasta.gz",
-            "T2Tv09"    : "chm13.draft_v0.9.fasta.gz"
-        }
 
-        RefGenome_qFN = f'"{self.gen_FP}{RefGenome_FBS.get(ref_genome, "unknown")}"'
-        # Ignore result of existence test here; just giving first pop-up warning that reference file does not exist
-        # self.check_reference_genome_qFN(RefGenome_qFN)
+        RefGenome_qFN = f'"{self.gen_FP}{self._RefGenome_FBS.get(ref_genome, "unknown")}"'
         return RefGenome_qFN
 
-    @staticmethod
-    def check_reference_genome_qFN(refgenome_qFN):
-        """ Check stored reference genome filename for existing and large enough; report error if not; return status """
+    def missing_refgenome(self, refgenome_qFN, parent=wgse.window):
+        """ Check stored reference genome filename for existing and large enough; report error and give chance to
+        correct if not; return final status. Calling this routine assumes the ref genome is required.  """
+        missing = True      # Default return value
+
         refgenome_FN  = unquote(refgenome_qFN)
         refgenome_oFN = nativeOS(refgenome_FN)
         refgenome_FBS = os.path.basename(refgenome_FN)
-        exists = os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000
-        if not exists:
-            wgse_message("error", "errRefGenFileMissingTitle", True,
-                         wgse.lang.i18n["errRefGenFileMissingMesg"].replace("{{PATH}}", refgenome_FBS))
-        return exists
+        refgenome = [key for key in self._RefGenome_FBS if self._RefGenome_FBS[key] == refgenome_FBS][0]
+
+        # Also check the post-process file from our application
+        special = refgenome_oFN.replace("fa.gz", "wgse").replace("fna.gz", "wgse").replace("fasta.gz", "wgse")
+
+        if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
+           os.path.isfile(special):
+            return not missing
+
+        # Give user a chance to resolve issue by fetching the missing file; check again after
+        message = wgse.lang.i18n["errRefGenFileMissing"]
+        message = message.replace("{{FILE}}", refgenome_FBS).replace("{{REFGEN}}", refgenome)
+        result = wgse_message("yesnocancel", "errRefGenFileMissingTitle", True, message)
+
+        if result is None:  # User hit Cancel to decline to fix the missing refgenome. Simply return with missing.
+            return missing
+
+        if result:          # User hit Yes to have us to load the missing reference genome for them
+            get_and_process = nativeOS(f'{wgse.install_FP}scripts/get_and_process_refgenome.sh')
+            command = [wgse.bashx_oFN, get_and_process, refgenome_FBS, wgse.prefserver]
+            run_bash_script("GenLoadGenome", command, parent=parent, direct=True)
+            # The above generates a one line command to execute directly (no temp folder bash script)
+
+        # We are here because either we tried to load the reference genome OR they tried using the Library command
+        #  before responding NO. Either way, we need to again check if the refgenome exists and simply report
+        #  a final error if still not there.
+        if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
+           os.path.isfile(special):
+            return not missing
+
+        # Simply do an error pop-up to let them know the current command will cancel (as the file is still missing)
+        message = wgse.lang.i18n["errRefGenFileStillMissing"]
+        message = message.replace("{{FILE}}", refgenome_FBS).replace("{{REFGEN}}", refgenome)
+        wgse_message("error", "errRefGenFileMissingTitle", True, message)
+
+        return missing
 
     @staticmethod
     def refgen_liftover(ref_genome):
         """
         Return companion reference genome name and SN Count from the reference genome name (only) passed in.
         """
-        # We do not have the hs37 model in the library (sits between human_g1k and hs37d5); human_g1k is identified as hs37-
         # We do not yet support NCBI models directly (the 4th class); we realign draft, early T2T style models to its final
         return  ("hg37",    93) if ref_genome == "hg38" else \
                 ("hs37d5",  86) if ref_genome in ["hs38", "hs38DH", "hs38s"] else \
@@ -184,8 +217,8 @@ class ReferenceLibrary:
                 ("hg38",   455) if ref_genome in ["hg37", "hg19"] else \
                 ("hs38",   195) if ref_genome in ["hs37d5", "hs37", "hs37-", "T2Tv20"] else \
                 ("GRCh38", 639) if ref_genome == "GRCh37" else \
-                ("T2Tv20", 25) if ref_genome in ["T2Tv11", "T2Tv10", "THGySeqp", "THGv27", "THGv20", "THG1243v3",
-                                                 "HPPv11", "HPPv1"] else \
+                ("T2Tv20",  25) if ref_genome in ["T2Tv11", "T2Tv10", "T2Tv09", "THGySeqp", "THGv27", "THGv20",
+                                                  "THG1243v3", "HPPv11", "HPPv1"] else \
                 ("error", 0)
 
     def get_reference_vcf_qFN(self, build, sqname, type="FullGenome"):
@@ -284,7 +317,6 @@ class ReferenceLibrary:
 
         # Setup series of radio buttons for available reference genomes; disable buttons that clearly cannot
         #  be (incorrect Build or Chr Name type)
-        # Note: hs37 is not in the library yet
         rbhs37d5 = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS37D5'], font=font['14'],
                                indicatoron=False, variable=rbRefgenome, value=("hs37d5", 86))
         rbhs37d5.grid(column=0, row=rowcnt, padx=5, pady=3)

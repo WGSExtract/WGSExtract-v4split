@@ -79,7 +79,7 @@ sudo apt -y $aptcmd samtools bcftools tabix bwa bowtie2 &>> temp/install.log
 if [[ ${osrelease} =~ ^18* ]]; then
   if [[ ! -f /usr/bin/minimap2 ]]; then
     # Simply take version that is in UB 20.04; we know there is a later version but that is OK
-    ${curlx} -o minimap2.tar.bz2 ${minimap2URL}
+    ${curlx} -o minimap2.tar.bz2 "${minimap2URL}"
     if [ -e minimap2.tar.bz2  ]; then
       tar -xf minimap2.tar.bz2
       sudo mv -f minimap2-2.17_x64-linux/minimap2 /usr/bin
@@ -89,7 +89,7 @@ if [[ ${osrelease} =~ ^18* ]]; then
     fi
   fi
   if [[ ! -f /usr/bin/fastp ]]; then
-    ${curlx} -o fastp ${fastpURL}
+    ${curlx} -o fastp "${fastpURL}"
     if [ -e fastp  ]; then
       chmod a+x fastp
       sudo mv -f fastp /usr/bin

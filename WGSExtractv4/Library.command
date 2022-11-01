@@ -11,4 +11,4 @@ WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and s
 WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
 
-/opt/local/bin/bash "${WGSEFIN}/scripts/get_and_process_refgenomes.sh" dummy
+/opt/local/bin/bash "${WGSEFIN}/scripts/zlibrary_common.sh" dummy

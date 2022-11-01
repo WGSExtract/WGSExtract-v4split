@@ -31,7 +31,7 @@ checkbuttons_results = []
 kits = [
     'CombinedKit', '23andMe_V3', '23andMe_V4', '23andMe_V5', '23andMe_SNPs_API', '23andMe_V35',
     'Ancestry_V1', 'Ancestry_V2', 'FTDNA_V2', 'FTDNA_V3', 'LDNA_V1', 'LDNA_V2',
-    'MyHeritage_V1', 'MyHeritage_V2', "MTHFRGen", "Genera", "meuDNA", "1240K", "HOv1", "1240+H0"
+    'MyHeritage_V1', 'MyHeritage_V2', "MTHFRGen", "Genera", "meuDNA", "1240K", "HOv1", "1240+HO"
 ]
 
 # Any use of these individual variables is not order important. Just kept the same order for consistency
@@ -618,8 +618,8 @@ def _button_CombinedKit(parent_window, parallel=False):
             commands = f'{cmdunzip} -oj "{out_FPB_cmbkit}.zip" -d "{out_FP}" "{out_FB_cmbkit}.txt"\n'
         reuse = True
     else:  # Have to create a CombinedKit from scratch; use Outdir for result but delete if not requested later
-        if not wgse.reflib.check_reference_genome_qFN(refgen_qFN):
-            return False       # check() reports error if reference genome does not exist
+        if wgse.reflib.missing_refgenome(refgen_qFN, parent_window):
+            return False       # missing_refgenome() reports sn error if reference genome does not exist
 
         '''
           Based on the (original) Extract23 Windows script: https://github.com/tkrahn/extract23/blob/master/extract23.sh

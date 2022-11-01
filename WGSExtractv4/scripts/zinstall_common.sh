@@ -159,20 +159,25 @@ fi
 # FastQC is included in the tools package like yLeaf.  Not separately installed here.
 
 # Rename of Reference Genomes between versions v3, v4 Alpha, etc
+cd "${reflibdir}genomes" || echo "*** ERROR: cd ${reflibdir}genomes"
 if [ -f "${reflibdir}genomes/chm13_v2.0.fna.gz" ]; then         # Location could be changed in v3 or v4
-  cd "${reflibdir}genomes" || echo "*** ERROR: cd ${reflibdir}genomes"
   echo 'Renaming T2T CHM13 reference genome to new standard'
   mv -f chm13_v2.0.fna.gz chm13v2.0.fa.gz
   rm -f chm13_v2.0* || true
   ${bashx} "${proc_refgenomes}" chm13v2.0.fa.gz
-  cd "${WGSEFIN}" || echo "*** ERROR: cd ${WGSEFIN}"
 fi
+if [ -f "${reflibdir}genomes/hg19_wgse.fa.gz" ] ; then
+  echo "Deleting hg19_wgse reference genome as in error and outdated"
+  rm -f hg19_wgse* || true
+fi
+cd "${WGSEFIN}" || echo "*** ERROR: cd ${WGSEFIN}"
 
 # Cleanup any v3 to v4 file changes
 (
   cd "${reflibdir}"
   \rm -f genomes/*.sh || true # Moved to scripts/ or deleted
-  \rm -f 00README.txt TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed || true  # renamed
+  \rm -f TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed || true  # renamed
+  [ -f 00README_genomes.txt ] && \mv 00README_genomes.txt genomes/
 )
 \rm -f WGSE_Betav3_Release_Notes.txt 00README_WGSEv3.txt || true     # Was left hanging around in v3 release by accident
 \rm -f samtools.exe.stackdump || true                    # Accidently left in an early Alpha v4 release
@@ -187,31 +192,34 @@ fi
 (
   cd scripts
   \rm -f zprocess_refgenomes.sh zget_and_process_refgenomes.sh zcompare_refgenomes.sh || true # removed added z from name
-  \rm -f make_release.sh make_release.txt || true    # Only needed by developers; not end users
+  \rm -f get_and_process_refgenomes.sh || true      # Major change to script; became singular (added zlibrary_common.sh)
+  \rm -f make_release.sh make_release.txt || true   # Only needed by developers; not end users
 )
 
 # We now remove files for OSs that are not installed here; leaving only one OS set of scripts
 case $OSTYPE in
   darwin*)
     \rm -f Install_ubuntu.sh Library.sh WGSExtract.sh scripts/zxterm_ubuntu.sh Uninstall_ubuntu.sh || true
-    \rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true  ;;
+    \rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true
+    \rm -f Install_linux.sh Library_Linux.sh Terminal_Linux.sh WGSExtract_Linux.sh || true ;;
   linux*)
     \rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true
     \rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true  ;;
   msys* | cygwin*)
     \rm -f Install_ubuntu.sh Library.sh WGSExtract.sh scripts/zxterm_ubuntu.sh Uninstall_ubuntu.sh || true
-    \rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true  ;;
+    \rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true
+    \rm -f Install_linux.sh Library_Linux.sh Terminal_Linux.sh WGSExtract_Linux.sh || true ;;
 esac
 
 # Call Library* to allow user to add reference genomes IF full, new install; not on upgrade or no change
 if "$run_library"; then
   echo
   echo 'Running the Library manager on a new or upgraded Reference Library.'
-  library_mngr="${WGSEFIN}/scripts/get_and_process_refgenomes.sh"
+  library_mngr="${WGSEFIN}/scripts/zlibrary_common.sh"
   if [[ -e "$library_mngr" ]]; then
     ${bashx} "$library_mngr" dummy
   else
-    echo '*** ERROR cannot find the Reference Library scripts/get_and_process_refgenomes.sh file.'
+    echo '*** ERROR cannot find the Reference Library scripts/zlibrary_common.sh file.'
   fi
 fi
 

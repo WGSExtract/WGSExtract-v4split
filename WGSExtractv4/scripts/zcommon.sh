@@ -7,8 +7,8 @@
 #
 if [[ $# -ne 1 ]] ; then
   printf "Usage: source %s dummy\n" "$0"
-  printf "  dummy is anything; required to avoid user click running directly.\n"
-  printf "This should only be called from WGSE Installer internal scripts.\n"
+  printf "  dummy is anything; required to avoid direct user click.\n"
+  printf "  This should only be called from the WGSE internal scripts.\n"
   (return 0 2>/dev/null) && return || exit
 fi
 
@@ -21,6 +21,7 @@ export curlx="curl -kLZC - --retry 5"
 
 # Most of the declare and export statements are not needed as this file is sourced. We add them to document what is
 # being set and used externally by scripts that source this one (functions, variables) and to help shellcheck
+# There could be instances of sub-shell calls that need them though
 
 # ------------------------------------------------------------------------------------------------
 # PATH not fully set (yet); override builtin (ancient) BASH on path for many OSs
@@ -36,7 +37,7 @@ case $OSTYPE in
       PATH="/opt/local/bin:/opt/local/sbin:${PATH}"
     fi   ;;
   linux*)
-    bashx="/usr/bin/env bash"  ;;
+    bashx="/usr/bin/bash"  ;;
     # All tools installed in system release directories already on path by apt or our local installer
   *)
     printf "*** Error: unknown OSTYPE of %s\n" "$OSTYPE"
@@ -107,8 +108,7 @@ case $OSTYPE in
     esac  ;;
 esac
 cpu_arch=$(uname -m)    # Generally, always x86_64. But may be aarm64 for Apple M1/M2's
-export osrelease
-export cpu_arch
+export osrelease cpu_arch
 
 # ------------------------------------------------------------------------------------------------
 #
@@ -136,23 +136,21 @@ find_reflibdir () {
       fi
     else
       echo 'JQ is needed by this script and not found.  See https://github.com/stedolan/jq/ for more information.'
-      export reflibdir=""
+      reflibdir=""
       return
     fi
   fi
 
-  export reflibdir
   # echo "find_reflibdir: $reflibdir"
 }
-export find_reflibdir
+export -f find_reflibdir
 
 # ------------------------------------------------------------------------------------------------
 # Version check system
-#  Similar function needed in install_windows.bat so replicated in cmd.exe form there
+#  Similar function needed in install_windows.bat so replicated in cmd.exe there
+#  Could potentially be local to zinstall_common.sh but zinstall_stage2windows.sh needs also
 
-declare release_track
-declare base_url
-declare latest_package_url
+declare release_track base_url latest_package_url
 get_latest_json() {     # $1 is package; may get and use $base_url
   # We try to be a little smart.  If a latest.json file already there, then check the latest_package_url to see
   # if it changes here.  If so, replace the latest.json with the new one indicated.  If not, simple return.
@@ -196,16 +194,12 @@ get_latest_json() {     # $1 is package; may get and use $base_url
     ${curlx} -o latest.json "$latest_package_url"
   fi
 
-  export release_track
-  export base_url
-  export latest_package_url     # Provides source definition for latest.json file content
+  export release_track base_url latest_package_url     # Provides source definition for latest.json file content
   # echo "get_latest_json: track $release_track, URL $latest_package_url"
 }
 export get_latest_json
 
-declare latestVer
-declare latestDate
-declare latestURL
+declare latestVer latestDate latestURL
 get_latest_release_info () {      # $1 is the package name (key in json)
   get_latest_json "$1"     # Returns release_track, latest_package_url and latest.json file for a given package
 
@@ -217,23 +211,20 @@ get_latest_release_info () {      # $1 is the package name (key in json)
   fi
 
   if [[ -z ${latestDate:+set} ]]; then      # jq above may return "" if error in file content and format
-    export latestVer=-1
-    export latestDate="unk"
-    export latestURL="URL_unknown"
+    latestVer=-1
+    latestDate="unk"
+    latestURL="URL_unknown"
     echo "*** ERROR: No latest version info for package $1 in track ${release_track}"
   else
-    export latestVer
-    export latestDate
-    export latestURL
     echo "Found package $1 latest available version ${latestVer}, date ${latestDate} for track ${release_track}"
   fi
+
+  export latestVer latestDate latestURL
   # echo "get_latest_release: ver $latestVer, date $latestDate, URL $latestURL"
 }
-export get_latest_release_info
+export -f get_latest_release_info
 
-declare currentVer
-declare currentDate
-declare currentURL
+declare currentVer currentDate currentURL
 read_current_release_info () {      # $1 is the package name (key in json), $2 is the json file
 
   currentDate=""
@@ -244,19 +235,18 @@ read_current_release_info () {      # $1 is the package name (key in json), $2 i
   fi
 
   if [[ -z ${currentDate:+set} ]]; then
-    export currentVer=0
-    export currentDate="unk"
-    export currentURL="URL_unknown"
+    currentVer=0
+    currentDate="unk"
+    currentURL="URL_unknown"
     echo "*** ERROR: No current version info for package $1 in local file $2"
   else
-    export currentVer
-    export currentDate
-    export currentURL
     echo "Found package $1 current installed version ${currentVer}, date ${currentDate}"
   fi
+
+  export currentVer currentDate currentURL
   # echo "read_current_release: ver $currentVer, date $currentDate, URL $currentURL"
 }
-export read_current_release_info
+export -f read_current_release_info
 
 # Special version for old Alpha 4m / 4.33 release that introduced version.json files but diff file convention
 read_current_release_info_4m () {      # $1 is the package name (key in json), $2 is the json file
@@ -274,19 +264,16 @@ read_current_release_info_4m () {      # $1 is the package name (key in json), $
   fi
 
   if [[ -z ${currentDate:+set} ]]; then
-    export currentVer=0
-    export currentDate="unk"
-    export currentURL="URL_unknown"
+    currentVer=0
+    currentDate="unk"
+    currentURL="URL_unknown"
     echo "*** ERROR: No current version info for package $1 in local file $2 (Alpha 4m)"
   else
-    export currentVer
-    export currentDate
-    export currentURL
     echo "Found package $1 current installed version ${currentVer}, date ${currentDate} (Alpha 4m)"
   fi
   # echo "read_current_release_4m: ver $currentVer, date $currentDate, URL $currentURL"
 }
-export read_current_release_info_4m
+export -f read_current_release_info_4m
 
 declare newTrack
 check_release_track() { # $1 is the new release.json file, existing is found in ./release.json
@@ -300,10 +287,13 @@ check_release_track() { # $1 is the new release.json file, existing is found in 
   fi
   export newTrack
 }
-export check_release_track
+export -f check_release_track
 
-declare replace
-declare upgrade
+# ------------------------------------------------------------------------------------------------
+# Install / Upgrade WGSE package system
+#  Could potentially be local to zinstall_common.sh but zinstall_stage2windows.sh needs also
+
+declare replace upgrade
 install_or_upgrade() {    # $1 is package
   zipfile="$1.zip"        # Temporary zip file name after download amd before extract
   zipdir="WGSExtractv4"   # Directory stored in zip files (set in make_release.sh)
@@ -468,8 +458,89 @@ install_or_upgrade() {    # $1 is package
       echo "*** FAILURE in trying to download the package ${longname} v${latestVer}"
     fi
   fi
-  export replace
-  export upgrade
+
+  export replace upgrade
 #  echo "install or upgrade $1 $2: replace $replace, upgrade $upgrade"
 }
-export install_or_upgrade
+export -f install_or_upgrade
+
+# ------------------------------------------------------------------------------------------------
+# Reference Genome Library Seed file load
+#  Code needed in get_and_process_refgenome.sh and zlibrary_common.sh so placed here
+#  Seed genomes.csv has one row per genome; columns are:
+#   Python Genome Code, Final File Name, Downloaded File Name, URL, Library command menu string, SN Cnt, SN Name, Descr
+# Note: very order dependent here and in the genomes.csv file.  Also, true CSV with each field in double quotes and
+#  comma separated (no commas or double quotes allowed in fields).
+
+declare -a pytcode finalf initf gurl menopt sncnt snnam descr
+read_genomes_file () {
+  # Start with seed file from release if non-existent
+  [ ! -f "${reflibdir}genomes/genomes.csv" ] && cp -f "${reflibdir}seed_genomes.csv" "${reflibdir}genomes/genomes.csv"
+
+  # Read in Genomes.csv and transpose into array of column strings
+  declare -a row cols
+  while IFS="," ; read -ra row ; do
+    for ((i=0 ; i < ${#row[@]}; i++)) ; do
+      cols[$i]+="${row[$i]},"     # Rebuild rows by appending to column array strings; reinsert comma separator
+    done
+  done < "${reflibdir}genomes/genomes.csv"
+
+  # This order (of array index) must match the order in the genomes.csv file; first row is header / titles
+  IFS=","  read -ra pytcode <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[0]}")   # Python Ref Gen Code eg hs37
+  IFS=","  read -ra source  <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[1]}")   # Server source of file (NIH, EBI, etc)
+  IFS=","  read -ra finalf  <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[2]}")   # Final reference file name
+  IFS=","  read -ra initf   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[3]}")   # Initial, downloaded file name
+  IFS=","  read -ra gurl    <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[4]}")   # URL to download ref genome
+  IFS=","  read -ra menopt  <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[5]}")   # BASH Library menu option
+  IFS=","  read -ra sncnt   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[6]}")   # Seq Name Count
+  IFS=","  read -ra snnam   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[7]}")   # Seq Name Format (Chr, Num, Acc)
+  IFS=","  read -ra descr   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[8]}")   # Description
+  export pytcode source finalf initf gurl menopt sncnt snnam descr
+}
+export -f read_genomes_file
+
+export process_refgenomes="${WGSEFIN}/scripts/process_refgenomes.sh"
+
+filebad() {  # file name, min size to check
+  # Check if file bad: does not exist or is smaller than the minimum size allowed
+  if [ -f "$1" ] ; then
+    case $OSTYPE in
+      msys* | cygwin* | linux*)  size=$(stat -c %s "$1") ;;
+      darwin*)                   size=$(stat -f %z "$1") ;;
+    esac
+    (( size < $2 ))
+  else
+    true
+  fi
+}
+
+get_and_process_refgenome() {   # index to genomes.csv arrays
+  echo
+  echo "Downloading and Processing ${descr[$1]}"
+  cd "${reflibdir}"genomes/
+
+  [ -f "${finalf[$1]}" ] && rm -f "${finalf[$1]}"
+  [ -f "${initf[$1]}" ] && rm -f "${initf[$1]}"
+
+  # To get around exclanatiobs embedded in MS Onedrive URLs; no spaces in params so no escaped double quotes needed
+  IFS=" " read -r -a cmd <<< "${curlx} -o ${initf[$1]} ${gurl[$1]}"
+  "${cmd[@]}"
+
+  if filebad "${initf[$1]}" 500000000 ; then
+    echo "*** Error downloading ${initf[$1]}"
+    [ -f "${initf[$1]}" ] && rm -f "${initf[$1]}"
+    return
+  fi
+
+  ${bashx} "$process_refgenomes" "${initf[$1]}"
+
+  if filebad "${finalf[$1]}" 500000000 ; then
+    echo "*** Error processing ${finalf[$1]}"
+    [ -f "${finalf[$1]}" ] && rm -f "${finalf[$1]}"
+    [ -f "${initf[$1]}" ] && rm -f "${initf[$1]}"
+    return
+  fi
+
+  echo "Success installing ${pytcode[$1]}, ${finalf[$1]}, SN Cnt: ${sncnt[$1]}, SN Style: ${snnam[$1]}"
+}
+export -f get_and_process_refgenome

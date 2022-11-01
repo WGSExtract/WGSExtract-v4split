@@ -28,13 +28,14 @@ def DEBUG(msg):
 def wgse_message(etype, title, bodyx, body):
     from tkinter import messagebox
 
-    ttitle = title
-    tbody = body + ' (no lang yet)'
-    ptbody = body
     if wgse.lang and wgse.lang.i18n:
         ttitle = wgse.lang.i18n[title]
         tbody = body if bodyx else wgse.lang.i18n[body]    # Is body translated yet? If not, then translate
         ptbody = tbody.replace("\n\n", "\n")
+    else:
+        ttitle = title
+        tbody = body + ' (no lang yet)'
+        ptbody = body
 
     if etype == "error":
         print(f'***ERROR: {ptbody}')
@@ -45,7 +46,12 @@ def wgse_message(etype, title, bodyx, body):
     elif etype == "info":
         print(f'+++INFO: {ptbody}')
         messagebox.showinfo(ttitle, tbody)
-    # Have not gotten to sophistication of question / response yet; but likely will
+    elif etype == "yesno":          # returns True (Yes), False (No)
+        return messagebox.askyesno(ttitle, tbody)
+    elif etype == "okcancel":       # returns True (OK), False (Cancel)
+        return messagebox.askyesno(ttitle, tbody)
+    elif etype == "yesnocancel":    # returns True (Yes), False (No), None (Cancel)
+        return messagebox.askyesnocancel(ttitle, tbody)
 
 
 # Technically, Cygwin BASH will accept both forms.  And in fact, WinPython returns Win10 disk drive letters to
@@ -114,11 +120,10 @@ def is_legal_path(path_to_check):
 def check_exists(file_oFN, error_mesg):
     import os       # Utilities gets imported all over so hide this import inside routine
 
-    if os.path.exists(file_oFN):
-        return True
-    else:
+    exists = os.path.exists(file_oFN)
+    if not exists:
         wgse_message('error', 'errNoFileExists', True, wgse.lang.i18n[error_mesg].replace("{{FILE}}", file_oFN))
-        return False
+    return exists
 
 
 class Error(Exception):

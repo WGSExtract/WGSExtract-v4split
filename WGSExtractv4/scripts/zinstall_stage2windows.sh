@@ -44,7 +44,7 @@ if [ ! -d python ]; then
   echo 'Installing Python 3.10.2 ...'
 
   # https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.9.10.0dot.exe  39100
-  ${curlx} -o Winpython64.exe https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.10.2.0dot.exe
+  ${curlx} -o Winpython64.exe "https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.10.2.0dot.exe"
 
   if [ -e Winpython64.exe ]; then
     chmod a+x Winpython64.exe && ./Winpython64.exe -y && rm -f Winpython64.exe    # 7Zip self-extracting archive
@@ -88,7 +88,7 @@ if [ -z "$jre17" ] && ! [ -f jre17/bin/java.exe ]; then
 
   # We do not need a standalone Java release but easier to setup that way on Windows from a script
   openjdk="https://github.com/adoptium/temurin17-binaries/releases/download/"
-  ${curlx} -o jre17.zip $openjdk/jdk-17.0.2%2B8/OpenJDK17U-jre_x64_windows_hotspot_17.0.2_8.zip
+  ${curlx} -o jre17.zip "${openjdk}/jdk-17.0.2%2B8/OpenJDK17U-jre_x64_windows_hotspot_17.0.2_8.zip"
 
   if [ -e jre17.zip ]; then
     powershell Expand-Archive -LiteralPath "jre17.zip" -DestinationPath "." -Force && rm -f jre17.zip
@@ -109,7 +109,7 @@ if [ -z "$jre8" ] && ! [ -f jre8/bin/java.exe ] ; then
 
   # We do not need a standalone Java release but easier to setup that way on Windows from a script
   openjdk="https://github.com/adoptium/temurin8-binaries/releases/download/"
-  ${curlx} -o jre8.zip $openjdk/jdk8u345-b01/OpenJDK8U-jre_x64_windows_hotspot_8u345b01.zip
+  ${curlx} -o jre8.zip "${openjdk}/jdk8u345-b01/OpenJDK8U-jre_x64_windows_hotspot_8u345b01.zip"
 
   if [ -e jre8.zip ]; then
     powershell Expand-Archive -LiteralPath "jre8.zip" -DestinationPath "." -Force && rm -f jre8.zip

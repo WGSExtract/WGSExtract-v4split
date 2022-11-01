@@ -13,5 +13,5 @@ cd "${WGSEFIN}"
 
 source scripts/zxterm_ubuntu.sh                    # Start an xterm if not in a Terminal to start
 
-/usr/bin/env bash "${WGSEFIN}/scripts/get_and_process_refgenomes.sh" dummy
+/usr/bin/env bash "${WGSEFIN}/scripts/zlibrary_common.sh" dummy
 

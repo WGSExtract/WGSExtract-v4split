@@ -14,9 +14,10 @@ source zcommon.sh dummy       # Leaves us in the main install / developer direct
 release=WGSExtractv4    # Set toplevel folder inside .zip (set separately in zcommon.sh for unzipping; must match)
 
 #---------------------------------------------------------------------------------------------------------------
-# IMPORTANT: Update the below WGSExtract-<track>_latest_installer.zip file URL pointers for each release track before
-# calling this script. The ZIP installer archive scripts/install.json is updated with the below URL before being
-# stored in a newly created ZIP archive.
+# IMPORTANT: The below URL pointers are generic to WGSExtract-<track>_latest_installer.zip files. The installer will
+# update the file with the latest when called to update that track.  You may have to manually update the file if
+# you update multiple tracks. The ZIP installer scripts/install.json is updated with the below URL before being
+# stored in a newly created ZIP archive for the installer. THIS IS ONLY DONE ON ALL TRACKS INSTALLER CALLS.
 declare URL=""
 update_installer_json() {   # $1 is the release track being worked on, $2 the json file to update
   case $1 in
@@ -32,13 +33,14 @@ update_installer_json() {   # $1 is the release track being worked on, $2 the js
 }
 
 #---------------------------------------------------------------------------------------------------------------
-# IMPORTANT: Update the below online latest-release-<track>.json file URLs used to create the release.json file.
 # Release.json is generated from scratch and stored in each installer ZIP archive.
 # The baseURL is only used if the old Development directory of individual jsons is used.  Otherwise, complete
 # URLs for each track enable a local developer to set individual tracks to different test locations.
-# Developers can override a URL with a local file: file:////randy-pc2/wgse/dev/latest-release-Dev.json ,
-# file:///c:/wgse/dev/latest-release-Dev.json or file:///wgse/dev/latest-release-Dev.json ; for example.
-# smb://randy-oc/ and cifs://randy-pc/ is supposed to work also but is turned off or blocked on MacOS.
+# Developers can override a URL in the release.json file with entries pointing to a local file. For example,
+# file:////randy-pc2/wgse/dev/latest-release-Dev.json ,
+# file:///c:/wgse/dev/latest-release-Dev.json or
+# file:///wgse/dev/latest-release-Dev.json .
+# smb://randy-oc/ and cifs://randy-pc/ are supposed to work also but is turned off or blocked in MacOS.
 make_release_json() {     # parameter $1 is release track
   printf '{ \n'
   printf '  "release": { \n'
@@ -162,10 +164,10 @@ fi
 
 echo
 echo 'Making full release from the trimmed development BOM (remove items we know we do not want)'
-lsbom dev.bom | grep -v "^./jre\|^./python\|^./cygwin64\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
+lsbom dev.bom | grep -v "^./yleaf_3\|^./jre\|^./python\|^./cygwin64\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
   | grep -v "^./reference/genomes/\|^./temp/\|.idea\|__pycache__\|DS_Store\|samtools.exe.stackdump" > dev_full.lst
   # Strip out content of temp/ but leave temp/; ditto for reference/genomes/
-# added into v38 (Java) Tools Release
+# added the below into the v3 (Java) Tools Release so removed from strip script:
 #  | grep -v "^./jartools/gatk-package-4\|^./jartools/picard\|^./jartools/GenomeAnalysisTK.jar\|^./jartools/DISCVRSeq.jar"\
 
 mkbom -s -i dev_full.lst dev_full.bom
@@ -174,8 +176,8 @@ rm dev_full.lst  # dev.bom  leave around as dev.bom is longest running step; so 
 if "$make_installer"; then
   echo
   echo 'Making Installer BOM with only installer & uninstaller scripts, readme, scripts folder, temp folder'
-  lsbom dev_full.bom | grep "^./Install_\|^./Uninstall_\|^./00README\|_Linux.sh\|^./scripts\|^.$" \
-    | grep -v "refgenomes\|bwa-kit" > dev_installer.lst   # Things to remove from scripts/: Ref Lib scripts
+  lsbom dev_full.bom | grep "^./Install_\|^./Uninstall_\|^./00README\|Terminal__Linux.sh\|^./scripts\|^.$" \
+    | grep -v "refgenome\|bwa-kit" > dev_installer.lst   # Things to remove from scripts/: Ref Lib scripts
 
   mkbom -s -i dev_installer.lst dev_installer.bom
   rm dev_installer.lst
@@ -185,7 +187,7 @@ if "$make_program"; then
   echo
   echo 'Making Program BOM with program and open_source* folders; WGSExtract.* start scripts'
   lsbom dev_full.bom | grep "^./program\|^./open_source_licenses\|^./Betav4_Rel\|^./WGSExtract\.\|^.$" > dev_program.lst
-  lsbom dev_full.bom | grep "^./Library\.\|^./scripts" \
+  lsbom dev_full.bom | grep "^./Library\.\|^./Library_\|^./scripts\|^./WGSExtract_Linux.sh" \
     | grep -v "installer.json\|00README\|make_release\|^./scripts/z" >> dev_program.lst   # Formerly in reflib
 
   mkbom -s -i dev_program.lst dev_program.bom
@@ -308,10 +310,8 @@ make_zip () {     # parameter $1 is the package name; $2 the release track for t
 }
 
 # NOTE: The latest-release-track.json file is only made with the respective installer as it needs the custom
-#       installer URL set. Does not require an update to the installer.zip that is then uploaded.  Just that
-#       this is the only way to make a new, latest-release JSON file.  So you will have to make the installer
-#       package anytime you update any other package (including cygwin64 ones).  Even if you do not update and
-#       plan to upload the newly made installer package.
+#       installer URL set. So you will have to make the installer package anytime you update any other package
+#       (including cygwin64 ones).  Even if you do not plan to update with the new installer package.
 
 rm dev_full.bom # make_zip full               # no longer created
 if "$make_installer"; then

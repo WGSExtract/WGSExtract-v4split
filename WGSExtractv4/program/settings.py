@@ -115,7 +115,8 @@ expected_time = {    # hours[1] * Minutes[1] * Seconds
     'AnnotatedVCF-yOnly':   10 * 60,  # ## Extract Y-only VCF from BAM and annotate
     'UnsortBAM':            10 * 60,  # ## samtools reheader (to change coord sorted to unknown) (DEBUG_MODE only)
     'ExtractWES':           30 * 60,  # ## samtools view with WES BED
-    'GenBAMSubset':         60 * 60   # ## samtools view -s (generate percentage subset)
+    'GenBAMSubset':         60 * 60,  # ## samtools view -s (generate percentage subset)
+    'GenLoadGenome':        20 * 60   # ## curl to NIH, EBI servers; then process for correct compression, DICT, etc
 }
 # Names used in calls to commandprocessor "run_bash_script"; called from modules mainwindow, bamfiles, microarray,
 #     and hg38tohg19; keys also defined as keys in the langstrs i8n dictionary (languages.xlsx)
@@ -245,7 +246,7 @@ seqnam = {
 
 # Templates for sequencer ID's used in SN field of BAMs and @seqIDD of FASTQs; see http://bit.ly/2TfoAP2
 # relying on "ordered Dict" (Python 3.7 and later). HWI- prefix appears to be for Solexa original Genome Analyzer series
-valid_markdup = ("Illumina", "MGI DNB")
+valid_markdup = ("Illumina", "Solexa", "MGI DNB")
 sequencers = {      # Wanted re.compile for the raw strings but import re not possible as this file is globally imported
     # SeqID key :    [RegEx for seqID in FASTQ or QNAME in BAM , RegEx for fields in markdup, order for markdup]
     'Illumina Novaseq 6000':     [r"^(M_)?(A\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
@@ -254,27 +255,31 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina NextSeq 2000':     [r"^(V\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Solexa GAII (HiSeq 1000)':  [r"^(HWI-C\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Solexa GAI (HiSeq 1000)':   [r"^(HWI-C\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Illumina HiSeq 1500':       [r"^(C\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina HiSeq 1000':       [r"^(C\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
-    'Solexa GAIIx (HiSeq 2000)': [r"^(HWI-D\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Solexa GAII (HiSeq 2000)':  [r"^(HWI-ST\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Illumina HiSeq 2500':       [r"^(D\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Solexa GAII (HiSeq 2500)':  [r"^(HWI-D\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Illumina HiSeq 2500':       [r"^(D\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
-    'Illumina HiSeq 3000':       [r"^(J\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Solexa GAIIx (HiSeq 3000)': [r"^(HWI-J\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Illumina HiSeq 4000':       [r"^(K\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina HiSeq 3000':       [r"^(J\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Illumina HiSeq (FTDNA)':    [r"^(SN\d{6,8}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina HiSeq 4000':       [r"^(K\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'Solexa GAxx? (FTDNA)':      [r"^(SN\d{6,8}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
-    'Illumina HiSeq X':          [r"^(ST[-_])?(E\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina HiSeq X':          [r"^(ST[-_])?(E\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Illumina MiniSeq':          [r"^(MN\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina MiniSeq':          [r"^(MN\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Solexa GA (MiSeq)':         [r"^(HWI-M\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Solexa GA (MiSeq)':         [r"^(HWI-M\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Illumina MiSeq':            [r"^(M\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina MiSeq':            [r"^(M\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
     'MGI DNB T7':                [r"^(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
@@ -286,7 +291,7 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r"[CV]100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     "MGI DNB G400 (ySeq)":       [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
                                   r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
-    'PacBio HiFi':               [r"^(m\d{5})_(\d{6})_(\d{6})/(\d{9})/", r"", ""],  # Note, not whole field
+    'PacBio HiFi Revio':         [r"^(m\d{5})_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
     'Oxford Nanopore':           [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
     'Unknown':                   [r"^[\S]+$", r"", ""]
 }
@@ -302,6 +307,7 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
 
 DEBUG_MODE    = None  # Global DEBUG mode setting (similar to __debug__ removed by python -O)
 wsl_bwa_patch = None  # To bypass Win10 BWA which is single processorlanguage
+prefserver    = None  # Special as saved in settings with many of the above
 
 # Class object instantiation points
 outdir = None  # Output Directory subsystem
@@ -313,14 +319,17 @@ BAM    = None  # main BAM Class instance with all its stats, attributes, etc
 
 
 # OS / HW Platform specific variables
-os_plat     = None  # type: [str]  # OS Platform; to avoid multiple calls to system.platform
-os_arch     = None  # type: [str]  # OS CPU architecture (x86_64 / AMD64, arm64 for Apple M1)
-os_slash    = None  # type: [str]  # OS Platform file path slash (forward or backward)
-os_batch_FS = None  # type: [str]  # OS Platform batch file suffix (.bat or .sh)
-os_threads  = 1     #                OS Platform number of virtual processors; will set later but default is 1 until set
-os_totmem   = 10**9                # OS Platform Total available memory for large job use (less 5%)
-os_mem      = "100M"               # OS Platform amount of memory per thread available (overriden later) (string)
-os_pid      = 0     #                OS Process ID of this run; just set to 1000 till read to get the type
+os_plat     = None   # type: [str]  # OS Platform; to avoid multiple calls to system.platform
+os_arch     = None   # type: [str]  # OS CPU architecture (x86_64 / AMD64, arm64 for Apple M1)
+os_slash    = None   # type: [str]  # OS Platform file path slash (forward or backward)
+os_batch_FS = None   # type: [str]  # OS Platform batch file suffix (.bat or .sh)
+os_threads  = 1                     # OS Platform # of virtual processors; will set later but default is 1 until set
+os_totmem   = 10**9                 # OS Platform Total available memory for large job use (less 5%)
+os_mem      = "500M" # type: [str]  # OS Platform amount of memory per thread available (overriden later) (string)
+os_pid      = 0                     # OS Process ID of this run; just set to 1000 till read to get the type
+
+os_threads_saved = 0                # Exception: saved setting possibly different than saved user desired setting
+os_totmem_saved  = 0                # Exception: saved setting possibly different than saved user desired setting
 
 # from Typing import Optional
 # Users home area (determined from OS) and setting files we will look for and manipulate there
@@ -423,7 +432,7 @@ def init(top_level=False):
     from mainwindow import mainwindow_init
 
     # Globals we want to access from in here
-    global DEBUG_MODE, wsl_bwa_patch                        # Some universal settings
+    global DEBUG_MODE, wsl_bwa_patch, prefserver            # Some universal settings
     global tempf, lang, outdir, reflib, window, BAM         # Some universal classes
     global os_plat, os_arch, os_slash, os_batch_FS, os_threads, os_totmem, os_mem, os_pid
     global User_oFP, debugset_oFN, wgseset_oFN, wslbwa_oFN  # , langset_oFN
@@ -447,6 +456,7 @@ def init(top_level=False):
     os_slash, os_batch_FS = ('\\', '.bat') if os_plat == "Windows" else ('/', '.sh')
 
     os_threads = psutil.cpu_count()  # For parallelizing commands that can use multiple processors
+
     if os_plat == "Darwin" and os_arch == 'arm64':
         # cpu_count always returns total cores. But Apple M1 has Performance and Efficiency cores. Do not want to
         #  parallize onto Efficiency cores. (Samtools sends OS into thrashing mode on Efficiency cores)
@@ -455,9 +465,8 @@ def init(top_level=False):
             os_threads = int(perfcpus)
 
     os_totmem = int(0.95 * psutil.virtual_memory().available)
-    mpt = os_totmem // os_threads  # Mainly for samtools sort; per thread
-    # Get a nice floor (round down) per 100+ million bytes of memory if over 100 million; hopefully over 1GB
-    os_mem = str((mpt // 10 ** 8) * 100 if mpt > 10 ** 8 else (mpt // 10 ** 6)) + 'M'
+
+    os_mem = _set_mem_per_thread(os_threads, os_totmem)
 
     os_pid = os.getpid()  # Will use to create a unique area in the Temp directory for our run
 
@@ -486,6 +495,8 @@ def init(top_level=False):
         wsl_bwa_patch = True
         DEBUG("***** WSL BWA Patch Mode Turned On *****") if top_level else ''
 
+    prefserver = "NIH"      # Default value; otherwise "EBI"
+
     # Need to set default locale; for decimal number (:n) formatting;
     #   override to POSIX when needed for consistent sort order (BAM header signature)
     # On Unix-based systems, sets language in OS messagebox dialogs also (Win10 does not allow altering)
@@ -494,7 +505,8 @@ def init(top_level=False):
     locale.setlocale(locale.LC_ALL, '')
 
     # Did not have DEBUG available before when set
-    DEBUG(f'OS: {os_plat}, CPU: {os_arch}, (Perf) Procs: {os_threads}, Mem per thread: {os_mem}, PID: {os_pid}')
+    DEBUG(f'OS: {os_plat}, CPU: {os_arch}, PID: {os_pid}, (Perf) Procs: {os_threads}, '
+          f'Total Mem: {(os_totmem/10**9):.1f} GB, Mem per thread: {os_mem}')
 
     #
     # Global, hardwired locations of key files, areas based on where this file is located
@@ -722,11 +734,18 @@ def init(top_level=False):
     load_settings(top_level)    # Grab saved setting from users home directory; finish subsystem setup
     load_program_version()      # Create program version string and get user manual URL from json files
 
-    # Special check; if default reflib fif not exist AND no stored setting of reflib then fail as no reflib available
+    # Special check; if default reflib does not exist AND no stored setting of reflib then fail as no reflib available
     if not (reflib and reflib.valid):
         wgse_message("error", 'InvalidRefLibTitle', True,
                      lang.i18n['errRefLibPath'].replace("{{DIR}}", reflib.oFP))
 
+
+def _set_mem_per_thread(threads, totmem):
+    """ Mainly for samtools sort; per thread. Here as we allow saved setting override of threads and totmem """
+    mpt = totmem // threads
+
+    # Get a nice floor (round down) per 100+ million bytes of memory if over 100 million; hopefully over 1GB
+    return str((mpt // 10 ** 8) * 100 if mpt > 10 ** 8 else (mpt // 10 ** 6)) + 'M'
 
 
 def load_program_version():
@@ -787,7 +806,7 @@ def load_settings(top_level):
     from mainwindow import update_action_buttons
 
     global outdir, reflib, tempf, lang, BAM
-    global wgseset_oFN
+    global wgseset_oFN, prefserver, os_threads, os_totmem, os_threads_saved, os_totmem_saved, os_mem
 
     settings_to_restore = {}
     if os.path.exists(wgseset_oFN):
@@ -831,6 +850,25 @@ def load_settings(top_level):
         raise
     outdir.change(settings_to_restore.get('outdir.FP', outdir.FP))
 
+    # Set now because BAM load / restore may caused Ref Library download request
+    prefserver = settings_to_restore.get('prefserver', prefserver)
+
+    # Allow user override of threads, total memory (but not greater than measured)
+    updated = False
+    os_threads_saved = settings_to_restore.get('os_threads_saved', 0)
+    if 1 < os_threads_saved < os_threads:
+        os_threads = os_threads_saved
+        updated = True
+
+    os_totmem_saved = settings_to_restore.get('os_totmem_saved', 0)
+    if 2 * 10**9 < os_totmem_saved * 10**9 < os_totmem:  # Really should be 12 GB but lets just stick with 2 GB for now
+        os_totmem = os_totmem_saved * 10**9
+        updated = True
+
+    os_mem = _set_mem_per_thread(os_threads, os_totmem)
+    if updated:
+        DEBUG(f'Updated: Procs: {os_threads}, total Mem: {(os_totmem/10**9):.1f} GB, mem per thread: {os_mem}')
+
     if top_level:
         saved_BAM_FN = settings_to_restore.get('BAM.file_FN', "")
         if saved_BAM_FN:
@@ -860,7 +898,7 @@ def save_settings():
     from utilities import DEBUG
 
     global outdir, BAM, reflib, tempf, lang
-    global wgseset_oFN
+    global wgseset_oFN, prefserver, os_threads, os_totmem
 
     # DEBUG(f'WGSE JSON Setting file: {wgseset_oFN}')
     settings_to_save = {}
@@ -875,12 +913,18 @@ def save_settings():
         settings_to_save['reflib.FP'] = reflib.FP
     if outdir and outdir.FP:
         settings_to_save['outdir.FP'] = outdir.FP
+    if prefserver != 'NIH':     # Only save if not default
+        settings_to_save['prefserver'] = prefserver
+    if os_threads_saved > 0:
+        settings_to_save['os_threads_saved'] = os_threads_saved
+    if os_totmem_saved > 0:
+        settings_to_save['os_totmem_saved'] = os_totmem_saved
     if BAM and BAM.file_FN:
         settings_to_save['BAM.file_FN'] = BAM.file_FN
     # DEBUG_MODE is not a saved setting; as is in a special file checked and read at program startup earlier
     # DEBUG(f'WGSE JSON Settings to save: {settings_to_save}')
 
-    # Do not save if no values set; language should always be set though
+    # Do not save if no values set; language should always be set though (and newer always set values)
     if settings_to_save:
         try:
             with open(wgseset_oFN, 'w') as f:

@@ -67,9 +67,9 @@ if [ ! -f /usr/local/bin/python3 ]; then
   esac
   PYTHONP="https://www.python.org/ftp/python/3.9.12/${PYTHONF}"
   # shellcheck disable=SC2154
-  ${curlx} -o $PYTHONF $PYTHONP
-  sudo -H installer -package $PYTHONF -target /
-  rm -f $PYTHONF
+  ${curlx} -o "$PYTHONF" "$PYTHONP"
+  sudo -H installer -package "$PYTHONF" -target /
+  rm -f "$PYTHONF"
 else
   echo 'Python3 already installed.'
   # Todo Need to check Python3 version and upgrade if needed
@@ -89,11 +89,11 @@ if ! (ls /Library/Java/JavaVirtualMachines/zulu-17.jre >/dev/null 2>&1 ); then
     *) echo "*** Error: Unknown MacOS Architecture ${cpu_arch}" ; exit 1 ;;
   esac
   JAVAP="https://cdn.azul.com/zulu/bin/${JAVAF}.tar.gz"
-  ${curlx} -o azul17.tgz $JAVAP
+  ${curlx} -o azul17.tgz "$JAVAP"
   #/opt/local/bin/7z x -tzip -y azul17.tgz >/dev/null && rm -f azul17.tgz
   tar xf azul17.tgz
-  sudo -H mv -f ${JAVAF}/zulu-17.jre /Library/Java/JavaVirtualMachines
-  rm -rf $JAVAF azul17.tgz
+  sudo -H mv -f "${JAVAF}/zulu-17.jre" /Library/Java/JavaVirtualMachines
+  rm -rf "$JAVAF" azul17.tgz
   echo ' ... finished Java v17 install.'
 else
   echo 'Java v17 already installed.'
@@ -107,11 +107,11 @@ if ! (ls /Library/Java/JavaVirtualMachines/zulu-8.jre >/dev/null 2>&1 ); then
     *) echo "*** Error: Unknown MacOS Architecture ${cpu_arch}" ; exit 1 ;;
   esac
   JAVAP="https://cdn.azul.com/zulu/bin/${JAVAF}.tar.gz"
-  ${curlx} -o azul8.tgz $JAVAP
+  ${curlx} -o azul8.tgz "$JAVAP"
   #/opt/local/bin/7z x -tzip -y azul8.tgz >/dev/null && rm -f azul8.tgz
   tar xf azul8.tgz
-  sudo -H mv -f ${JAVAF}/zulu-8.jre /Library/Java/JavaVirtualMachines
-  rm -rf $JAVAF azul8.tgz
+  sudo -H mv -f "${JAVAF}/zulu-8.jre" /Library/Java/JavaVirtualMachines
+  rm -rf "$JAVAF" azul8.tgz
   echo ' ... finished Java v8 install.'
 else
   echo 'Java v8 already installed.'
@@ -141,10 +141,10 @@ if [ ! -f $LOCALPORT ]; then
       Echo "***ERROR: Do not undestand MacOS Version: ${OVERS[0]}.${OVERS[1]} to install MacPorts software"; exit 1;;
   esac
   MACPORTSP="https://distfiles.macports.org/MacPorts/${MACPORTSF}"
-  ${curlx} -O $MACPORTSP  # MacOS has issues with MacPorts SSL; so curl -k.
+  ${curlx} -O "$MACPORTSP"  # MacOS has issues with MacPorts SSL; so curl -k.
   # See https://github.com/WGSExtract/WGSExtract.github.io/discussions/9#discussioncomment-2923858
-  sudo -H installer -package $MACPORTSF -target /
-  rm -f $MACPORTSF
+  sudo -H installer -package "$MACPORTSF" -target /
+  rm -f "$MACPORTSF"
 else
   echo 'Updating Macports and its package directory ...'
   sudo -H $LOCALPORT selfupdate
@@ -153,7 +153,7 @@ fi
 echo
 
 if [ ! -f /opt/local/bin/7zz ]; then
-  echo 'Macports is installing Unix compression utilities missing from MacOS ...'
+  echo 'Macports is installing Unix compression utilities missing_refgenome from MacOS ...'
   sudo -H $LOCALPORT -N install bash grep gsed coreutils zip unzip 7zip md5sha1sum jq \
    | grep -v "Cleaning\|Activating\|Fetching\|Installing\|Deactivating\|Attempting\|Verifying\|Extracting"  # Building\|Configuring\|Staging\|Computing\|Dependencies\|Applying
   sudo -H ln -s /opt/local/bin/7zz /opt/local/bin/7z    # New 7zip only installs as 7zz
@@ -176,7 +176,7 @@ if [ ! -f /opt/local/bin/bwa ]; then
   esac
   BWAP="https://raw.githubusercontent.com/smikkelsendk/bwa-for-arm/master/bin/${BWAF}.tar.gz"
   # BWAP="https://github.com/smikkelsendk/bwa-for-arm/raw/master/bin/${BWAF}.tar.gz"
-  ${curlx} -o bwa.tgz $BWAP
+  ${curlx} -o bwa.tgz "$BWAP"
   if [ -e bwa.tgz ]; then
     tar xf bwa.tgz && rm -f bwa.tgz
     chmod +x $BWAF

@@ -31,8 +31,11 @@ class BAMContentError(Error):
 
 
 class BAMContentErrorFile(Error):
-    def __init__(self, reason, file):
+    def __init__(self, reason, file, refgen=None):
         self.reason = wgse.lang.i18n[reason].replace('{{FILE}}', file)
+        if refgen:
+            self.reason = self.reason.replace('{{REFGEN}}', refgen)
+            self.reason = "RefGen"      # Override as already reported error ; ignore above
 
 
 class BAMContentWarning(Warning):
@@ -166,20 +169,17 @@ class BAMFile:
         self.process_bam_header()       # Quick but may have error exceptions
         self.process_bam_body()         # Little longer (10 seconds max) but key ones like read length, etc.
 
-        # We have three samtools stats commands we can run. But IDXStats takes only a second if this is a BAM file
-        # with an index.  So try stats call to enable the rest of the GUI buttons (change_status_of_actiona_buttons).
-        # May "raise" a warning.  Handles if any or all stats files already exist.
+        # We have three stats commands we can run. We try the get_samtools_idxstats call as it enables the rest of
+        # the GUI buttons (change_status_of_actiona_buttons). But it will only actually run the stats command if
+        # button_directly=true OR it is a BAM file with an index (both are under one second). Get_samtools_idxstats
+        # calls the other two but with button_directly=False. That way, if a previous call results exist (on any of
+        # the three), we process the stats file now. May "raise" a warning.
         try:
             self.get_samtools_idxstats(button_directly=False)
         except Exception as err:
             # raise BAMContentErrorFile('errBAMNoIDXStatsFile', f'{self.file_FB}_idxstats.csv')
             wgse_message("error", 'errNoFileExists', True, err.reason)
             return
-
-        #  There are three get**stats calls. Each will call process**stats if the previous run exists or newly creates
-        #  the file when button_directly=True.  Will call all three get**stats calls when clicking
-        #  on the Stats button (with button_directly=True on samtools_stats only). Idea is if any stats
-        #  files exist from a previous run, will immediately read and process them.
 
     def process_bam_header(self):
         """ Reads and stores BAM header. Sets BAM.CoordSorted also. Does not need BAM Index file (.bai). """
@@ -254,8 +254,9 @@ class BAMFile:
         bamfile = self.file_qFN
         flagfile_qFN = f'"{wgse.tempf.FP}flags.tmp"'        # To hold BAM samples from body
 
-        if self.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(self.Refgenome_qFN):
-            raise BAMContentErrorFile('errRefGenFileMissing', os.path.basename(unquote(self.Refgenome_qFN)))
+        if self.file_type == "CRAM" and wgse.reflib.missing_refgenome(self.Refgenome_qFN):
+            raise BAMContentErrorFile('errRefGenFileMissing', os.path.basename(unquote(self.Refgenome_qFN)),
+                                      self.Refgenome)  # Will override and not print error when Refgenome set
         cram_opt = f'-T {self.Refgenome_qFN}' if self.file_type == "CRAM" else ""
 
         # Re-entrant code allows two runs of sampling from the BAM; numsamp then lonsamp additional
@@ -619,7 +620,7 @@ class BAMFile:
             samtools = wgse.samtoolsx_qFN
             bamfile = self.file_qFN
             cramopts = f'--reference {self.Refgenome_qFN}' if self.file_type == "CRAM" else ""
-            if self.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(self.Refgenome_qFN):
+            if self.file_type == "CRAM" and wgse.reflib.missing_refgenome(self.Refgenome_qFN):
                 return
 
             commands = f'{samtools} coverage {cramopts} -o {covfile_qFN} {bamfile} \n'
@@ -700,8 +701,7 @@ class BAMFile:
             bedfile = wgse.reflib.get_wes_bed_file_qFN(self.Build, self.SNTypeC)
             cramopts = f'--reference {self.Refgenome_qFN}' if self.file_type == "CRAM" else ""
             if not check_exists(nativeOS(unquote(bedfile)), 'errNoBEDFile') or \
-               (self.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(self.Refgenome_qFN)):
-                # Todo report error before returning
+               (self.file_type == "CRAM" and wgse.reflib.missing_refgenome(self.Refgenome_qFN)):
                 return
 
             # Because the depth file is so large; we process it via a pipe and awk; save per chromosome for user perusal
@@ -798,8 +798,7 @@ class BAMFile:
             #cramopts = f'--reference {self.Refgenome_qFN}' if self.file_type == "CRAM" else ""
 
             if bedfile and not check_exists(nativeOS(unquote(bedfile)), 'errNoBEDFile'):
-                # or (cramopts and not wgse.reflib.check_reference_genome_qFN(self.Refgenome_qFN)):
-                # Todo report error popup before returning
+                # or (cramopts and wgse.reflib.missing_refgenome(self.Refgenome_qFN)):
                 return
 
             # Because the depth file is so large; we process it via a pipe and awk; save per chromosome for user perusal
@@ -1072,11 +1071,11 @@ class BAMFile:
 
         # We give up if still not set, simply ask the user
         if not self.Refgenome:  # not set yet: and (self.chrom_types["A"] > 1 or self.chrom_types["Y"] > 1):
-            wgse.reflib.ask_reference_genome(inBAM=True)      # Ignore return value as setup wgse.BAM variable in call
+            wgse.reflib.ask_reference_genome(inBAM=True)      # Ignore return value as setup self.Refgenome in call
             DEBUG(f'Ref Genome (User): {self.Refgenome}')
             # todo ask user to send BAM header so we can get its md5 signature for future runs
 
-        self.Refgenome_qFN = wgse.reflib.get_reference_genome_qFN(self.Refgenome)
+        self.Refgenome_qFN = wgse.reflib.get_refgenome_qFN(self.Refgenome)
         tempFN = unquote(self.Refgenome_qFN)
         DEBUG(f'Ref Genome File: {tempFN}')
 

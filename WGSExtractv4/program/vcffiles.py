@@ -21,6 +21,7 @@
 
 import os       # for path, stat
 from math import sqrt       # for process_bam_body
+from vcf_parser import VCFParser
 
 from utilities import DEBUG, is_legal_path, nativeOS, universalOS, unquote, Error, Warning, wgse_message, check_exists
 from commandprocessor import run_bash_script
@@ -132,7 +133,7 @@ class VCFFile:
         self.disp_FBS  = self.file_FBS if len(self.file_FBS) < 31 else f'{self.file_FBS[:12]} ... {self.file_FBS[-13:]}'
 
         self.file_type = self.file_FS[1:].upper()    # strip leading dot and upcase
-        if self.file_type not in ["VCF", "CRAM", "SAM"]:    # Internal call may pass an incorrect file
+        if self.file_type not in ["VCF", "BCF"]:    # Internal call may pass an incorrect file
             raise VCFContentError('errVCFFileExtension')
 
         self.file_stats = os.stat(self.file_oFN)
@@ -233,8 +234,9 @@ class VCFFile:
         bamfile = self.file_qFN
         flagfile_qFN = f'"{wgse.tempf.FP}flags.tmp"'        # To hold BAM samples from body
 
-        if self.file_type == "CRAM" and not wgse.reflib.check_reference_genome_qFN(self.Refgenome_qFN):
-            raise VCFContentErrorFile('errRefGenFileMissing', os.path.basename(unquote(self.Refgenome_qFN)))
+        if self.file_type == "CRAM" and wgse.reflib.missing_refgenome(self.Refgenome_qFN):
+            raise VCFContentErrorFile('errRefGenFileMissing',
+                                  os.path.basename(unquote(self.Refgenome_qFN)), self.Refgenome)
         cram_opt = f'-T {self.Refgenome_qFN}' if self.file_type == "CRAM" else ""
 
         # Re-entrant code allows two runs of sampling from the BAM; numsamp then lonsamp additional
@@ -687,7 +689,7 @@ class VCFFile:
             DEBUG(f'Ref Genome (User): {self.Refgenome}')
             # todo ask user to send VCF header so we can get its signature for future runs
 
-        self.Refgenome_qFN = wgse.reflib.get_reference_genome_qFN(self.Refgenome)
+        self.Refgenome_qFN = wgse.reflib.get_refgenome_qFN(self.Refgenome)
         tempFN = unquote(self.Refgenome_qFN)
         DEBUG(f'Ref Genome File: {tempFN}')
 

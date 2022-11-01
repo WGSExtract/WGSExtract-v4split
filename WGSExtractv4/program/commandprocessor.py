@@ -113,11 +113,15 @@ def time_label(etime):
 def run_external_program(script_FBS, command):
     """ Run an external batch program with a time-limit"""
 
+    # Due to adding the "Direct" mode to run_bash_script, script may not be last entry in command list
+    command_str = os.path.basename(command[-1] if ".sh" in command[-1] else command[1])  # " ".join(command).strip()
+
     # Rough std deviation (max) from expected time (x2); more robust for table out-of-date
     maxtime = wgse.expected_time.get(script_FBS, 3600) * 2
-    command_str = os.path.basename(command[-1])     # " ".join(command).strip()
+
     start_time = time.time()
     start_ctime = time.ctime()
+
     print(f'--- Exec: {command_str}, started @ {start_ctime}')     # REH 14Mar2020 Debug
     # Blocking subprocess call (by using p.comminucate() )
     try:
@@ -162,10 +166,10 @@ def show_please_wait_window(reason, parent):
     # Due to a limitation in the keepawake on Linux, it requires elevated (SUDO) privileges. we can request the sudo
     # and fork the new job in elevated mode. But ugly as it creates a new command window. And stays on until WGSE is
     # exited. No way to request a drop elevated. So just ignore and document that the feature does not work on Linux.
-    if wgse.os_plat == "Linux": #  and etime > 3600 and os.getuid() != 0:
-    #    wgse.DEBUG_MODE = True  # We turn on Debug Mode so some of the open-ended "rm -rf" are not executed under sudo
-    #    elevate(show_console=True)  # Request elevated privilages from the user
-    #    set_keepawake()
+    if wgse.os_plat == "Linux":     # and etime > 3600 and os.getuid() != 0:
+        # wgse.DEBUG_MODE = True  # We turn on Debug Mode so some of the open-ended "rm -rf" are not executed under sudo
+        # elevate(show_console=True)  # Request elevated privilages from the user
+        # set_keepawake()
         pass
     else:
         set_keepawake()
@@ -213,23 +217,32 @@ def finishWait():
     cancelWait()
 
 
-def run_bash_script(script_title, script_contents, parent=wgse.window):
+def run_bash_script(script_title, script_contents, parent=wgse.window, direct=False):
     """
-        Main entry point for module.  Create the BASH script file in Temp from the supplied content, then
-        run the bash job directly.
+        Main entry point for commandprocessor module.  Two modes though: Direct or not.  In Direct, the
+        script_contents is a shlex like list of the single, parsed command line.  No need for quotes, etc.
+        In not Direct, we create a BASH script file in Temp from the supplied (multi-line) command content
+        in a string, then run the newly created bash script directly.
     """
-    script_oFN = f'{wgse.tempf.oFP}{script_title}.sh'
-    if os.path.isfile(script_oFN):
-        os.remove(script_oFN)
-    with open(script_oFN, "wb") as f:          # 15 Mar 2020 REH Changed to binary write to keep Unix \n format
-        f.write("#!/usr/bin/env bash -x\n".encode())
-        f.write(script_contents.encode())
-    os.chmod(script_oFN, stat.S_IRWXU | stat.S_IRWXG | stat.S_IRWXO)  # Historically added chmod and dos2unix to command here
+    if not direct:
+        script_oFN = f'{wgse.tempf.oFP}{script_title}.sh'
 
-    DEBUG(f"Starting Bash Script: {script_oFN}")
+        if os.path.isfile(script_oFN):
+            os.remove(script_oFN)
+
+        with open(script_oFN, "wb") as f:          # 15 Mar 2020 REH Changed to binary write to keep Unix \n format
+            f.write("#!/usr/bin/env bash -x\n".encode())
+            f.write(script_contents.encode())
+        os.chmod(script_oFN, stat.S_IRWXU | stat.S_IRWXG | stat.S_IRWXO)  # Historic; needed as sourced by BASH now?
+
+        # Full path specified so do not need to pre-pend './' for Linux; Windows needs BASH command to start .sh files
+        # BASH script file. So no need to parse script content using shlex. We create our own parsed list here
+        command = [wgse.bashx_oFN, "-x", script_oFN]  # if wgse.os_plat == "Windows" else [script_oFN]
+    else:
+        command = script_contents   # Already passed as a list; not a multi-line string like above
+
+    DEBUG(f'Starting command: {" ".join(command).strip()}')
+
     show_please_wait_window(script_title, parent)
-    # full path specified so do not need to pre-pend './'; Windows needs BASH command to start .sh files
-    # All commands are BASH script files; never a user command directly. So no need to parse script content using shlex
-    command = [wgse.bashx_oFN, "-x", script_oFN] #  if wgse.os_plat == "Windows" else [script_oFN] using for all now
     run_external_program(script_title, command)
     finishWait()

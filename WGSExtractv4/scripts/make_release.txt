@@ -90,7 +90,7 @@ Generally, during development, the command to run this script is "./make_release
 
 Prep for a new release; get and store cloud share links
 ----------------------------------------------------------------------------------------------------------
-For EACH package planned on doing a new release for (program, reflib, tools):
+For EACH package planned on doing a new release for (installer, program, reflib, tools):
 (1) Check its respective package.json file for the correct NEW version and todays date.  Update as
     needed; possibly bumping up the version # by one. Remember the version # stored there.
 (2) Duplicate the existing latest ZIP archive file in the cloud drive (OneDrive Pub) for the previous latest version
@@ -98,20 +98,24 @@ For EACH package planned on doing a new release for (program, reflib, tools):
 (3) Get the newly created ZIP archive file share URL from the file just duplicated above.
     In the appropriate package.json, update the URL. Being careful to only take the "key" and paste it
     into the existing template there. So now there is a new version number, date and URL in the package.json file.
+(4) Do this for the installer package also but only for the zip file in track you are testing.  Edit the new URL into
+    the installer.json file. Make_release.sh will only override it when making each track installer ZIP when ALLTRACKS
+    is selected.  Then, it overrides with the generic latest_installer.zip URL on MS Onedrive stored there. So this
+    URL stored in the scripts/installer.json file will make it into the latest_release.json for that track.
 
 FOR THE INSTALLER PACKAGE ONLY (if updated; not if other packages updated but installer is not updated)
-  (NOTE: currently, make_release.sh, made release.json files, and latest_release.json files point to file
-     WGSExtract-Dev_latest_installer.zip on the MS Onedrive. So now you just need to manually copy the latest
-     installer desired over that latest_installer.zip file to activate the latest installer for that release type)
-(4) Duplicate the multiple installer package files (depending on how many tracks you will release on)
-(5) You can edit the scripts/installer.json file to have one of the package names; but this file will be
-    patched when each installer package is created.
-(6) edit make_release.sh to store EACH installer URL there.  The make_release script will then separately patch
-    the scripts/installer.json file for each URL of the release track versions. Any existing URL in the existing
-    scripts/installer.json will be ignored. The scripts/installer.json file will only store a single URL and its
-    value is dependent on the release track being created. You cannot tell from the installer.json file
-    which release track URL is stored in it. So the release.json and scripts/installer.json must BOTH be consulted to
-    understand that.
+  (NOTE: make_release.sh makes a release.json that points to github.  And overrides the installer.json URL with the
+     generic WGSExtract-<track>_latest_installer.zip share URL on MS OneDrive.  This latest_installer.zip URL is
+     then stored in the latest_release.json file created and put in the MS Onedrive folder.  Only when the
+     latest_release.json file is copied to Github AND the new installer.zip for a track is overwritten over the
+     tracks latest_installer.zip that you then make a release available.
+
+     So, to test, make your own local release.json file that points to a local latest_release.json file.  Copy
+     the MS Onedrive latest_release.json file to that test local location. This makes the new installer and
+     new latest_release.json available locally for testing before making available as a release. Only when you do
+     a make_release.sh installer alltracks will the correct latest_release.json files (for each track) be created.
+     If not making a release on a particular track, delete the new installer.zip for that track AND do not copy
+     that tracks latest_release.json file to github -- maybe delete it also for safety)
 
 (7) Edit dev/make_release.sh for any changes in the dev/ release folder (things to remove; things to keep)
     If you discover something that the installer needs to handle, edit the scripts/zinstall_common.sh and maybe
@@ -127,11 +131,12 @@ Loop until satisfied:
     everything is done correctly. Thus not changing the share URL's edited into the package.json file(s) stored
     inside the newly created ZIP(s).
 
-(3) Edit a different location for the base in your local release.json file. Something private to you.  Then
-    upload the latest-release-<TRACK>.json file to that new base location. Do your testing of the installation
-    using this private location json. You can always edit the local release.json file as it is not consulted by
-    make_release.sh.  But note the release.json file will get replaced if a (different track) installer is
-    downloaded and overlaid.
+(3) After unpacking the installer, copy in your local release.json file. Copy the latest_release.json file for the
+    track under test to the location pointed to in the new, local release.json file.
+
+    Now do your installation and testing using this private release.json to pick up the new packages from a private
+    latest_release.json. Note the local release.json file will get replaced if a new (different track) installer
+    is downloaded and overlaid. So you have to recopy local in that case.
 
 (4) Verify the new packages and URLs work and that the installers do a fresh install AND update install (properly) on
     EACH PLATFORM (OS, OS Version, CPU Arch)
@@ -140,49 +145,18 @@ Loop until satisfied:
 
 Once Satisfied:
 
-If Alpha release:
+Make a release:
 -----------------------------------------------------------------------------------------------------------
-(1) Make an ALPHA release by copying its new latest-release-<TRACK>.json file to the online repository. And the new
-    Alpha installer to the "latest_installer.zip" online share space (OneDrive).
-(2) Notify Alpha testers of a new release in the Facebook group and paste the URL of _installer.zip in the message.
-    The new URL is only needed for first time users. Others simply have to run their installer to get the new release.
-    Technically, new users can download an old installer and it will upgrade itself during install.  So the published
-    installer link has to rarely change even if the track release version is updated.
+(1) Run ./make_release.sh again but this time with "installer alltracks". Delete any installer.zip files in tracks
+    you do not plan to make a release of.  Maybe delete the latest_release.json file for the track you will not
+    update as well.
+(2) Make a particular TRACK release by:
+    (a) copying the new installer for that track over its latest_installer.zip for that track,
+    (b) copying its new latest-release-<TRACK>.json file to the github repository for that track.
+(2) Notify TRACK testers of a new release in the Facebook group. Only ever distribute the Bitly short links to the
+    latest_installer.zip file that is static and does not change.  Anyone simply runs their installer to get the
+    new release.  New users get the new installer when they first download from the Bitly link.
 
-If Beta releases:  (note: the below is NOT updated for v4 and the new version control yet; have to revamp this and
- the webpage)  (going forward, all release versions will be available to anyone all the time.  Users have to decide
- which version they want to live with and use.)
------------------------------------------------------------------------------------------------------------
-(1) Create Bitly shortened link for Google Drive URL's for _installer.zip release file
- (1a) If first of major release; move Manual from WGSEDevelop to WGSERelease folder (google drive) and make sure share
-      URL stays the same.  Copy a version back into development for the next release starting point.
-(2) Capture SHA256 and MD5 hashes from the make_release.sh log and paste into Header section text below as appropriate
-     (can also get from PortableApps Rapid CRC Unicode)
- (2a) With captured URL's and ON EACH PLATFORM (OS, Version, CPU Arch):
-  (2aa) verify md5 and Sha256 hashes are same on downloaded files as captured from uploaded originals
-(3) Edit header section shown below (as extracted from the wgsexxtract.github.io page; MD source code)
- (3a) Edit release date and file names for new release
- (3b) Paste OneDrive link in appropriate place; paste Google Drive Bitly shortened link in appropriate place
-       (_Full.zip, _installer.zip and manual if major release; _program.zip, _reflib.zip and _tools.zip are hidden, internal only)
- (3c) Copy SHA256 and MD5 hashes from make_release.sh run to appropriate place
-(4) Copy and Paste the completed text below over the respective text in the wgseextract.github.io
-     primary page source code and save. Release is now publicly available.
-
-----------------------------------------------------------------------------------------------------------
-Key wgsextract.github.io page material to edit:
-----------------------------------------------------------------------------------------------------------
-__Current release__ is **Beta v4 (xx xxx 2022)**:
-* **WGS Extract** [Manual (Google Doc)](https://bit.ly/3JCyZNa)
-* **WGS Extract Installer only**  (26 KB)\
-    [Download from GoogleDrive](https://bit.ly/3hvFsyA) ([MS Onedrive alternate](https://1drv.ms/u/s!AgorjTSMFYpjgQQ2d-5pcycvLRyW?e=RLpR5s))
-* **WGS Extract Full Release** (271 MB)\
-    [Download from GoogleDrive](https://bit.ly/2VmsRF3) ([MS Onedrive alternate](https://1drv.ms/u/s!AgorjTSMFYpjgQX81ThI613oQre_?e=8EzVRF))	
-You do NOT need to download the Full release.  The installer will grab it for you.  It is provided here for licenseing requirements.
-```
-SHA256: 
-4b8618270ede6054308c9faa212ba2379ab95dde337bee6b312fd1e25573a230 *WGSExtract-Betav3_10Jul2021_installer.zip
-5366fc3671f096ea310d14b95a60b2a29f6d1965c23be76f942380c5b8c144b6 *WGSExtract-Betav3_10Jul2021_Full.zip
-MD5:
-4389a8672b5f3ccbf12b779c9e31cc7b *WGSExtract-Betav3_10Jul2021_installer.zip
-7bd319efbb49940d0aa5bfecb5a68502 *WGSExtract-Betav3_10Jul2021_Full.zip
-```
+TBD  Sha256 and md5 checksums on the main release page when installers updated? When other packages updated? Put them
+    in the latest_release.json files with the updated URL's?  Catch 22 as you have to make them to get the signature.
+    Unlike the URL where you can put a dummy copy in to get the unchanging URL.
