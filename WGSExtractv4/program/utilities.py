@@ -63,8 +63,8 @@ def nativeOS(path_FP):
     Nothing to do on non-Win10 systems.
     """
     if wgse.os_plat == "Windows" and path_FP:
-        if path_FP[0:10] == "/cygdrive/":           # Just in case
-            path_FP = f'{path_FP[11].upper()}:{path_FP[12:]}'    # Convert to Win10 Drive letter format
+        if path_FP[0:9] == "/cygdrive/":            # Just in case; should never occur
+            path_FP = f'{path_FP[10].upper()}:{path_FP[11:]}'    # Convert to Win10 Drive letter format
         elif path_FP[0:4] == "/mnt/":               # In case used WSL mechanism
             path_FP = f'{path_FP[5].upper()}:{path_FP[6:]}'      # Convert to Win10 Drive letter format
         elif path_FP[1] == ":":                    # Often drive letters still come through on Win10 systems

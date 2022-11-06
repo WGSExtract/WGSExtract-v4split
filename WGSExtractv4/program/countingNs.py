@@ -33,9 +33,9 @@ NUM_BUCKETS = 1000      # Number of buckets per sequence (seqLN / NUM_BUCKETS ==
 NRUN_SIZE = 300         # Threshold to record Run of N's data (large vs small); Roughly the insert size
 
 # Ref Model passed in as first parameter. From file.fa.gz, find file.dict and create file.ncnt.csv and file.nbin.csv
-fagz_file = None
-ncnt_file = None
-nreg_file = None
+fagz_FN = None
+ncnt_FN = None
+nreg_FN = None
 nf = None       # short name for open ncnt_file output for writing (per sequence summaries and buckets)
 rf = None       # short name for open nreg_file output for writing (each N region)
 
@@ -125,13 +125,13 @@ def openSeq(newseq):
     The main startup. Each sequence causes all new stats to be collected. So reset everything.
     """
     global seqSN, seqLN, seqBPcnt, seqNcnt, seqNregs, smlNregs, seqNmean, seqNM2
-    global buckBPcnt, buckNcnt, bucksize, buckets, inNrun, Nruncnt, skipping, fagz_file
+    global buckBPcnt, buckNcnt, bucksize, buckets, inNrun, Nruncnt, skipping, fagz_FN
 
     seqSN = newseq
     seqLN = seqdict.get(seqSN, empty_dict)[0]  # Using seq name, get # base pairs from seqdict entry
     if seqLN > 0:
-        print(f'***INFO: Processing {seqSN} in FASTA file {os.path.basename(fagz_file)}',
-              file=sys.stderr, flush=True)
+        print(f'***INFO: Processing {seqSN} in FASTA file {os.path.basename(fagz_FN)}',
+              file=sys.stdout, flush=True)
         seqBPcnt = 0
         seqNcnt = seqNregs = smlNregs = 0
         seqNmean = seqNM2 = 0
@@ -207,7 +207,7 @@ def processNrun(Nrunlen, keep_open):
         closeNrun()
 
 
-def processSeq(line):
+def processSeq(linebp):
     """
     Process a line of base pair values from a FASTA sequence line.
     Lines are often broken up into 50 to 80 character long text lines terminated by a newline.
@@ -221,18 +221,18 @@ def processSeq(line):
     """
     global inNrun, seqNcnt, seqBPcnt, buckBPcnt
 
-    seqBPcnt += len(line)
-    buckBPcnt += len(line)
+    seqBPcnt += len(linebp)
+    buckBPcnt += len(linebp)
 
     # If in Nrun but first base-pair is not an N, then close out the previous open Nrun
-    if inNrun and line and line[0] != 'N':
+    if inNrun and linebp and linebp[0] != 'N':
         closeNrun()
 
     # Simply quickly finds all runs of N in line.  Does not say where they occur. May butt against the end(s).
-    Nruns = re.findall(r'N+', line)
+    Nruns = re.findall(r'N+', linebp)
 
     while len(Nruns) > 0:
-        keep_open = len(Nruns) == 1 and line[-1] == 'N'     # If last Nrun and line ends in N then keep open
+        keep_open = len(Nruns) == 1 and linebp[-1] == 'N'     # If last Nrun and line ends in N then keep open
         processNrun(len(Nruns[0]), keep_open)
         del Nruns[0]
 
@@ -245,15 +245,16 @@ if __name__ == '__main__':
         print(f'   RefModel.dict file must exist. See "samtools dict" for how to create.', file=sys.stderr, flush=True)
         print(f'   Output written to RefModel.ncnt.csv and RefModel.nbin.csv', file=sys.stderr, flush=True)
         exit(1)
-    fagz_file = sys.argv[1]
-    fagz_base = os.path.basename(fagz_file)
-    print(f'***INFO: Processing Ref Model {fagz_base} for >{NRUN_SIZE}bp runs of N and '
+    fagz_FN = sys.argv[1]                     # Full path, if specified (FN)
+    fagz_FBS = os.path.basename(fagz_FN)      # Just FASTQ file name
+    print(f'***INFO: Processing Ref Model {fagz_FBS} for >{NRUN_SIZE}bp runs of N and '
           f'{NUM_BUCKETS} buckets per sequence',
-          file=sys.stderr, flush=True)
+          file=sys.stdout, flush=True)
 
-    dict_file = fagz_file.replace("fasta.gz", "dict").replace("fna.gz", "dict").replace("fa.gz", "dict")
-    ncnt_file = fagz_file.replace("fasta.gz", "ncnt.csv").replace("fna.gz", "ncnt.csv").replace("fa.gz", "ncnt.csv")
-    nreg_file = fagz_file.replace("fasta.gz", "nbin.csv").replace("fna.gz", "nbin.csv").replace("fa.gz", "nbin.csv")
+    fagz_FPB  = fagz_FN.replace(".fasta.gz", "").replace(".fna.gz", "").replace(".fa.gz", "")
+    dict_file = fagz_FPB + ".dict"
+    ncnt_file = fagz_FPB + "_ncnt.csv"
+    nreg_file = fagz_FPB + "_nbin.csv"
 
     # First read DICT file to get length of each sequence we expect to encounter
     seqdict = {}
@@ -266,13 +267,13 @@ if __name__ == '__main__':
 
     # Dump header of output (stdout) TSV file result
     nf = open(ncnt_file, "w")
-    print(f'#Processing Ref Model: {fagz_base} with >{NRUN_SIZE}bp runs of N and {NUM_BUCKETS} '
+    print(f'#Processing Ref Model: {fagz_FBS} with >{NRUN_SIZE}bp runs of N and {NUM_BUCKETS} '
           f'buckets per sequence', file=nf)
     print(f'#Seq\tNumBP\tNumNs\tNumNreg\tNregSizeMean\tNregSizeStdDev\tSmlNreg\tBuckSize\t'
           f'Bucket Sparse List (bp start, ln value) when nonzero', file=nf)
 
     rf = open(nreg_file, "w")
-    print(f'#Processing Ref Model: {fagz_base} with >{NRUN_SIZE}bp of N runs', file=rf)
+    print(f'#Processing Ref Model: {fagz_FBS} with >{NRUN_SIZE}bp of N runs', file=rf)
     print(f'#SN\tBinID\tStart\tSize', file=rf)
 
     # Now read and process fagz_file (FASTA reference model) for runs of N
@@ -280,7 +281,7 @@ if __name__ == '__main__':
     inNrun = False  # Holds state of whether in a run of N's or not
     skipping = False    # State of whether skipping a sequence not matching any DICT SN entry
 
-    with gzip.open(fagz_file, 'rt') as f:
+    with gzip.open(fagz_FN, 'rt') as f:
         for dirty_line in f:
             line = dirty_line.strip()
             line_len = len(line)

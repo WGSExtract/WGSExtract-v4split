@@ -11,7 +11,6 @@ WGSEABS=$(cd "$WGSEDIR"; pwd)       # By cd'ing to it, resolve any aliases and s
 WGSEFIN="${WGSEABS}"                # Removed escape any embedded spaces; add trailing slash ${WGSEABS/ /\\ }/
 cd "${WGSEFIN}"
 
-source scripts/zxterm_ubuntu.sh                    # Start an xterm if not in a Terminal to start
+source "${WGSEFIN}/scripts/zxterm_ubuntu.sh"                    # Start an xterm if not in a Terminal to start
 
 /usr/bin/env bash "${WGSEFIN}/scripts/zlibrary_common.sh" dummy
-

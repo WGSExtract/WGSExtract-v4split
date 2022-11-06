@@ -9,15 +9,14 @@
 declare -f read_current_release_info
 declare currentVer
 declare currentDate
+declare zipdir
 source zcommon.sh dummy       # Leaves us in the main install / developer directory (not scripts/)
-
-release=WGSExtractv4    # Set toplevel folder inside .zip (set separately in zcommon.sh for unzipping; must match)
+cd "${WGSEFIN}"
 
 #---------------------------------------------------------------------------------------------------------------
-# IMPORTANT: The below URL pointers are generic to WGSExtract-<track>_latest_installer.zip files. The installer will
-# update the file with the latest when called to update that track.  You may have to manually update the file if
-# you update multiple tracks. The ZIP installer scripts/install.json is updated with the below URL before being
-# stored in a newly created ZIP archive for the installer. THIS IS ONLY DONE ON ALL TRACKS INSTALLER CALLS.
+# IMPORTANT: The below URL pointers are generic to WGSExtract-<track>_latest_installer.zip files. We update
+# the scripts/install.json file with the below when called with alltracks.  Otherwise, whatever is in the
+# install.json file will be retained and use to make the latest-release-Track.json file.
 declare URL=""
 update_installer_json() {   # $1 is the release track being worked on, $2 the json file to update
   case $1 in
@@ -71,20 +70,16 @@ case $OSTYPE in
   *) echo '*** Error: Must be run from MacOS to get permissions and filetype in .zip set correctly' ; exit 1  ;;
 esac
 
-# Need to make sure $release directory does not exist; will not delete in case important
-if [ -f ../$release ]; then
-  echo "$release directory already exists and may not be empty. Please delete first."
+# Need to make sure $zipdir directory does not exist; will not delete in case important
+if [ -f ../$zipdir ]; then
+  echo "$zipdir directory already exists and may not be empty. Please delete first."
   exit 1
-fi
-
-if ! command -v jq &> /dev/null ; then      # Part of Macports with the WGSExtract installation; or see ...
-  echo 'JQ is needed by this script and not found.  See https://github.com/stedolan/jq/ for more information.'
 fi
 
 #------------------------------------------------------------------------------------------------------------------
 # Process parameters so we know whether to display usage or not
 bad_params=false  ;  all_tracks=false
-make_installer=false  ;  make_program=false  ;  make_reflib=false  ;  make_tools=false
+make_installer=false  ;  make_program=false  ;  make_reflib=false  ;  make_tools=false  ;  make_release=false
 make_Dev=false  ;  make_Alpha=false  ;  make_Beta=false
 if [ -n "$1" ]; then
   case $1 in
@@ -98,10 +93,11 @@ if [ -n "$1" ]; then
     program)   make_program=true ;;
     reflib)    make_reflib=true ;;
     tools)     make_tools=true ;;
+    release)   make_release=true ;;
     *)         bad_params=true
       echo "ERROR: Bad package designator $1" ;;
   esac
-  if [[ "$1" == "allpacks" || "$1" == "installer" ]]; then
+  if [[ "$1" == "allpacks" || "$1" == "installer" || "$1" == "release" ]]; then
     if (( $# == 2 )) ; then
       case $2 in
         alltracks)
@@ -130,6 +126,13 @@ if (( $# < 1 )) || (( $# > 2 )) || "$bad_params"; then
   exit
 fi
 
+#   See https://github.com/stedolan/jq/ for more information but does not have arm64 version
+if $make_installer && ! command -v jq &> /dev/null ; then   # Part of Macports with the WGSExtract installation
+  echo 'JQ is not found and needed by this script to make an installer.'
+  exit
+fi
+
+
 #------------------------------------------------------------------------------------------------------------------
 # We create three package and three Installer .zip files. One Installer .zip for each release track type.
 # The three package scripts are: Reference Library, Local Tools, and everything else (Program).
@@ -138,9 +141,11 @@ fi
 # independent of the more static reference library elements.  The microarray templates are now in the reference library.
 # yleaf with its templates are kept together. And redistributed with jartools/Haplogrep and FastQC; the three
 # as the tools package. The Program package is mainly the program/ folder as well as the user-
-# initiated WGSExtract start script at the top level. Some scripts/ files are common and included in the installer
-# package solely. These are mutually exclusive content ZIP archives.  The Installer, Program, Reference Library
-# and Tools ZIP archives, when merged, create the old Full ZIP archive (sans cygwin64 and bioinfo on Windows machines).
+# initiated WGSExtract start script and Library script at the top level. Some scripts/ files are common but included
+# in the installer package solely. They are mutually exclusive content ZIP archives.  The Installer, Program,
+# Reference Library and Tools ZIP archives, when merged, create the old Full ZIP archive (sans cygwin64 and bioinfo
+# on Windows machines). The make_release preps by creating the correct latest.json file (and checking in on github)
+# and copying the installer zip file over the "latest" installer file name.
 #
 # We use the bom's with ditto to create the archives.  Apple MacOS only trusts ZIPs made this way. Others do not care.
 
@@ -266,24 +271,24 @@ make_zip () {     # parameter $1 is the package name; $2 the release track for t
   archive="WGSExtract-${ctrack}${cver}_${cdate}_$1.zip"
 
   ditto -c -k --bom "dev_$1.bom" . "temp_$1.zip"   		# Create .zip from our release bom from inside dev
-  ditto -x -k "temp_$1.zip" "$release"               	# Unzip into $release directory
+  ditto -x -k "temp_$1.zip" "$zipdir"               	# Unzip into $zipdir directory
 
   if [ "$1" == "installer" ]; then                    # Need a unique release.json and installer.json for each track
 
-    make_release_json "$2" > "$release/release.json"  # Track set is only thing unique in release.json
+    make_release_json "$2" > "$zipdir/release.json"  # Track set is only thing unique in release.json
     # Note: the default behavior is to ignore this release.json file when installing; unless a change-of track or
-    #  non-existing. To force the release.json in upgrades, also include a copy as release-override.json
-    # cp "$release/release.json" "$release/releas-override.json"
+    #  non-existing. To force the release.json in upgrades, include a copy as release-override.json
+    # cp "$zipdir/release.json" "$zipdir/releas-override.json"
 
     if "$all_tracks" ; then                           # URL is reset to one needed for this track
-      update_installer_json "$2" "$release/scripts/installer.json"    # Note, created in release directory (not Dev)
+      update_installer_json "$2" "$zipdir/scripts/installer.json"    # Note, created in zipdir directory (not Dev)
     fi
 
-    make_latest_release_json "$2" "$release/scripts/installer.json"   # The combined json file for a track
+    make_latest_release_json "$2" "$zipdir/scripts/installer.json"   # The combined json file for a track
   fi
 
   # Create the actual, final archive
-  ditto -c -k --keepParent --norsrc "$release" "${archive}"  # Create new zip from $release directory
+  ditto -c -k --keepParent --norsrc "$zipdir" "${archive}"  # Create new zip from $zipdir directory
 
   # Print stats of the created archive
   md5 "${archive}"
@@ -291,7 +296,7 @@ make_zip () {     # parameter $1 is the package name; $2 the release track for t
   du -s "${archive}"
 
   # final cleanup of temporary files
-  rm -rf $release "temp_$1.zip" || true
+  rm -rf $zipdir "temp_$1.zip" || true
   [ "$1" != "installer" ] && rm -f "dev_$1.bom"       # Have to leave dev_installer.bom; multiple calls
 
   size=$(stat -f %z "${archive}")
@@ -326,7 +331,7 @@ fi
 
 echo
 echo '================================================================================================='
-echo "${release} 3xInstaller, Program, Reference Library, and Local Tools ZIP files created (if selected)."
+echo "${zipdir} 3xInstaller, Program, Reference Library, and Local Tools ZIP files created (if selected)."
 echo 'Do not forget to run:'
 echo '  cygwin64-port/make_cygwin64.sh and make_bioinfo.sh to get Windows release blobs.'
 echo '  regression/run_tests.sh to run regression tests and verify the program itself.'

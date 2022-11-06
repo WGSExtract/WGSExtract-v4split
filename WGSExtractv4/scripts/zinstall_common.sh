@@ -175,9 +175,8 @@ cd "${WGSEFIN}" || echo "*** ERROR: cd ${WGSEFIN}"
 # Cleanup any v3 to v4 file changes
 (
   cd "${reflibdir}"
-  \rm -f genomes/*.sh || true # Moved to scripts/ or deleted
+  \rm -f genomes/*.sh || true           # Moved to scripts/ or deleted
   \rm -f TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed || true  # renamed
-  [ -f 00README_genomes.txt ] && \mv 00README_genomes.txt genomes/
 )
 \rm -f WGSE_Betav3_Release_Notes.txt 00README_WGSEv3.txt || true     # Was left hanging around in v3 release by accident
 \rm -f samtools.exe.stackdump || true                    # Accidently left in an early Alpha v4 release
@@ -212,6 +211,7 @@ case $OSTYPE in
 esac
 
 # Call Library* to allow user to add reference genomes IF full, new install; not on upgrade or no change
+run_library=false     # As of 4.40, since have get_and_process built into missing_refgenome check; disabling this
 if "$run_library"; then
   echo
   echo 'Running the Library manager on a new or upgraded Reference Library.'

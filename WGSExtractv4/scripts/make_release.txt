@@ -1,27 +1,46 @@
 Steps to make a release:
 ---------------------------------------------------------------------------------------------------------------------
 (Make sure any links in the dev folder are hardlinks to directories. That is, junctions in windows terminology. NTFS
- volumes mounted to MacOS do not follow symbolic links. And the MacOS bom creation will fail. In windows cmd.exe:
- "mklink /j link_name target_path" to make a junction; "dir" to tell you which type of link is used.
- Under linux, "find . -links +1" reports hardlinks whereas "ls -ls" will show softlinks.)
+ volumes mounted to MacOS only follow junctions. MacOS bom creation will fail if symbolic. In windows cmd.exe:
+ "mklink /j link_name target_path" to make a junction; "dir" to tell you which type of link is used; Windows explorer
+ to safely remove a junction link without removing the target.  Under l/uinux, "find . -links +1" reports hardlinks
+ whereas "ls -ls" will show softlinks.)
 
-A new version control system is in place.  The URL to each ZIP archive is stored in a version file which are
+A version control system is in place.  The URL to a versioned ZIP archive is stored in a version file which are
  themselves stored in the ZIP files created.  So you have to fake-create the new ZIP file and get its share URL,
- edit it into the appropriate JSON file, and then make the actual release. Catch22. Note that the share URL is to
- the actual file and not file name. So you can rename the target file and move it to a different folder and the
- URL will not change.
+ edit the URL into the appropriate JSON file, and then make the actual release. Catch22. Note that the share URL
+ is to the actual file and not file name. So you can rename the target file and move it to a different folder and
+ the URL will not change. Currently, all share URLs are on the MS Onedrive archive as Google Drive makes it near
+ impossible to programatically download files larger than 25 MB.
+
+All the 6 JSON version files are collected together into a latest-release JSON for each release track. That file
+ is only ever checked into the github repository location pointed to by a release.json file.  The release.json
+ file is stored in each installer and set with the appropriate track for that installer.  That is the only
+ difference between each installer file.  The release.json file in an installer will only be copied on new
+ installations.  If it already exists, it will not be overriden. (See special note on how to make the installer
+ force pick-up the new release.json in the ZIP archive.)
 
 A top level file (release.json) in the installer package ZIP archive contains the "selected" release track of
- either Beta, Alpha or Dev(eloper).  It also stores the base URL to find the latest available release JSON file
- for each track; a combined file of the 6 possible packages to install. This base and the URLs to each of the
- combo JSON files are stored in the make_release.sh file here. As it creates each release.json from scratch when
- making each installer.
+ either Beta, Alpha or Dev(eloper).  It also stores the URL to find the latest-release JSON file for each track.
+ The canonical release.json file is stored in the make_release.sh file here. As it creates each release.json from
+ scratch when making each installer. The default URL to the latest-release JSON stored there is to the github
+ check in of the latest-release.json file.
+
+The make_release.sh file also has stored the default URL to be stored in each install.json file for each track.
+ When making a a track installer, the current install.json file is left as is with its stored URL.  When making
+ a release installer, the URL in the install.json file is overriden by that contained in the make_release.sh.
+ Make_release.sh stores a URL that points to a "latest" installer for each track located on the MS Onedrive share.
+ So when making an installer release, the install.json file stored in the installer ZIP archive will be updated
+ with this new URL. So the "latest" installer file for the track on the MS Onedrive must be overwritten by the
+ newly created installer.
 
 Each of the six mutex ZIP archive packages are independently version controlled with their own JSON files included
- in their ZIP archive and the installed package.  The package jsons have a version number, date created, and the URL to
- find the online ZIP archive file. This allows us to compare a current, installed release to the latest available
- (online) release and decide whether we need to update a package or not. And if updating, the new URLs are found in the
- online, latest release JSON file. There are six versioned packages (four for everyone; two for just windows):
+ in their ZIP archive.  The package jsons have a version number, date created, and the URL to find the online ZIP
+ archive file (on MS Onedrive). This allows us to compare a current, installed release (JSON file) to the latest
+ available (online, latest-release JSON file) to decide whether the package needs to be updated. And if updating,
+ the new URLs are found in the online, latest release JSON file.
+
+There are six versioned packages (four for everyone; two for just windows):
 
   Version control files            Package      Suffix of ZIP   Explanation
   -------------------------------  -----------  --------------  -----------------------------------------------------
@@ -29,27 +48,35 @@ Each of the six mutex ZIP archive packages are independently version controlled 
   program/program.json             program      _program.zip    WGS Extract main Program release (python, etc)
   reference/reflib.json            reflib       _reflib.zip     WGS Extract Reference Library subsystem
   jartools/tools.json              tools        _tools.zip      WGS Extract Local tools (jartools/, yleaf/, FastQC)
+
   cygwin64/usr/local/bioinfo.json  bioinfo      _bioinfo.zip    (Windows only) Cygwin64 port of Bioinformatic tools
   cygwin64/cygwin64.json           cygwin64     _installer.zip  (Windows only) Cygwin64 base release
+  (unversioned)                    -            _builder.zip    (Windows only) Cygwin64 base release with compilation
+                                                                    environment to make _bioinfo release. Not
+                                                                    distributed.
 
   release.json                     release      (in installer)  Release track and base URLs to latest version jsons
   latest-release-Dev.json          release      -               One for each track; generated in make_release and
                                                                 uploaded when appropriate to Github.
 
   make_release.sh / .txt           program (but deleted)        Stores Base URL for online latest-release json
-                                                                    location and creates the release.json file
-                                                                Stores 3 Installer.json URLs and edits it in as each
-                                                                    installer archive is created. Note: Installer.json
-                                                                    must still have a good version number and date.
+                                                                    location (github) for each track. Used to create
+                                                                    the release.json file for each track installer.
+                                                                Stores 3 track Installer.json URLs that are edited into
+                                                                    each installer JSON ZIP archive (on release only).
+                                                                    Note: Installer.json must still have a good version
+                                                                    number and date.
+
   cygwin64/make_cygwin64.sh         cygwin64                    Stores the URL and version for the new cygwin64
-                                                                    release and creates the cygwin64.json file.
+                                                                    release and creates the cygwin64.json file. This
+                                                                    because there is no development directory to store
+                                                                    the JSON file in.
   cygwin64/usr/local/make_bioinfo.sh bioinfo                    Stores the URL and version for the new bioinfo tools
                                                                     release on Windows; creates bioinfo.json file.
 
-
 The first four JSONs are the source for that packages version, date and URL.  They are assumed current in the
  development directory and simply copied from there into the appropriate package archive. The archive filename is
- created from the version and date stored within.
+ created from the version and date stored in the JSON.
 
 The last two cygwin packages are created by the make_cygwin64 and make_bioinfo.sh scripts. The scripts store the
  version and URL and so must be edited to update the version. The generated zip file names start with cygwin64_.
@@ -57,36 +84,37 @@ The last two cygwin packages are created by the make_cygwin64 and make_bioinfo.s
  compile the bioinformatics tools in the bioinfo package on Windows.
 
 The installer consults the release.json file in the local installation to find the track type and the corresponding
- base URL. It then pulls down the online, latest-release json file with all 6 packages' version info to compare it
- to the currently installed packages (determined by the local json files of the installed release as shown above). The
- above 6 version jsons are concatenated into one file named latest-release-TRACK.json (created here and must be
- uploaded to make the latest release available to users).
+ base URL. It then pulls in the (online) latest-release json file with all 6 packages' version info. This latest
+ is used to compare to a currently installed package (determined by the local json files of the installed release
+ as shown above). The above 6 version jsons are concatenated into one file named latest-release-TRACK.json (created
+ here and must be uploaded to make the latest release available to users).
 
-To check a development release before posting it as a new version, change the URL in the release.json to
- some other location you put the latest-available JSON file. This before running the installer. The installer will
- then take the new location to look for a latest-release json file there. The local release.json file is never used
- to create a release. And the installer will never overwrite an existing release.json file when installing.
- The release.json file stored in the installer is created from the stored content in make_release.sh
+To check a development release BEFORE posting it as a new version, override / change the URL in the release.json to
+ a local location for the latest-available JSON file. This before running the installer but after unpacking the
+ ZIP archive. The installer will then take the new location to look for a latest-release json file locally. And thus
+ get the unreleased version numbers and URLs to the packages to test.  The local release.json file in the development
+ directory is never used to create a release. And the installer will never overwrite an existing release.json file
+ when installing. The release.json file stored in the installer is created from the stored content in make_release.sh
  Examples you can use in the release.json file instead of the standard https://raw.github.com/... are:
     file:///wgse/dev/latest-release-Dev.json                (a local file)
     file:////randy-pc2/wgse/dev/latest-release-Dev.json     (a local network file using SMB)
     file:///c:/wgse/dev/latest-release-Dev.json             (a local file with specific disk on Windows)
- This also works in the individual package json files as the URL instead of the MS Onedrive release directory. Just
- make sure to remember to edit them back to a valid MS Onedrive release pointer before making the final release
- files you upload for general availability. You can upload the individual packages and have their JSON file URLs
- point to the online packages that will be used in the final release.  Just do not upload the latest-available*json
- files and keep your local release.json file edited to point to local copies of them instead.  Note: you will have
- to copy your custom release.json file to each installation you are testing AFTER unpacking the installer ZIP but
- BEFORE running the installer itself.
 
 Generally, during development, the command to run this script is "./make_release.sh program" which will create
  the _program.zip package archive. Likely you will also run "./make_release.sh installer Dev" to create a new
- _Dev_installer.zip archive (if there were updates to the installer). You can run "./make_release.sh all all"
+ _Dev_installer.zip archive (if there were updates to the installer). You can run "./make_release.sh allpacks alltracks"
  to make everything and then only upload what has changed. Key is, you need to edit / confirm the content of each of
  these 4 package version json files for the appropriate version number (bump by one?) and URL. And then the other 2
  for Windows Cygwin must be changed in the make_ scripts before they are run. And if you run just make_release program,
  you need to edit the latest-release*json file to have the URL for your new ZIP archive package.
 
+Github stores the 3 different track latest-release JSON files for the latest release versions for each package of each
+ track.  The stored URLs are to the MS Onedrive copies.  The default release.json file in each installer package points
+ to this github location.  wgsextract.github.io has links to each of the release track "latest" installers. Currently,
+ these are Bitly links to the Google Drive copies of the "latest" installer files (not the MS Onedrive copy).  The URL
+ in the install.json file is never really used.  The one stored in the latest-release.json is always the generic
+ pointer to the MS Onedrive "latest" installer ZIP archive. This is the only one not used. Otherwise, the
+ latest-release.json file is the collected JSON files from each package directory / ZIP archive.
 
 Prep for a new release; get and store cloud share links
 ----------------------------------------------------------------------------------------------------------

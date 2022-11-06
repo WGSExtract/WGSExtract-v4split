@@ -35,7 +35,7 @@ class BAMContentErrorFile(Error):
         self.reason = wgse.lang.i18n[reason].replace('{{FILE}}', file)
         if refgen:
             self.reason = self.reason.replace('{{REFGEN}}', refgen)
-            self.reason = "RefGen"      # Override as already reported error ; ignore above
+            self.reason = "RefGen"  # Override reporting error by setting reason to RefGen
 
 
 class BAMContentWarning(Warning):
@@ -254,10 +254,15 @@ class BAMFile:
         bamfile = self.file_qFN
         flagfile_qFN = f'"{wgse.tempf.FP}flags.tmp"'        # To hold BAM samples from body
 
-        if self.file_type == "CRAM" and wgse.reflib.missing_refgenome(self.Refgenome_qFN):
-            raise BAMContentErrorFile('errRefGenFileMissing', os.path.basename(unquote(self.Refgenome_qFN)),
-                                      self.Refgenome)  # Will override and not print error when Refgenome set
-        cram_opt = f'-T {self.Refgenome_qFN}' if self.file_type == "CRAM" else ""
+        if self.file_type == "CRAM":
+            if self.Refgenome and wgse.reflib.missing_refgenome(self.Refgenome_qFN):
+                raise BAMContentErrorFile('errRefGenFileMissing', os.path.basename(unquote(self.Refgenome_qFN)),
+                                          self.Refgenome)  # Will override and not print error when Refgenome set
+            elif not self.Refgenome:
+                raise BAMContentError('errCRAMCannotDetermineReference')
+            cram_opt = f'-T {self.Refgenome_qFN}'
+        else:
+            cram_opt = ""
 
         # Re-entrant code allows two runs of sampling from the BAM; numsamp then lonsamp additional
         numsamp = 20000             # Typically can get away with first numsamp as sample size
@@ -1037,12 +1042,12 @@ class BAMFile:
                 self.Refgenome = self.RefgenomeNew = "T2Tv09"
             else:  # Think it is T2T / HPP build but cannot recognize Y or X length
                 DEBUG(f'Unrecognized T2T model; no matching X or Y length in BAM to known models.')
-        elif "SN:NC_007605" in self.Header and self.SNCount in [85, 86]:
+        elif self.SNCount in [85, 86] and "SN:NC_007605" in self.Header:
             # hs37 class have SN:NC007605 (EBV in Numeric naming) sans human_g1k / GRCh37.primary_assembly models
             # human_1kg model is 84 and one less SN than hs37.fa.gz; hs37d5 is 86 and one more than hs37 (hs37d5 decoy)
             self.Refgenome = "hs37d5" if "@SQ\tSN:hs37d5" in self.Header else "hs37"
             self.RefgenomeNew = "1k37g"
-        elif "SN:chrEBV" in self.Header and self.SNCount in [85, 298]:
+        elif self.SNCount in [85, 298] and "SN:chrEBV" in self.Header:
             self.Refgenome = None     # 1KGenome analysis models in NCBI Genbank Archive or UCSC; but not handled yet
             self.RefgenomeNew = "1k37h"
         elif self.SNCount == 84:      # human_g1k (if Num), GRCh37.primary_assembly.genome (if Chr)
@@ -1050,19 +1055,29 @@ class BAMFile:
                              "GRCh37-" if self.SNTypeC == "Chr" else None
             self.RefgenomeNew = "1K37g" if self.SNTypeC == "Num" else \
                                 "EBI37h" if self.SNTypeC == "Chr" else None
-        elif ("SN:chrEBV" in self.Header or "SN:EBV" in self.Header) and self.SNCount in [195, 456, 2581, 3366]:
+        elif self.SNCount in [195, 456, 2580, 2581, 2841, 3366] and \
+             ("SN:chrEBV" in self.Header or "SN:EBV" in self.Header):
             # hs38DH is 3366 SN count and has SN:HLA- unique; hs38 is 195 and hs38a is 456; all uniquely have chrEBV
-            # hs38s is sequencing.com model of GCA_000001405.15_GRCh38_no_alt_plus_hs38d1.fna.gz with 22_KI270879v1_alt
+            # hs38d1s is sequencing.com model made by hs38d1 with 22_KI270879v1_alt added
             self.Refgenome = "hs38DH"  if "SN:chr22_KI270879v1_alt" in self.Header and self.SNCount == 3366 else \
-                             "hs38s"   if "SN:22_KI270879v1_alt" in self.Header and self.SNCount == 2581 else \
+                             "hs38d1a" if self.SNCount == 2841 else \
+                             "hs38d1s" if self.SNCount == 2581 and "SN:22_KI270879v1_alt" in self.Header else \
+                             "hs38d1"  if self.SNCount == 2580 else \
                              "hs38a"   if self.SNCount == 456 else \
                              "hs38"  # if self.SNCount == 195
-            self.RefgenomeNew = "1k38" + ("pg" if self.Refgenome == "hs38s" else "h")
-        elif self.SNCount in [25, 93, 297, 455, 639]:    # SNCounts of 6 hg/ebi models; 2 duplicated
+            self.RefgenomeNew = "1k38" + ("pg" if self.Refgenome == "hs38d1s" else "h")
+            if self.SNCount == 2580 and \
+               ("M5:a491618313b78cdca84ae9513e4f4844" in self.Header or "Verily" in self.Header):
+                self.Refgenome = "hs38d1v"      # Special Google Verily model; cannot be distinguished without M5 field;
+                self.RefgenomeNew = "1k38ph"    # but has very different m5 signature on each SN than hs38d1
+        elif self.SNCount in [93, 297, 455, 639]:    # SNCounts of 6 hg/ebi models; 2 duplicated
             # Handle the hg (UCSC) and GRCh (EBI) models here
-            self.Refgenome  = "hg" if self.SNTypeC == "Chr" else "GRCh"
+            self.Refgenome = "hg" if self.SNTypeC == "Chr" else "GRCh"     # 297 & 639 are Patch 13 GRCh models
             self.Refgenome += str(self.Build)   # Build already takes into account mito for 19/37 differentiation
             self.RefgenomeNew = self.Refgenome.replace("GRCh", "EBI") + ("g" if self.SNTypeC == "Chr" else "h")
+        elif self.SNCount == 25:        # T2T models of this size already captured with LN fields above
+            self.Refgenome = "hg37w"   # Odd WGSE v1/2 25 SN hg19 model with EBI primaries
+            self.RefgenomeNew = "EBI37ph"
         DEBUG(f'Ref Genome: {self.Refgenome}, by New nomenclature: {self.RefgenomeNew}')
 
         # Using the MD5 on the BAM header, see if we know the refgenome more refined (actual model file); for CRAM

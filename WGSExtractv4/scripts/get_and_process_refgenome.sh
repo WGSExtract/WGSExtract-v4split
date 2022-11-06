@@ -19,8 +19,16 @@ if (( $# < 1 || $# > 2 )) ; then
   (return 0 2>/dev/null) && return || exit
 fi
 
+WGSEDIR=$(/usr/bin/dirname "${BASH_SOURCE[0]}")   # Get the script location to determine install directory
+WGSEABS=$(cd "$WGSEDIR"; pwd)                     # By cd'ing to it, resolve any aliases and symlinks
+if [[ $(/usr/bin/basename "${WGSEABS}") == "scripts" ]]; then
+  WGSEFIN=$(/usr/bin/dirname "${WGSEABS}")        # In case in scripts/ subdirectory then move up a level
+else
+  WGSEFIN="${WGSEABS}"    # Removed escaping embeeded spaces ${WGSEABS/ /\\ }/
+fi
+
 declare reflibdir
-source scripts/zcommon.sh dummy
+source "${WGSEFIN}/scripts/zcommon.sh" dummy
 
 find_reflibdir  # Sets reflib with value from settings or the default installation location if not set
 

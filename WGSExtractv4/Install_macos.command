@@ -19,8 +19,8 @@ cd "${WGSEFIN}"
 echo '======================================================================================================'
 echo 'WGS Extract v4 Installer for MacOS'
 echo
-echo 'WGS Extract needs Python3, Xcode CLI, Macports, and Java to be installed on your computer.'
-echo 'Their installers require they be installed into system directories. So a password is required now.'
+echo 'WGS Extract needs Apple Xcode CLI, Python3, Macports, Java v11+ and Java v8 on your computer.'
+echo 'They must install into system directories. So a password is usually required now.'
 echo
 
 # Common environment setup for scripts here; sets some variables used later
@@ -42,7 +42,7 @@ echo
 echo '======================================================================================================'
 # Install Xcode CLI tools first as some Macports and Pythin PIP tool installs need it
 if ! (xcode-select -p &> /dev/null); then
-  echo 'Installing Xcode Command Line tools; needed for MacPorts packages and Python Modules'
+  echo 'Installing Apple Xcode Command Line tools; needed for MacPorts packages and Python modules'
   # sudo xcode-select --install.  # only schedules installer; below touch does the same
   touch /tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress;
   PROD=$(softwareupdate -l | \
@@ -52,13 +52,13 @@ if ! (xcode-select -p &> /dev/null); then
       tr -d '\n')
   softwareupdate -i "Command $PROD" --verbose;
 else
-  echo 'Xcode CLI tools already installed'
+  echo 'Apple Xcode CLI tools already installed'
 fi
 echo
 
 echo '======================================================================================================'
 if [ ! -f /usr/local/bin/python3 ]; then
-  echo 'Installing Python3 (ignoring labotomized Python3 in MacOS Catalina and later).'
+  echo 'Installing Python3 (ignoring labotomized Python3 in MacOS).'
   # Python 3.10.4 does not have native x86 for MacOSX; only universal for Big Sur and Monterrey. So use 3.9
   case "$cpu_arch" in
     x86_64*)  PYTHONF=python-3.9.12-macosx10.9.pkg  ;;
@@ -123,24 +123,28 @@ echo '==========================================================================
 # Now install MacPorts as a way to get additional Unix executables and many of the bioinformatic tools
 LOCALPORT=/opt/local/bin/port
 if [ ! -f $LOCALPORT ]; then
-  echo "Installing MacPorts on MacOS version ${OVERS[0]}.${OVERS[1]}."
+  ver="2.8.0"     # The previous stable 2.7.2 is not available on 13.x Ventura
+  echo "Installing MacPorts v${ver} on MacOS version ${OVERS[0]}.${OVERS[1]}."
   case ${OVERS[0]} in
     10)   # Original MacOSX on x86_64 platform
       case ${OVERS[1]} in
-        15) MACPORTSF="MacPorts-2.7.2-10.15-Catalina.pkg";;
-        14) MACPORTSF="MacPorts-2.7.2-10.14-Mojave.pkg";;
-        13) MACPORTSF="MacPorts-2.7.2-10.13-HighSierra.pkg";;
-        12) MACPORTSF="MacPorts-2.7.2-10.12-Sierra.pkg";;
+        15) MACPORTSF="MacPorts-${ver}-10.15-Catalina.pkg";;
+        14) MACPORTSF="MacPorts-${ver}-10.14-Mojave.pkg";;
+        13) MACPORTSF="MacPorts-${ver}-10.13-HighSierra.pkg";;
+        12) MACPORTSF="MacPorts-${ver}-10.12-Sierra.pkg";;
          *) Echo "***ERROR: Do not understand MacOS version 10.${OVERS[1]} to install MacPorts software"; exit 1;;
       esac;;
     11)  # BigSur is v11.x now.  Minor versions are patches.  @ 11.3 as of May 2021
-      MACPORTSF="MacPorts-2.7.2-11-BigSur.pkg";;
+      MACPORTSF="MacPorts-${ver}-11-BigSur.pkg";;
     12)  # Monterey is v12.x now. Minor versions are patches.  @ 12.4 as of May 2022
-      MACPORTSF="MacPorts-2.7.2-12-Monterey.pkg";;
+      MACPORTSF="MacPorts-${ver}-12-Monterey.pkg";;
+    13)  # Ventura is v13.x now.
+      MACPORTSF="MacPorts-${ver}-13-Ventura.pkg";;
     *)
       Echo "***ERROR: Do not undestand MacOS Version: ${OVERS[0]}.${OVERS[1]} to install MacPorts software"; exit 1;;
   esac
-  MACPORTSP="https://distfiles.macports.org/MacPorts/${MACPORTSF}"
+  MACPORTSP="https://github.com/macports/macports-base/releases/download/v${ver}/${MACPORTSF}"
+  # MACPORTSP="https://distfiles.macports.org/MacPorts/${MACPORTSF}"
   ${curlx} -O "$MACPORTSP"  # MacOS has issues with MacPorts SSL; so curl -k.
   # See https://github.com/WGSExtract/WGSExtract.github.io/discussions/9#discussioncomment-2923858
   sudo -H installer -package "$MACPORTSF" -target /
@@ -152,16 +156,18 @@ else
 fi
 echo
 
+# Filter prolific warnings going to stderr but meant for developers (on MacOS 13 Ventura with new 2.8.0)
+# Then filter out detailed stdout messages except Configuring; want to leave unusual / unexpected messages but ...
 if [ ! -f /opt/local/bin/7zz ]; then
-  echo 'Macports is installing Unix compression utilities missing_refgenome from MacOS ...'
+  echo 'Macports is installing needed Unix utilities and dependencies (can take one hour) ...'
   sudo -H $LOCALPORT -N install bash grep gsed coreutils zip unzip 7zip md5sha1sum jq \
-   | grep -v "Cleaning\|Activating\|Fetching\|Installing\|Deactivating\|Attempting\|Verifying\|Extracting"  # Building\|Configuring\|Staging\|Computing\|Dependencies\|Applying
+   2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
   sudo -H ln -s /opt/local/bin/7zz /opt/local/bin/7z    # New 7zip only installs as 7zz
 fi
 if [ ! -f /opt/local/bin/samtools ]; then
-  echo 'MacPorts is installing needed bioinformatics packages ...'
+  echo 'MacPorts is installing needed bioinformatics packages and dependencies (can take one hour)...'
   sudo -H $LOCALPORT -N install samtools bcftools htslib \
-   | grep -v "Cleaning\|Activating\|Fetching\|Installing\|Deactivating\|Attempting\|Verifying\|Extracting"  # Building\|Configuring\|Staging\|Computing\|Dependencies\|Applying
+   2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
 fi
 echo 'Finished installing MacPorts base with needed bioinformatic packages.'
 
@@ -180,7 +186,7 @@ if [ ! -f /opt/local/bin/bwa ]; then
   if [ -e bwa.tgz ]; then
     tar xf bwa.tgz && rm -f bwa.tgz
     chmod +x $BWAF
-    sudo -H mv -f $BWAF /opt/local/bin/bwa
+    sudo -H mv -f $BWAF /opt/local/bin/bwa    # Not part of MacPorts but put it there for convenience
   else
     echo '***ERROR downloading compiled BWA from smikkelsendk.'
   fi

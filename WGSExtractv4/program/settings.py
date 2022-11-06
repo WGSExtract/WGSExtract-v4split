@@ -179,7 +179,11 @@ nadjust = {
     36: {"1": 22250000, "2": 5241355, "3": 4797002, "4": 3976000, "5": 3155100, "6": 3626001, "7": 3869000,
          "8": 3662000, "9": 20130000, "10": 3750009, "11": 3321631, "12": 2046502, "13": 18583000, "14": 18078000,
          "15": 18997000, "16": 9942502, "17": 974522, "18": 1460998, "19": 8026000, "20": 2930711, "21": 12774217,
-         "22": 14840121, "X": 3855000, "Y": 34789037, "M": 0}
+         "22": 14840121, "X": 3855000, "Y": 34789037, "M": 0},
+"hg38": {"1": 18475229, "2": 1645291, "3": 195420, "4": 461888, "5": 272881, "6": 727255, "7": 375841,
+         "8": 370500, "9": 16604127, "10": 534287, "11": 552880, "12": 137270, "13": 16381200, "14": 16475569,
+         "15": 17349841, "16": 8532401, "17": 336367, "18": 283627, "19": 176858, "20": 499586, "21": 6621300,
+         "22": 11658691, "X": 1147765, "Y": 30812232, "M": 0},
 }
 
 # Stored primary sequence lengths for major builds (guaranteed identical)
@@ -246,9 +250,18 @@ seqnam = {
 
 # Templates for sequencer ID's used in SN field of BAMs and @seqIDD of FASTQs; see http://bit.ly/2TfoAP2
 # relying on "ordered Dict" (Python 3.7 and later). HWI- prefix appears to be for Solexa original Genome Analyzer series
+# Order similar entries from more specific to more general.
 valid_markdup = ("Illumina", "Solexa", "MGI DNB")
 sequencers = {      # Wanted re.compile for the raw strings but import re not possible as this file is globally imported
     # SeqID key :    [RegEx for seqID in FASTQ or QNAME in BAM , RegEx for fields in markdup, order for markdup]
+    'Illumina NS 6000 (Dante)':  [r"^(A009[126][056]):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Illumina NS 6000 (FTDNA)':  [r"^(A00186):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Illumina NS 6000 (GeneDX)': [r"^(A00571):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Illumina NS 6000 (Ill SD)': [r"^(A00582):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina Novaseq 6000':     [r"^(M_)?(A\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina NextSeq 500/550':  [r"^(N[BS]\d{6}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
@@ -271,7 +284,7 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
     'Illumina HiSeq 4000':       [r"^(K\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'Solexa GAxx? (FTDNA)':      [r"^(SN\d{6,8}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Solexa GAxx? (FTDNA)':      [r"^(SN\d{6,8}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina HiSeq X':          [r"^(ST[-_])?(E\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
@@ -281,8 +294,12 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
     'Illumina MiSeq':            [r"^(M\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
+    'MGI DNB T7 (Nebula)':       [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T7':                [r"^(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T10 (Nebula)':      [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T10':               [r"^(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB G400':              [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
@@ -328,8 +345,8 @@ os_totmem   = 10**9                 # OS Platform Total available memory for lar
 os_mem      = "500M" # type: [str]  # OS Platform amount of memory per thread available (overriden later) (string)
 os_pid      = 0                     # OS Process ID of this run; just set to 1000 till read to get the type
 
-os_threads_saved = 0                # Exception: saved setting possibly different than saved user desired setting
-os_totmem_saved  = 0                # Exception: saved setting possibly different than saved user desired setting
+os_threads_saved = 0                # User desired override of platform threads
+os_totmem_saved  = 0                # User desired override of platform total memory (in GB)
 
 # from Typing import Optional
 # Users home area (determined from OS) and setting files we will look for and manipulate there

@@ -17,14 +17,16 @@ if [ ! "${BASH}" ]; then
   (return 0 2>/dev/null) && return || exit
 fi
 
-export curlx="curl -kLZC - --retry 5"
+export curlx="curl -kLC - --retry 5"
+export zipdir="WGSExtractv4"   # Directory stored in zip files (used in make_release.sh and installer)
+export release=WGSExtractv4    # Set toplevel folder inside .zip
 
 # Most of the declare and export statements are not needed as this file is sourced. We add them to document what is
 # being set and used externally by scripts that source this one (functions, variables) and to help shellcheck
 # There could be instances of sub-shell calls that need them though
 
 # ------------------------------------------------------------------------------------------------
-# PATH not fully set (yet); override builtin (ancient) BASH on path for many OSs
+# PATH not fully set (yet); override builtin (ancient) BASH on path for some OSs. Need path for dirname, basename, etc
 case $OSTYPE in
   msys* | cygwin*)
     bashx="/bin/bash.exe"
@@ -51,28 +53,29 @@ export PATH         # System wide (BASH) variable
 # https://stackoverflow.com/questions/3601515/how-to-check-if-a-variable-is-set-in-bash/16753536#16753536
 # https://stackoverflow.com/questions/35006457/choosing-between-0-and-bash-source
 
-# ------------------------NEED PATH SET FIRST-------------------------------------------------------
+# ------------------------SETUP PATH TO INSTALLATION FIRST------------------------------------------
 # Make sure we are in the installation directory (and leave the variable there to find it again) ...
-if [[ -z ${WGSEFIN:+set} ]]; then   # If not already set ...
-  WGSEDIR=$(dirname "$0")           # Get the (calling) script location to determine install directory
-  WGSEABS=$(cd "$WGSEDIR"; pwd)     # By cd'ing to it, resolve any aliases and symlinks
+if [[ -z ${WGSEFIN:+set} ]]; then           # If not already set ...
+  WGSEDIR=$(dirname "${BASH_SOURCE[0]}")    # Get the (calling) script location to determine install directory
+  WGSEABS=$(cd "$WGSEDIR"; pwd)     # By cd'ing to it, resolve any aliases and symlinks (readlink not always available)
 else
   WGSEABS="${WGSEFIN}"
 fi
-if [[ $(basename "${WGSEABS}") == "scripts" ]]; then    # We ignored scipts check in initial uses
+if [[ $(basename "${WGSEABS}") == "scripts" ]]; then
   WGSEABS=$(dirname "${WGSEABS}")   # In case in scripts/ subdirectory then move up a level
 fi
 case $OSTYPE in
   msys* | cygwin*)
-    temp=$(cygpath -u "${WGSEABS}") # pwd in Cygwin64 sometiems returns DOS style path with trailing slash
+    temp=$(cygpath -u "${WGSEABS}") # pwd in Cygwin64 sometimes returns DOS style path with trailing slash
     WGSEFIN="${temp%/}" ;;
   darwin* | linux*)
     WGSEFIN="${WGSEABS%/}"  ;;      # REMOVED Escape embedded spaces: ${WGSEABS/ /\\ }
   *)  printf "*** Error: unknown OSTYPE of %s\n" "$OSTYPE"
       (return 0 2>/dev/null) && return || exit  ;;
 esac
-cd "${WGSEFIN}"                     # cd will accept "sp ace", sp\ ace, but not "sp\ ace"; which we had at first
+# cd "${WGSEFIN}"     # cd will accept "sp ace", sp\ ace, but not "sp\ ace"; which we had at first
 export WGSEFIN
+
 
 # ------------------------------------------------------------------------------------------------
 # Get users home directory; if in Windows, their true user home and not cygwin BASH one
@@ -111,6 +114,24 @@ cpu_arch=$(uname -m)    # Generally, always x86_64. But may be aarm64 for Apple 
 export osrelease cpu_arch
 
 # ------------------------------------------------------------------------------------------------
+# Get Python access (assuming only used when already installed; as this file is sourced by the installer)
+
+case $OSTYPE in
+  msys* | cygwin*)
+    pythonx="${WGSEFIN}/python/python.exe"
+    oWGSEFIN=$(cygpath -m "${WGSEFIN}")  ;;
+  darwin*)
+    pythonx="/usr/local/bin/python3"
+    oWGSEFIN="$WGSEFIN"  ;;
+  linux*)
+    pythonx="python3"
+    oWGSEFIN="$WGSEFIN"  ;;
+esac
+export pythonx  oWGSEFIN
+
+export process_refgenomes="${oWGSEFIN}/scripts/process_refgenomes.sh"
+
+# ------------------------------------------------------------------------------------------------
 #
 # Globally used function calls
 #
@@ -129,15 +150,17 @@ find_reflibdir () {
       newreflib="null"                        # If command below fails; then returns "null", not ""
       newreflib=$(jq -r '."reflib.FP"' "${home}/.wgsextract" )   # Return string from settings (else "null")
 
-      if [[ "$newreflib" != "null" ]]; then     # Because jq returns a 4 character string and not "", convuluted check
-        tempref=$(cygpath.exe -u "${newreflib}")
+      if [[ "$newreflib" != "null" ]]; then     # Because jq returns a 4 character string "null" and not ""
+        case $OSTYPE in
+          msys* | cygwin*)    tempref=$(cygpath.exe -u "$newreflib")  ;;    # Massage Windows version
+          darwin* | linux*)   tempref="$newreflib"  ;;
+        esac
         # printf "Reference Library was at %s\n but moved to %s in settings.\n" "${reflibdir}" "${tempref}"
         reflibdir="${tempref}"              # From settings file -- reference library was moved
       fi
     else
-      echo 'JQ is needed by this script and not found.  See https://github.com/stedolan/jq/ for more information.'
-      reflibdir=""
-      return
+      # See https://github.com/stedolan/jq/ for more information.
+      echo "*** ERROR: JQ is needed by find_reflibdir but not found."
     fi
   fi
 
@@ -296,7 +319,6 @@ export -f check_release_track
 declare replace upgrade
 install_or_upgrade() {    # $1 is package
   zipfile="$1.zip"        # Temporary zip file name after download amd before extract
-  zipdir="WGSExtractv4"   # Directory stored in zip files (set in make_release.sh)
   destpath="."            # Where to put the archive content
 
   case $1 in
@@ -438,7 +460,11 @@ install_or_upgrade() {    # $1 is package
           chmod a+x ./*.bat ./*.sh ./*.command scripts/*.sh  ;;
 
         reflib)
-          \cp -rf ${zipdir}/* .  ;;  # Should only be reference/ but copy everything for now
+          [ ! -f "${reflibdir}" ] && mkdir "${reflibdir}"   # Used to just copy zipdir which created reference/
+          pushd ${zipdir}/reference > /dev/null ;  \cp -rf ./* "${reflibdir}"  ;  popd > /dev/null
+
+          \cp -f "${reflibdir}00README_genomes.txt" "${reflibdir}genomes/"  # Install new readme in genomes/ subdir
+          \rm -f "${reflibdir}genomes/genomes.csv" || true   ;;  # Want to force new seed_genomes.csv
 
         tools)
           \cp -rf ${zipdir}/* .     # Simply copy everything; allows easy additions without modifying here
@@ -498,8 +524,6 @@ read_genomes_file () {
   export pytcode source finalf initf gurl menopt sncnt snnam descr
 }
 export -f read_genomes_file
-
-export process_refgenomes="${WGSEFIN}/scripts/process_refgenomes.sh"
 
 filebad() {  # file name, min size to check
   # Check if file bad: does not exist or is smaller than the minimum size allowed

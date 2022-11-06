@@ -390,9 +390,9 @@ def set_BAM_file(BAM_FN):
         wgse.BAM = BAMFile(BAM_FN)      # Process the BAM by opening file, reading header and setting up Class instance
     except BAMContentErrorFile as err:
         # Identical content at this point to normal error as file was added into reason already
-        if err.reason != "RefGen":
+        if err.reason != "RefGen":      # Special to indicate error already reported
             wgse_message("error", 'InvalidBAMTitle', True,
-                         wgse.lang.i18n['errBAMFile'].replace("{{BAMF}}", BAM_FN) + err.reason)
+                          wgse.lang.i18n['errBAMFile'].replace("{{BAMF}}", BAM_FN) + err.reason)
         if wgse.BAM:                    # If set, then delete due to error and restore old value ;
             wgse.BAM = save_orig_BAM    # garbage collect the new BAM
         # Leave old BAM in place as new one failed; fall through as deleted temporary

@@ -44,7 +44,7 @@ class ReferenceLibrary:
     _RefGenome_FBS = {
         'hg19': "hg19.fa.gz",
         'hg37': "hg19_yseq.fa.gz",
-        'hg37wg': "hg19_wgse.fa.gz",
+        'hg37w': "hg19_wgse.fa.gz",
         'hs37-': "human_g1k_v37.fasta.gz",
         'hs37': "hs37.fa.gz",
         'hs37d5': "hs37d5.fa.gz",
@@ -52,11 +52,14 @@ class ReferenceLibrary:
         'GRCh37': "Homo_sapiens.GRCh37.dna.toplevel.fa.gz",
         "hg38": "hg38.fa.gz",
         "hs38": "hs38.fa.gz",
-        "hs38a": "hs38a.fa.gz",
+        "hs38a": "hs38a.fna.gz",
+        "hs38d1": "hs38d1.fna.gz",
+        "hs38d1s": "hs38d1s.fa.gz",
+        "hs38d1v": "GRCh38_Verily_v1.genome.fa.gz",
+        "hs38d1a": "hs38d1a.fna.gz",
         "hs38DH": "hs38DH.fa.gz",
-        "hs38s": "hs38s.fa.gz",
         "GRCh38": "Homo_sapiens.GRCh38.dna.toplevel.fa.gz",
-        "GRCh38-": "GRCh37.primary_assembly.genome.fa.gz",
+        "GRCh38-": "GRCh38.primary_assembly.genome.fa.gz",
         "THGv27": "hg002xy_v2.7.fasta.gz",
         "THGv20": "hg002xy_v2.fasta.gz",
         "HPPv11": "CHM13v11Y.fa.gz",
@@ -64,10 +67,11 @@ class ReferenceLibrary:
         "THG1243v3": "hg01243_v3.fna.gz",
         "THGySeqp": "hg38_CP086569.fasta.gz",
         "T2Tv20": "chm13v2.0.fa.gz",
-        "T2Tv20a": "GCA_009914755.4.fa.gz",
+        "T2Tv20a": "GCA_009914755.4.fna.gz",
         "T2Tv11": "chm13.draft_v1.1.fasta.gz",
         "T2Tv10": "chm13.draft_v1.0.fasta.gz",
-        "T2Tv09": "chm13.draft_v0.9.fasta.gz"
+        "T2Tv09": "chm13.draft_v0.9.fasta.gz",
+        "unknown": "unknown"
     }
 
     def __init__(self, default_FP):
@@ -168,35 +172,37 @@ class ReferenceLibrary:
         refgenome_FN  = unquote(refgenome_qFN)
         refgenome_oFN = nativeOS(refgenome_FN)
         refgenome_FBS = os.path.basename(refgenome_FN)
-        refgenome = [key for key in self._RefGenome_FBS if self._RefGenome_FBS[key] == refgenome_FBS][0]
+        if refgenome_FBS != "unknown":
+            refgenome = [key for key in self._RefGenome_FBS if self._RefGenome_FBS[key] == refgenome_FBS][0]
 
-        # Also check the post-process file from our application
-        special = refgenome_oFN.replace("fa.gz", "wgse").replace("fna.gz", "wgse").replace("fasta.gz", "wgse")
+            # Also check for the post-process file from our application
+            special = refgenome_oFN.replace("fa.gz", "wgse").replace("fna.gz", "wgse").replace("fasta.gz", "wgse")
 
-        if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
-           os.path.isfile(special):
-            return not missing
+            if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
+               os.path.isfile(special):
+                return not missing
 
-        # Give user a chance to resolve issue by fetching the missing file; check again after
-        message = wgse.lang.i18n["errRefGenFileMissing"]
-        message = message.replace("{{FILE}}", refgenome_FBS).replace("{{REFGEN}}", refgenome)
-        result = wgse_message("yesnocancel", "errRefGenFileMissingTitle", True, message)
+            # Give user a chance to resolve issue by fetching the missing file; check again after
+            message = wgse.lang.i18n["errRefGenFileMissing"]
+            message = message.replace("{{FILE}}", refgenome_FBS).replace("{{REFGEN}}", refgenome)
+            result = wgse_message("yesnocancel", "errRefGenFileMissingTitle", True, message)
 
-        if result is None:  # User hit Cancel to decline to fix the missing refgenome. Simply return with missing.
-            return missing
+            if result is None:  # User hit Cancel to decline to fix the missing refgenome. Simply return with missing.
+                return missing
 
-        if result:          # User hit Yes to have us to load the missing reference genome for them
-            get_and_process = nativeOS(f'{wgse.install_FP}scripts/get_and_process_refgenome.sh')
-            command = [wgse.bashx_oFN, get_and_process, refgenome_FBS, wgse.prefserver]
-            run_bash_script("GenLoadGenome", command, parent=parent, direct=True)
-            # The above generates a one line command to execute directly (no temp folder bash script)
+            if result:          # User hit Yes to have us to load the missing reference genome for them
+                get_and_process = nativeOS(f'{wgse.install_FP}scripts/get_and_process_refgenome.sh')
+                command = [wgse.bashx_oFN, get_and_process, refgenome_FBS, wgse.prefserver]
+                run_bash_script("GenLoadGenome", command, parent=parent, direct=True)
+                # The above generates a one line command to execute directly (no temp folder bash script)
+            # else user hit No after running Library.* themself; so hopefully should be available now ...
 
-        # We are here because either we tried to load the reference genome OR they tried using the Library command
-        #  before responding NO. Either way, we need to again check if the refgenome exists and simply report
-        #  a final error if still not there.
-        if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
-           os.path.isfile(special):
-            return not missing
+            # We need to check again in case the refgenome now exists
+            if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
+               os.path.isfile(special):
+                return not missing
+        else:
+            refgenome = "unknown"
 
         # Simply do an error pop-up to let them know the current command will cancel (as the file is still missing)
         message = wgse.lang.i18n["errRefGenFileStillMissing"]
@@ -212,11 +218,11 @@ class ReferenceLibrary:
         """
         # We do not yet support NCBI models directly (the 4th class); we realign draft, early T2T style models to its final
         return  ("hg37",    93) if ref_genome == "hg38" else \
-                ("hs37d5",  86) if ref_genome in ["hs38", "hs38DH", "hs38s"] else \
-                ("GRCh37", 297) if ref_genome == "GRCh38" else \
+                ("hs37d5",  86) if ref_genome in ["hs38", "hs38a", "hs38d1", "hs38d1a", "hs38d1s","hs38DH", "hs38d1v"] else \
+                ("GRCh37", 297) if ref_genome in ["GRCh38", "GRCh38-"] else \
                 ("hg38",   455) if ref_genome in ["hg37", "hg19"] else \
                 ("hs38",   195) if ref_genome in ["hs37d5", "hs37", "hs37-", "T2Tv20"] else \
-                ("GRCh38", 639) if ref_genome == "GRCh37" else \
+                ("GRCh38", 639) if ref_genome in ["GRCh37", "GRCh37="] else \
                 ("T2Tv20",  25) if ref_genome in ["T2Tv11", "T2Tv10", "T2Tv09", "THGySeqp", "THGv27", "THGv20",
                                                   "THG1243v3", "HPPv11", "HPPv1"] else \
                 ("error", 0)
@@ -291,7 +297,10 @@ class ReferenceLibrary:
         Also used when need to ask for a reference genome during general alignment or cannot find a match for realign.
         Returns a typle of Refgenome code / string and the SN count for that reference
         """
-        
+        # Todo rework to use genomes.csv file to create radio button table or drop down; disabling ones with SN count
+        #  smaller in ref than BAM here; wrong SN naming convention, etc. Biggest issue is patched models. Only
+        #  latest GRCh models from Ensembl here include patch releases of base models.
+
         # mainWindow.withdraw()
         rbRefgenome = StringVar(wgse.window)
 
@@ -389,9 +398,9 @@ class ReferenceLibrary:
         rbhppv1.grid(column=1, row=rowcnt, padx=5, pady=3)
         rowcnt += 1
 
-        rbhs38s = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS38s'], font=font['14'],
-                              indicatoron=False, variable=rbRefgenome, value=("HS38s", 2581))
-        rbhs38s.grid(column=0, columnspan=2, row=rowcnt, padx=5, pady=3)
+        rbhs38d1s = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS38s'], font=font['14'],
+                                indicatoron=False, variable=rbRefgenome, value=("hs38d1s", 2581))
+        rbhs38d1s.grid(column=0, columnspan=2, row=rowcnt, padx=5, pady=3)
         rowcnt += 1
 
         if not inBAM:       # Only display if in BAM (cannot select Unknown if in Align command)
@@ -422,7 +431,7 @@ class ReferenceLibrary:
 
             if not (wgse.BAM.Build == 38 and wgse.BAM.SNTypeC == "Num"):
                 rbgrch38.configure(state='disabled')
-                rbhs38s.configure(state='disabled')
+                rbhs38d1s.configure(state='disabled')
 
             if not (wgse.BAM.Build == 38 and wgse.BAM.SNTypeC == "Chr"):
                 rbhs38.configure(state='disabled')
@@ -443,7 +452,6 @@ class ReferenceLibrary:
         askRefgenWindow.grab_set()  # ala mainloop for Toplevel, transient windows
         askRefgenWindow.wait_window()
 
-        # Cannot have tuple for return variable; only int or str. So need to recreate tuple
         # If hit "x' to close window or Done without selecting, then string variable is empty
         refgenome, snCnt = rbRefgenome.get().split() if rbRefgenome.get() else ("Unknown", 0)
         if inBAM:     # Store result in BAM class settings

@@ -16,6 +16,18 @@
 np=16         # Number of Processors to use when available for bgzip  (Todo should read from system)
 LANG=POSIX		# Needed for sort command
 
+WGSEDIR=$(/usr/bin/dirname "${BASH_SOURCE[0]}")   # Get the script location to determine install directory
+WGSEABS=$(cd "$WGSEDIR"; pwd)                     # By cd'ing to it, resolve any aliases and symlinks
+if [[ $(/usr/bin/basename "${WGSEABS}") == "scripts" ]]; then
+  WGSEFIN=$(/usr/bin/dirname "${WGSEABS}")        # In case in scripts/ subdirectory then move up a level
+else
+  WGSEFIN="${WGSEABS}"    # Removed escaping embeeded spaces ${WGSEABS/ /\\ }/
+fi
+
+declare pythonx
+declare oWGSEFIN
+source "${WGSEFIN}/scripts/zcommon.sh" dummy
+
 #
 # This script works off a directory or a file parameter list passed as arguments
 #   * If parameter list is one or more files, it works off that.
@@ -78,11 +90,10 @@ if [[ $# -eq 0 || ${#file_list[@]} -eq 0 ]] ; then
   printf "Files with extension fa, fna, fasta, gz, zip, bz, bz2, or 7z are considered FASTAs.\n"
   printf "\n"
   printf "Processes Reference Genome FASTA files to assure in the correct compression \n"
-  printf "  format. Then creates the DICT and indices needed by tools.  Finally catalogs\n"
+  printf "  format. Then create the DICT file and indices needed by tools.  Finally catalog\n"
   printf "  the file for WGSE use.  Processing a whole directory causes the catalog to\n"
   printf "  be cleared first (mini-clean). Otherwise, the catalog is appended with any newly\n"
   printf "  processed files. Only non-existing or older-than-the-FASTA files are created.\n"
-  printf "Pipe output through ""grep -v"" to get filter purely informational messages.\n"
   (return 0 2>/dev/null) && return || exit
 fi
 
@@ -151,7 +162,7 @@ fi
 # -----------------------------------------------------------------------------------------------------------------
 # Loop through for each file to process ...
 for file in "${file_list[@]}" ; do
-  # echo "***DEBUG: file = $file"
+  # echo "***DEBUG: file = $file ; cwd is $PWD"
 
   # For common case of using current directory, strip off ./ that starts each file name
   if [[ "${file:0:2}" == "./" ]] ; then
@@ -251,14 +262,14 @@ for file in "${file_list[@]}" ; do
   # Reminder: -nt is the BASH "file newer than" operator
   filed=$(echo "$filen" | sed "s/.fasta.gz//;s/.fna.gz//;s/.fa.gz//")  # strip known extension to add .dict back on
   fbnn=${filen##*/}         # We use the whole filename for status reporting; so if changed need a new basename
-  [ "$filen" -nt "$filed.dict" ] && echo "$fbnn: Creating FA DICTionary"      && samtools dict "$filen" -o "$filed.dict"
-  [ "$filen" -nt "$filen.fai" ]  && echo "$fbnn: Creating FA Index (FAI)"     && samtools faidx "$filen"    # Usually creates .gzi as well
-  [ "$filen" -nt "$filen.gzi" ]  && echo "$fbnn: Creating BGZip Index (GZI)"  && bgzip -r "$filen"          # Also samtools index works
-
-  # Those were the quick and easy ones; now the BWA Index which adds 5.5 GB of files and takes near an hour
+  [ "$filen" -nt "${filed}.dict" ] && echo "$fbnn: Creating FA DICTionary"      && samtools dict "$filen" -o "$filed.dict"
+  [ "$filen" -nt "${filen}.fai"  ] && echo "$fbnn: Creating FA Index (FAI)"     && samtools faidx "$filen"    # Usually creates .gzi as well
+  [ "$filen" -nt "${filen}.gzi"  ] && echo "$fbnn: Creating BGZip Index (GZI)"  && bgzip -r "$filen"          # Also samtools index works
+  [ "$filen" -nt "${filed}_ncnt.csv" ] && echo "$fbnn: Counting N's (ncnt, nbin)"  \
+                    && ${pythonx} "${oWGSEFIN}/program/countingNs.py" "${filen}" | grep -v "INFO"
   #   BWA Index creates .bwt (30 min, 3 GB), .pac (800MB), .ann, .amb, and .sa (10 min, 1.5GB); with 900M original, 6.4GB total!
   # [ "$filen" -nt "$filen.bwt" ]  && echo "$filen: Creating BWA Indices: 45 min, 5.5 GB" && bwa index "$filen"
-  # Todo add parameter to optionally turn on BWA index capability
+  # Todo add parameter to optionally turn on BWA index capability ; maybe add ncnt to that as well
 
   # ---------------------------------------------------------------------------------------------------------------
   # Create special WGS Extract catalog entry from the DICT file; processing a directory cleared all .wgse files first
