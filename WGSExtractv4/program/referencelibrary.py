@@ -44,7 +44,7 @@ class ReferenceLibrary:
     _RefGenome_FBS = {
         'hg19': "hg19.fa.gz",
         'hg37': "hg19_yseq.fa.gz",
-        'hg37w': "hg19_wgse.fa.gz",
+        'hg37w': "hg19_WGSE.fa.gz",
         'hs37-': "human_g1k_v37.fasta.gz",
         'hs37': "hs37.fa.gz",
         'hs37d5': "hs37d5.fa.gz",
@@ -161,48 +161,52 @@ class ReferenceLibrary:
         in conversion back to something useful.
         """
 
-        RefGenome_qFN = f'"{self.gen_FP}{self._RefGenome_FBS.get(ref_genome, "unknown")}"'
-        return RefGenome_qFN
+        RefGenomeFBS = self._RefGenome_FBS.get(ref_genome, "unknown")
+        if ref_genome and "unknown" not in [ref_genome, RefGenomeFBS]:
+            return f'"{self.gen_FP}{RefGenomeFBS}"'
+        # else return null
 
     def missing_refgenome(self, refgenome_qFN, parent=wgse.window):
         """ Check stored reference genome filename for existing and large enough; report error and give chance to
         correct if not; return final status. Calling this routine assumes the ref genome is required.  """
         missing = True      # Default return value
 
+        if not refgenome_qFN:   # Nothing specified; maybe user cancelled specifying; simply return
+            return missing
+
         refgenome_FN  = unquote(refgenome_qFN)
         refgenome_oFN = nativeOS(refgenome_FN)
         refgenome_FBS = os.path.basename(refgenome_FN)
-        if refgenome_FBS != "unknown":
-            refgenome = [key for key in self._RefGenome_FBS if self._RefGenome_FBS[key] == refgenome_FBS][0]
 
-            # Also check for the post-process file from our application
-            special = refgenome_oFN.replace("fa.gz", "wgse").replace("fna.gz", "wgse").replace("fasta.gz", "wgse")
+        refgenome = [key for key in self._RefGenome_FBS if self._RefGenome_FBS[key] == refgenome_FBS][0]
 
-            if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
-               os.path.isfile(special):
-                return not missing
+        # Also check for the post-process file from our application
+        special = refgenome_oFN.replace("fa.gz", "wgse").replace("fna.gz", "wgse").replace("fasta.gz", "wgse")
 
-            # Give user a chance to resolve issue by fetching the missing file; check again after
-            message = wgse.lang.i18n["errRefGenFileMissing"]
-            message = message.replace("{{FILE}}", refgenome_FBS).replace("{{REFGEN}}", refgenome)
-            result = wgse_message("yesnocancel", "errRefGenFileMissingTitle", True, message)
+        # Standard case -- refgenome file found and correct size
+        if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
+           os.path.isfile(special):
+            return not missing
 
-            if result is None:  # User hit Cancel to decline to fix the missing refgenome. Simply return with missing.
-                return missing
+        # Give user a chance to resolve issue by fetching the missing file; check again after
+        message = wgse.lang.i18n["errRefGenFileMissing"]
+        message = message.replace("{{FILE}}", refgenome_FBS).replace("{{REFGEN}}", refgenome)
+        result = wgse_message("yesnocancel", "errRefGenFileMissingTitle", True, message)
 
-            if result:          # User hit Yes to have us to load the missing reference genome for them
-                get_and_process = nativeOS(f'{wgse.install_FP}scripts/get_and_process_refgenome.sh')
-                command = [wgse.bashx_oFN, get_and_process, refgenome_FBS, wgse.prefserver]
-                run_bash_script("GenLoadGenome", command, parent=parent, direct=True)
-                # The above generates a one line command to execute directly (no temp folder bash script)
-            # else user hit No after running Library.* themself; so hopefully should be available now ...
+        if result is None:  # User hit Cancel to decline to fix the missing refgenome. Simply return with missing.
+            return missing
 
-            # We need to check again in case the refgenome now exists
-            if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
-               os.path.isfile(special):
-                return not missing
-        else:
-            refgenome = "unknown"
+        if result:          # User hit Yes to have us to load the missing reference genome for them
+            get_and_process = nativeOS(f'{wgse.install_FP}scripts/get_and_process_refgenome.sh')
+            command = [wgse.bashx_oFN, get_and_process, refgenome_FBS, wgse.prefserver]
+            run_bash_script("GenLoadGenome", command, parent=parent, direct=True)
+            # The above generates a one line command to execute directly (no temp folder bash script)
+        # else not result: user hit No after running Library.* themself; so hopefully should be available now ...
+
+        # We need to check again in case the refgenome now exists (either we loaded or user did)
+        if os.path.isfile(refgenome_oFN) and os.path.getsize(refgenome_oFN) > 500000000 and \
+           os.path.isfile(special):
+            return not missing
 
         # Simply do an error pop-up to let them know the current command will cancel (as the file is still missing)
         message = wgse.lang.i18n["errRefGenFileStillMissing"]
@@ -398,9 +402,13 @@ class ReferenceLibrary:
         rbhppv1.grid(column=1, row=rowcnt, padx=5, pady=3)
         rowcnt += 1
 
-        rbhs38d1s = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS38s'], font=font['14'],
+        rbhs38d1 = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS38d1'], font=font['14'],
+                            indicatoron=False, variable=rbRefgenome, value=("hs38d1", 2580))
+        rbhs38d1.grid(column=0, row=rowcnt, padx=5, pady=3)
+
+        rbhs38d1s = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS38d1s'], font=font['14'],
                                 indicatoron=False, variable=rbRefgenome, value=("hs38d1s", 2581))
-        rbhs38d1s.grid(column=0, columnspan=2, row=rowcnt, padx=5, pady=3)
+        rbhs38d1s.grid(column=1, row=rowcnt, padx=5, pady=3)
         rowcnt += 1
 
         if not inBAM:       # Only display if in BAM (cannot select Unknown if in Align command)
@@ -431,6 +439,7 @@ class ReferenceLibrary:
 
             if not (wgse.BAM.Build == 38 and wgse.BAM.SNTypeC == "Num"):
                 rbgrch38.configure(state='disabled')
+                rbhs38d1.configure(state='disabled')
                 rbhs38d1s.configure(state='disabled')
 
             if not (wgse.BAM.Build == 38 and wgse.BAM.SNTypeC == "Chr"):

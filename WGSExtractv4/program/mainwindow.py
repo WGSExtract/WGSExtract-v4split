@@ -322,19 +322,6 @@ def set_BAM_window_settings():
     bamUnselectButton.configure(state="normal")
     bamUnselectButton.grid()     # Make button visible
 
-    # Colorize long run buttons; pink for an hour or so; deep red for Align (4+ hours)
-    # Not necessarily just BAM frame buttons ...
-    bamRealignButton.config(bg='red')
-    bamAlignButton.config(bg='red')
-    # Todo Do not color if results file available or specific direction (e.g. CRAM to BAM)
-    autosomalFormatsButton.config(bg='#ffb3fe')
-    fastqFastqcButton.config(bg='#ffb3fe')
-    bamConvertButton.config(bg='#ffb3fe')
-    SNPVCFButton.config(bg='#ffb3fe')
-    InDelVCFButton.config(bg='#ffb3fe')
-    CNVVCFButton.config(bg='#ffb3fe')
-    SVVCFButton.config(bg='#ffb3fe')
-
 
 def button_select_BAM_file():
     """
@@ -885,9 +872,10 @@ def _adjust_mem_threads(file_size, file_type, sort_type):
     app = f'{sort_type} Sort'
     tempsize = str(int(file_size * cram_mult * name_mult / 10**9))
     outsize = str(int(file_size * cram_mult / 10**9))
-    message = wgse.lang.i18n["infoFreeSpace"].replace("{{APP}}", app).replace("{{SIZE}}", tempsize)
-    message = message.replace("{{FINAL}}", outsize)
-    wgse_message("info", "infoFreeSpaceTitle", True, message)
+    message = wgse.lang.i18n["infoFreeSpace"].replace(
+        "{{APP}}", app).replace("{{SIZE}}", tempsize).replace("{{FINAL}}", outsize)
+    if not wgse_message("okcancel", "infoFreeSpaceTitle", True, message):
+        return 0, 0
 
     mpt = wgse.os_totmem // wgse.os_threads     # Current setting from program startup (os_mem as integer)
     min_mpt = int(temp_mult * file_size * cram_mult * name_mult / files_max)    # Minimum mem per thread on MacOS
@@ -1158,7 +1146,7 @@ def button_align_BAM(inRealign=False):
     else:
         f2_oFN = f2_quFN = ""
 
-    # If not (set and f1_FN exists and (not paired or f2_FN exists)
+    # If not (set and f1_FN exists and (not paired or f2_FN exists); also check large enough
     if not (f1_FN and os.path.isfile(f1_oFN) and os.path.getsize(f1_oFN) > 1000000 and
             (not paired or (f2_FN and os.path.isfile(f2_oFN) and os.path.getsize(f2_oFN) > 1000000))):
         wgse_message("error", 'errFASTQMissingTitle', True,
@@ -1190,13 +1178,17 @@ def button_align_BAM(inRealign=False):
     if inRealign:
         new_refgenome, new_SNCnt = wgse.reflib.refgen_liftover(wgse.BAM.Refgenome)
         liftover = True
-    if not inRealign or new_refgenome == "error":       # In case liftover failed when inRealign
+    if not inRealign or new_refgenome == "error":       # also in case liftover failed when inRealign
         new_refgenome, new_SNCnt = wgse.reflib.ask_reference_genome(inBAM=False)
         liftover = False
+    if not new_refgenome or new_refgenome in ["error", "unknown"]:   # Must have refgenome specified; so simply exit
+        wgse.BAM = saveBAM
+        mainwindow_resume() if not inRealign else ""
+        return False
 
-    refgen_qFN = wgse.reflib.get_refgenome_qFN(new_refgenome) if new_refgenome else ""
+    refgen_qFN = wgse.reflib.get_refgenome_qFN(new_refgenome)
     if wgse.reflib.missing_refgenome(refgen_qFN):
-        # Check routine reports error if reference file does not exist
+        # Check routine reports error if reference file does not exist when specified; otherwise simply return
         wgse.BAM = saveBAM
         mainwindow_resume() if not inRealign else ""
         return False
@@ -1679,7 +1671,7 @@ def set_output_path(new_FP):
         return
 
     # Assure trailing os_slash; universalOS value so always single forward slash
-    new_FP += '/' if new_FP[-1] != '/' else new_FP
+    new_FP += '/' if new_FP[-1] != '/' else ""
 
     wgse.outdir.change(new_FP)      # Call class to actually change value
 
@@ -3181,6 +3173,19 @@ def mainwindow_setup():
         # DEBUG Tab
         runMicroParallelButton
     ]
+
+    # Colorize long run buttons; pink for an hour or so; deep red for Align (4+ hours)
+    # Not necessarily just BAM frame buttons ...
+    bamRealignButton.config(bg='red')
+    bamAlignButton.config(bg='red')
+    # Todo Do not color if results file available or specific direction (e.g. CRAM to BAM)
+    autosomalFormatsButton.config(bg='#ffb3fe')
+    fastqFastqcButton.config(bg='#ffb3fe')
+    bamConvertButton.config(bg='#ffb3fe')
+    SNPVCFButton.config(bg='#ffb3fe')
+    InDelVCFButton.config(bg='#ffb3fe')
+    CNVVCFButton.config(bg='#ffb3fe')
+    SVVCFButton.config(bg='#ffb3fe')
 
     # We may have called mainwindow_setup() after already loading saved settings (including a BAMFile) or
     #   due to a language change midstream. So need to modify default setup for changed values.

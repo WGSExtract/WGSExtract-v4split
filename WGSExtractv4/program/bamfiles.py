@@ -194,7 +194,7 @@ class BAMFile:
         run_bash_script("GetBAMHeader", commands)
 
         bamhead_oFN = unquote(nativeOS(bamhead_qFN))
-        if not os.path.exists(bamhead_oFN) or os.path.getsize(bamhead_oFN) < 1000:  # Command success check
+        if not os.path.exists(bamhead_oFN) or os.path.getsize(bamhead_oFN) < 600:  # Command success check
             raise BAMContentError('errBAMHeader')
         try:
             with open(bamhead_oFN, "r") as f:

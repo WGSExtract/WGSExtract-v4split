@@ -254,13 +254,14 @@ seqnam = {
 valid_markdup = ("Illumina", "Solexa", "MGI DNB")
 sequencers = {      # Wanted re.compile for the raw strings but import re not possible as this file is globally imported
     # SeqID key :    [RegEx for seqID in FASTQ or QNAME in BAM , RegEx for fields in markdup, order for markdup]
-    'Illumina NS 6000 (Dante)':  [r"^(A009[126][056]):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina NS 6000 (Dante)':  [r"^(A0[01][29][126][056]):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    #    Serial #'s 910, 925 and 966 from Jul 2020- ; added 1245 in Fall 2022
     'Illumina NS 6000 (FTDNA)':  [r"^(A00186):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina NS 6000 (GeneDX)': [r"^(A00571):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
-    'Illumina NS 6000 (Ill SD)': [r"^(A00582):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina NS 6000 (Illum)':  [r"^(A00582):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina Novaseq 6000':     [r"^(M_)?(A\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
@@ -304,8 +305,8 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB G400':              [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB G400 FAST':         [r"^([CV]100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                  r"[CV]100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB G400 FAST':         [r"^([CV]L?100\d{6})(L\d)(C\d{3})(R\d{3})_?(\d{6,8})([/1]?|[/2]?)$",
+                                  r"[CV]L?100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     "MGI DNB G400 (ySeq)":       [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
                                   r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
     'PacBio HiFi Revio':         [r"^(m\d{5})_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n

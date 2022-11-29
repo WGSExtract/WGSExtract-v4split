@@ -49,7 +49,7 @@ def wgse_message(etype, title, bodyx, body):
     elif etype == "yesno":          # returns True (Yes), False (No)
         return messagebox.askyesno(ttitle, tbody)
     elif etype == "okcancel":       # returns True (OK), False (Cancel)
-        return messagebox.askyesno(ttitle, tbody)
+        return messagebox.askokcancel(ttitle, tbody)
     elif etype == "yesnocancel":    # returns True (Yes), False (No), None (Cancel)
         return messagebox.askyesnocancel(ttitle, tbody)
 
@@ -155,6 +155,7 @@ class TemporaryFiles:
         self.FB   = None            # Now will always be the PID
 
         self.default_FP = None      # For the root "default"
+        self.save_FP = None
 
         self.change(default_FP)     # Initial call uses this value to define default_FP
 
@@ -189,7 +190,7 @@ class TemporaryFiles:
            (wgse.BAM and dir_FP == wgse.BAM.file_FP) or \
            (wgse.outdir and dir_FP == wgse.outdir.FP):
             # We want to make sure they do not specify an important area for the installation.  So we do not wipe
-            # out important files when we winitialize the temporary directory area. So do not allow the installation
+            # out important files when we initialize the temporary directory area. So do not allow the installation
             # directory, reference library, BAM source directory, or output directory areas (if set).
             # Or maybe simply a bad path (not a directory, does not exist, etc)
             # Trying to be extra careful as we delete any files or directories in the Temporary Files directory
