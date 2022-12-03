@@ -1,6 +1,6 @@
 { 
   "release": { 
-    "track": "Alpha", 
+    "track": "Dev", 
     "__comment0": "WGS Extract Installer release track control", 
     "__comment1": "Set release.track to choose the URL below to find the latest version json.", 
     "__comment2": "Stored in the installation root folder. Edit to change the track before (re)running the installer.", 

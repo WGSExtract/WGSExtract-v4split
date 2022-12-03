@@ -84,7 +84,7 @@ if exist latest.json (
   echo Retrieving the latest release version info for package cygwin64 in WGS Extract
   %jqx% -r .^"cygwin64^".^"version^" latest.json > temp.txt  &  set /p  latestVer=<temp.txt & del temp.txt
   %jqx% -r .^"cygwin64^".^"date^"    latest.json > temp.txt  &  set /p latestDate=<temp.txt & del temp.txt
-  %jqx% -r .^"cygwin64^".^"URL^" latest.json > temp.txt  &  set /p  latestURL=<temp.txt & del temp.txt
+  %jqx% -r .^"cygwin64^".^"URL^"     latest.json > temp.txt  &  set /p  latestURL=<temp.txt & del temp.txt
   echo Found cygwin64 latest release version !latestVer!, date !latestDate!
 ) else (
   echo Error downloading the latest release JSON file
@@ -101,7 +101,7 @@ if exist cygwin64\ (
   if exist cygwin64\cygwin64.json (
     %jqx% -r .^"cygwin64^".^"version^" cygwin64\cygwin64.json > temp.txt & set /p  currentVer=<temp.txt & del temp.txt
     %jqx% -r .^"cygwin64^".^"date^"    cygwin64\cygwin64.json > temp.txt & set /p currentDate=<temp.txt & del temp.txt
-    %jqx% -r .^"cygwin64^".^"URL^" cygwin64\cygwin64.json > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
+    %jqx% -r .^"cygwin64^".^"URL^"     cygwin64\cygwin64.json > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
     echo Found cygwin64 current installed version !currentVer!, date !currentDate!
 
     if !currentVer! GEQ %latestVer% (

@@ -23,11 +23,10 @@ import os       # for path, stat
 from math import sqrt       # for process_bam_body
 from vcf_parser import VCFParser
 
-from utilities import DEBUG, is_legal_path, nativeOS, universalOS, unquote, Error, Warning, wgse_message, check_exists
+from utilities import DEBUG, is_legal_path, nativeOS, universalOS, unquote, Error, Warning, wgse_message
 from commandprocessor import run_bash_script
 from fastqfiles import determine_sequencer
 import settings as wgse
-font = wgse.font
 
 
 ######################################################################################################################

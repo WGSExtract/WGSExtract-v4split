@@ -20,7 +20,6 @@ from utilities import DEBUG, is_legal_path, nativeOS, universalOS, unquote, Erro
 from commandprocessor import run_bash_script
 from fastqfiles import determine_sequencer
 import settings as wgse
-font = wgse.font
 
 
 ######################################################################################################################

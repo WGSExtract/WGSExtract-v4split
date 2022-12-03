@@ -11,10 +11,9 @@ import os.path  # for os.remove, os.path.exists
 from pyliftover import LiftOver     # Main heavyweight lifter
 
 #  Needed WGSE environment as if sub-module; but will call wgse.init() in __main__ if called standalone
-import settings as wgse
-font = wgse.font
 from utilities import DEBUG, nativeOS, universalOS
 from commandprocessor import run_bash_script
+import settings as wgse
 
 """###################################################################################################################
   Wrapper for PyLiftover which is itself based on the UCSC Liftover code and liftover reference file.

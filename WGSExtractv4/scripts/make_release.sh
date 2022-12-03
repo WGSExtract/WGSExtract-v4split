@@ -27,7 +27,7 @@ update_installer_json() {   # $1 is the release track being worked on, $2 the js
   if [ -e "$2" ]; then
     tmpfile=$(mktemp)
     jq --arg URL "$URL" '."installer"."URL" |= $URL' "$2" > "$tmpfile"
-    mv "$tmpfile" "$2"
+    cp "$tmpfile" "$2"  &&  rm "$tmpfile"    # mv on a mktemp file does not work in all OSs
   fi
 }
 
@@ -160,15 +160,17 @@ chmod 0644 ./*.txt
 
 echo
 echo '================================================================================================='
-echo 'Making Full listing of development directory as a BOM'
-echo '  (Note: this takes longer as the Python cache directories, Windows tools, etc get picked up)'
 if ! [[ -e dev.bom && dev.bom -nt scripts && dev.bom -nt program && dev.bom -nt reference && dev.bom -nt jartools ]]; then
+  echo 'Making Full listing of development directory as a BOM'
+  echo '  (Note: this takes longer as the Python cache directories, Windows tools, etc get picked up)'
   rm -f dev.bom
   mkbom -s . dev.bom
+else
+  echo 'Found latest development directoy full listing BOM already exists'
 fi
 
 echo
-echo 'Making full release from the trimmed development BOM (remove items we know we do not want)'
+echo 'Making full release BOM from the trimmed development BOM (remove items we know we do not want)'
 lsbom dev.bom | grep -v "^./yleaf_3\|^./jre\|^./python\|^./cygwin64\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
   | grep -v "^./reference/genomes/\|^./temp/\|.idea\|__pycache__\|DS_Store\|samtools.exe.stackdump" > dev_full.lst
   # Strip out content of temp/ but leave temp/; ditto for reference/genomes/

@@ -57,22 +57,7 @@ yHgResult_winsize = '850x750'
 yHgResult_maxw    = 850
 yHgResult_maxh    = 750
 
-font = {  # Boy do we have a hand-coded window GUI.  This at least gets us a little more generality ...
-    '12':  ("Times New Roman", 12),         # For version/date/time in Title and various result pages (below min size)
-    '13':  ("Times New Roman", 13),         # Stats by-chr table; Title manual / exit buttons (below min size)
-    '14':  ("Times New Roman", 14),         # Minimum size per Marko (for laptops / Macbook with 1366x768 screen)
-    '14b': ("Times New Roman", 14, "bold"),
-    '14o': ("Times New Roman", 14, "overstrike"),
-    '14u': ("Times New Roman", 14, "underline"),
-    '16':  ("Times New Roman", 16),
-    '16b': ("Times New Roman", 16, "bold"),
-    '18':  ("Times New Roman", 18),
-    '18b': ("Times New Roman", 18, "bold"),
-    '20b': ("Times New Roman", 20, "bold"),
-    '28b': ("Times New Roman", 28, "bold"),
-    '32':  ("Arial Black", 32)              # Main Window Program Title
-}
-style = None        # Placeholder for ttk frame style set later
+# Fonts moved to utilities class definition called from mainwindow_init
 
 # Expected run times of various commands in seconds; for Please Wait window (used in module commandprocessor)
 # Number below based on Randy's 40x, 57GB BAM file on his 2 core, AMD A10-5700 processor using CygWin htslib 1.10
@@ -334,7 +319,9 @@ tempf  = None  # TemporaryFile subsystem (user override of default location poss
 lang   = None  # Internationalization Language subsystem (fixed location)
 window = None  # main Tk() window (fixed once created unless language change asked)
 BAM    = None  # main BAM Class instance with all its stats, attributes, etc
+fonts  = None  # Main storage area of font faces and sizes used in UI
 
+style = None   # Placeholder for ttk frame style set later
 
 # OS / HW Platform specific variables
 os_plat     = None   # type: [str]  # OS Platform; to avoid multiple calls to system.platform
@@ -342,10 +329,12 @@ os_arch     = None   # type: [str]  # OS CPU architecture (x86_64 / AMD64, arm64
 os_slash    = None   # type: [str]  # OS Platform file path slash (forward or backward)
 os_batch_FS = None   # type: [str]  # OS Platform batch file suffix (.bat or .sh)
 os_threads  = 1                     # OS Platform # of virtual processors; will set later but default is 1 until set
-os_totmem   = 10**9                 # OS Platform Total available memory for large job use (less 5%)
+os_totmem   = 2*10**9               # OS Platform Total available memory for large job use (less 5%)
 os_mem      = "500M" # type: [str]  # OS Platform amount of memory per thread available (overriden later) (string)
 os_pid      = 0                     # OS Process ID of this run; just set to 1000 till read to get the type
 
+os_threads_proc = 0                 # To store platform reported settings (with minor corrections)
+os_totmem_proc = 0                  # To store platform reported settings (with minor corrections) (in GB)
 os_threads_saved = 0                # User desired override of platform threads
 os_totmem_saved  = 0                # User desired override of platform total memory (in GB)
 
@@ -413,12 +402,14 @@ tabixx_qFN    = None    # type: [str]  # HTSLib tabix bioinformatics command
 bgzipx_qFN    = None    # type: [str]  # HTSlib bgzip bioinformatics command
 bwax_qFN      = None    # type: [str]  # BWA MEM Alignment command
 bwamem2x_qFN  = None    # type: [str]  # BWA MEM v2 Alignment command
-minimap2x_qFN  = None   # type: [str]  # Minimap2 aligner (for Nanopore long read)
+minimap2x_qFN = None    # type: [str]  # Minimap2 aligner (for Nanopore long read)
 fastqcx_qFN   = None    # type: [str]  # Fastqc analysis tool
 fastpx_qFN    = None    # type: [str]  # Fastp analysis tool
 
 samtools_version = [0, 0, 0]   # samtools major / minor version
 cp_version = [0, 0, 0]         # return value of command_processor.is_command_available() (simpler as global)
+
+defbut_bg     = None    # type: [str]  # Default button background color for this run (can change if OS in darkmode)
 
 # Todo make table of all external execs needed (i.e. a registry) with name, status if available, version, etc.
 #   fill table at start; then check JIT when needed for availability (no error till needed).  That way,
@@ -452,7 +443,8 @@ def init(top_level=False):
     # Globals we want to access from in here
     global DEBUG_MODE, wsl_bwa_patch, prefserver            # Some universal settings
     global tempf, lang, outdir, reflib, window, BAM         # Some universal classes
-    global os_plat, os_arch, os_slash, os_batch_FS, os_threads, os_totmem, os_mem, os_pid
+    global os_plat, os_arch, os_threads, os_totmem, os_mem, os_pid, os_threads_proc, os_totmem_proc
+    global os_slash, os_batch_FS
     global User_oFP, debugset_oFN, wgseset_oFN, wslbwa_oFN  # , langset_oFN
     global prog_oFP, prog_FP, language_oFN, image_oFP, dnaImage, icon_oFP
     global install_FP, install_oFP
@@ -482,9 +474,13 @@ def init(top_level=False):
         if perfcpus and perfcpus.isdigit() and int(perfcpus) < os_threads:
             os_threads = int(perfcpus)
 
+    os_threads_proc = os_threads
+
     os_totmem = int(0.95 * psutil.virtual_memory().available)
 
-    os_mem = _set_mem_per_thread(os_threads, os_totmem)
+    os_totmem_proc = os_totmem
+
+    set_mem_per_thread_millions(os_totmem, os_threads)      # Sets global os_mem internal to call
 
     os_pid = os.getpid()  # Will use to create a unique area in the Temp directory for our run
 
@@ -523,7 +519,7 @@ def init(top_level=False):
     locale.setlocale(locale.LC_ALL, '')
 
     # Did not have DEBUG available before when set
-    DEBUG(f'OS: {os_plat}, CPU: {os_arch}, PID: {os_pid}, (Perf) Procs: {os_threads}, '
+    DEBUG(f'OS: {os_plat}, CPU: {os_arch}, PID: {os_pid}, (Perf) Threads: {os_threads}, '
           f'Total Mem: {(os_totmem/10**9):.1f} GB, Mem per thread: {os_mem}')
 
     #
@@ -758,12 +754,18 @@ def init(top_level=False):
                      lang.i18n['errRefLibPath'].replace("{{DIR}}", reflib.oFP))
 
 
-def _set_mem_per_thread(threads, totmem):
+def set_mem_per_thread_millions(totmem, threads):
     """ Mainly for samtools sort; per thread. Here as we allow saved setting override of threads and totmem """
+    global os_mem       # Global settings value we will set here
+
     mpt = totmem // threads
 
-    # Get a nice floor (round down) per 100+ million bytes of memory if over 100 million; hopefully over 1GB
-    return str((mpt // 10 ** 8) * 100 if mpt > 10 ** 8 else (mpt // 10 ** 6)) + 'M'
+    # Get a nice floor (round down) per 100+ million bytes if over 100 million; hopefully over 1GB
+    mpt_mills = (mpt // 10 ** 8) * 100 if mpt > 10 ** 8 else (mpt // 10 ** 6)
+
+    os_mem = str(mpt_mills) + 'M'   # Set global value (as string) to use in commands later
+
+    return mpt_mills    # Return numeric value of os_mem in millions
 
 
 def load_program_version():
@@ -871,19 +873,20 @@ def load_settings(top_level):
     # Set now because BAM load / restore may caused Ref Library download request
     prefserver = settings_to_restore.get('prefserver', prefserver)
 
-    # Allow user override of threads, total memory (but not greater than measured)
+    # Allow user override of threads and total memory (but not greater than platform returned values)
     updated = False
     os_threads_saved = settings_to_restore.get('os_threads_saved', 0)
-    if 1 < os_threads_saved < os_threads:
-        os_threads = os_threads_saved
+    if 1 <= os_threads_saved < os_threads_proc:
+        os_threads = os_threads_saved       # Make sure always one or greater to avoid div0 later
         updated = True
 
-    os_totmem_saved = settings_to_restore.get('os_totmem_saved', 0)
-    if 2 * 10**9 < os_totmem_saved * 10**9 < os_totmem:  # Really should be 12 GB but lets just stick with 2 GB for now
+    os_totmem_saved  = settings_to_restore.get('os_totmem_saved', 0)
+    if 2 <= os_totmem_saved < os_totmem_proc//10**9:  # Really should be 12 GB min for BWA but just stick with 2 GB for now
         os_totmem = os_totmem_saved * 10**9
         updated = True
 
-    os_mem = _set_mem_per_thread(os_threads, os_totmem)
+    set_mem_per_thread_millions(os_totmem, os_threads)      # Ignore return; just use setting global os_mem value
+
     if updated:
         DEBUG(f'Updated: Procs: {os_threads}, total Mem: {(os_totmem/10**9):.1f} GB, mem per thread: {os_mem}')
 
@@ -933,9 +936,9 @@ def save_settings():
         settings_to_save['outdir.FP'] = outdir.FP
     if prefserver != 'NIH':     # Only save if not default
         settings_to_save['prefserver'] = prefserver
-    if os_threads_saved > 0:
+    if os_threads_saved and os_threads_saved > 0:
         settings_to_save['os_threads_saved'] = os_threads_saved
-    if os_totmem_saved > 0:
+    if os_totmem_saved and os_totmem_saved > 0:
         settings_to_save['os_totmem_saved'] = os_totmem_saved
     if BAM and BAM.file_FN:
         settings_to_save['BAM.file_FN'] = BAM.file_FN

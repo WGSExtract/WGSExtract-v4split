@@ -19,12 +19,15 @@
 """
 import os.path
 # from tkinter.ttk import Button, Label
-from tkinter import Toplevel, Radiobutton, Button, Label, StringVar
+from tkinter import Toplevel, Radiobutton, Label, StringVar
+try:
+    from tkmacosx import Button
+except ImportError:
+    from tkinter import Button
 
 from utilities import DEBUG, nativeOS, is_legal_path, unquote, wgse_message
 from commandprocessor import run_bash_script
 import settings as wgse
-font = wgse.font
 
 
 class ReferenceLibrary:
@@ -304,6 +307,8 @@ class ReferenceLibrary:
         # Todo rework to use genomes.csv file to create radio button table or drop down; disabling ones with SN count
         #  smaller in ref than BAM here; wrong SN naming convention, etc. Biggest issue is patched models. Only
         #  latest GRCh models from Ensembl here include patch releases of base models.
+
+        font = wgse.fonts.table if wgse and wgse.fonts else {'14': ("Times New Roman", 14)}
 
         # mainWindow.withdraw()
         rbRefgenome = StringVar(wgse.window)

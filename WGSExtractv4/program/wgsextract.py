@@ -122,10 +122,10 @@ if __name__ == '__main__':
   
   Instead of a class Settings in settings.py, we instead use a simple module settings.py with all the global 
    variables defined and initialized at the top level there. Then simply define an init() function that is called
-   from the wgsextract main area. Using a class gives us an extra level of naming indirection as there are no globals.
+   from the wgsextract main area. If using a class, it requires an extra level of naming as there are no globals.
 
   Both techniques still require the additional line:
     font = wgse.font
   which exists to get a global variable without any context / module path.  Simply shortens the common name in the GUI.
-  Works because it is a static value.
+  Works only if it is a static value. As it is not now, we use local font = wgse.fonts.table instead.
 """

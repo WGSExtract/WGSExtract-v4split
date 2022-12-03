@@ -14,9 +14,7 @@
 
   Classes: TemporaryFiles, LanguageStrings
 """
-
 import settings as wgse
-font = wgse.font
 
 
 def DEBUG(msg):
@@ -425,3 +423,37 @@ class OutputDirectory:
                 self.oFPB = new_oFP + wgse.BAM.file_FB
             # Like the Unix basename() for directories; save last name in path
             self.FB = new_FP.split('/')[-2] if len(new_FP.split('/')) > 1 else new_FP
+
+
+######################################################################################################################
+class FontTypes:
+    """
+    Setup in mainwindow_init() after the first call to Tk(), this stores the fonts that will be used for the UI.
+    OS platform dependent. Must be dynamically called by each routine using fonts to get the latest setting.
+    """
+
+    def __init__(self):
+        from tkinter.font import families       # Historical reason for isolated import
+
+        self.face   = "Times New Roman" if 'Times New Roman' in families() else "DejaVu Serif"
+        self.facelg = "Arial Black" if "Arial Black" in families() else "Ubuntu"
+        self.basept = 9 if wgse.os_plat == "Linux" else 12
+        # WSLG with Ubuntu has very limited fonts so use DejaVu Serif and Ubuntu if so; also needs smaller pt sizes
+        
+        self.table = {  # Ugly hand-coded window GUI.  This at least gets us a little more generality ...
+            '12': (self.face, self.basept),  # For version/date/time in Title and various result pages (below min size)
+            '13': (self.face, self.basept + 1),  # Stats by-chr table; Title manual / exit buttons (below min size)
+            '14': (self.face, self.basept + 2),  # Minimum size per Marko (for laptops / Macbook with 1366x768 screen)
+            '14b': (self.face, self.basept + 2, "bold"),
+            '14o': (self.face, self.basept + 2, "overstrike"),
+            '14u': (self.face, self.basept + 2, "underline"),
+            '16': (self.face, self.basept + 4),
+            '16b': (self.face, self.basept + 4, "bold"),
+            '18': (self.face, self.basept + 6),
+            '18b': (self.face, self.basept + 6, "bold"),
+            '20b': (self.face, self.basept + 8, "bold"),
+            '28b': (self.face, self.basept + 16, "bold"),
+            '32': (self.facelg, self.basept + 20)  # Main Window Program Title
+        }
+
+        DEBUG(f'Fonts (start): face {self.face}, size {self.basept}, available {self.face in families()}')

@@ -19,7 +19,6 @@ from math import sqrt
 from utilities import DEBUG, is_legal_path, nativeOS, universalOS, unquote, Error, Warning, wgse_message
 from commandprocessor import run_bash_script
 import settings as wgse
-font = wgse.font
 
 
 def process_FASTQ(fastq_FN, paired=True):

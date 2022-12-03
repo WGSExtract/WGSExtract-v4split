@@ -25,18 +25,16 @@ import time         # time.time()
 import subprocess   # Popen, run, etc
 import platform
 if platform.uname().system != "Linux":
-    from wakepy import set_keepawake, unset_keepawake  # Ugly, but cannot import on Ubuntu aparently
+    from wakepy import set_keepawake, unset_keepawake   # Ugly, but cannot import on Ubuntu aparently
 else:
-    # from elevate import elevate  # Only needed for wakepy on Linux
+    # from elevate import elevate                       # Only needed for wakepy on Linux
     # from wakepy import set_keepawake, unset_keepawake
     pass
 
-# from tkinter.ttk import Button, Label
 from tkinter import Toplevel, Label
 
-import settings as wgse
-font = wgse.font
 from utilities import DEBUG, wgse_message
+import settings as wgse
 # from mainwindow import mainwindow_resume     # embedded in button_continueAfterBatchJob to break loop
 
 
@@ -173,6 +171,9 @@ def show_please_wait_window(reason, parent):
         pass
     else:
         set_keepawake()
+
+    font = wgse.fonts.table if wgse and wgse.fonts else \
+        {'14': ("Times New Roman", 14), '28b': ("Arial Black", 28, "Bold")}
 
     pleaseWaitWindow = Toplevel(wgse.window)
     pleaseWaitWindow.transient(parent)

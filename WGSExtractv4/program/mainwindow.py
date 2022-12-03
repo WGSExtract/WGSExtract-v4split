@@ -23,15 +23,19 @@ import multiqc      # multiqc.run() used only on FastQC output when paired FASTQ
 
 # Original code imported tk after ttk. Thus making tk have priority.
 # We know because Tk uses parameter font while Ttk uses styles like CSS; Tk has Message, Ttk only has Label
-from tkinter import Tk, Toplevel, filedialog, Button, Label, LabelFrame, LEFT, CENTER, N, S, E, W, simpledialog
+from tkinter import Tk, Toplevel, filedialog, Label, LabelFrame, LEFT, CENTER, N, S, E, W, simpledialog
 from tkinter.ttk import Notebook, Frame, Style
+try:
+    from tkmacosx import Button
+except ImportError:
+    from tkinter import Button
 
 from PIL import ImageTk, Image      # , ImageGrab -- not available in Linux
 # noinspection PyUnresolvedReferences,PyPep8Naming
 import pyscreenshot as ImageGrab    # Is available in Linux
 
 # Local modules from WGSE
-from utilities import DEBUG, nativeOS, universalOS, unquote, wgse_message, is_legal_path, check_exists
+from utilities import DEBUG, nativeOS, universalOS, unquote, wgse_message, is_legal_path, check_exists, FontTypes
 
 from commandprocessor import run_bash_script
 from bamfiles import BAMFile, BAMContentError, BAMContentErrorFile, BAMContentWarning
@@ -39,9 +43,9 @@ from microarray import button_select_autosomal_formats, _button_CombinedKit
 from fastqfiles import process_FASTQ
 
 import settings as wgse
-font = wgse.font
 
-# Pop-up result windows
+
+# Pop-up result windows (main window stored in wgse.window)
 global binstatsWindow, statsWindow, yHaploResWindow, simResWindow, selectLanguageWindow
 # global errPopupWindow (utilities), selectAutosomalFormatsWindow (microarray)
 # global askRefgenWindow (bamfiles), pleaseWaitWindow (commandprocessor)
@@ -459,6 +463,8 @@ def result_window_stats(covstats, WESstats):
     """
     global statsWindow
 
+
+
     # wgse.window.withdraw()        # Maybe hide main window while displaying stats? Turned off for now
     statsWindow = Toplevel(wgse.window)
     statsWindow.transient(wgse.window)
@@ -469,6 +475,7 @@ def result_window_stats(covstats, WESstats):
     statsWindow.columnconfigure(0, weight=1)
     statsWindow.rowconfigure(0, weight=1)
 
+    font = wgse.fonts.table
     fontti = font['18b']        # Title font for each frame
     fonth1 = font['14b']        # Header font
     fontb1 = font['14']         # Body font
@@ -691,6 +698,7 @@ def result_window_binstats(window, bamtype="WGS"):
     binstatsWindow.columnconfigure(0, weight=1)
     binstatsWindow.rowconfigure(0, weight=1)
 
+    font = wgse.fonts.table
     fontti = font['18b']  # Title font for each frame
     fonth1 = font['14b']  # Header font
     fontb1 = font['14']  # Body font
@@ -855,56 +863,63 @@ def button_header_BAM():
 def _adjust_mem_threads(file_size, file_type, sort_type):
     """
     Mainly for adjusting the os_mem and os_threads for MacOS which has a limit of 256 open files per process.
-    samtools sort creates temporary files equal to 1/2.3 pf the amount of memory per thread.  But if that
+    samtools sort creates temporary files equal to 1/2.3 of the memory per thread.  But if that
     memory size will create more than 256 temporary files, sort will fail. So adjust memory per thread
-    up and # of threads down, as needed, to keep the temporary files under 225. Multiplier is based on BAM file
+    up and # of threads down, as needed, to keep the temporary files under 240. Multiplier is based on BAM file
     size.  Adjust if CRAM file size given.  Name sort is ~50% larger total temp files than coordinate sort.
+
+    Remember: file_size and os_totmem are in bytes; os_mem is in millions of bytes and a string
     """
 
-    DEBUG(f'In Adjust_Mem for Sort with File Size: {file_size // 10 ** 9} GB, {file_type}, "{sort_type}" Sort:')
+    DEBUG(f'In Adjust_Mem for Sort with File Size: {file_size // 10 ** 9} GB, {file_type}, "{sort_type}" Sort')
 
+    # Constant values / multipliers to help adjust values
     temp_mult = 2.3         # If memory per thread is x, then actual temp file size per thread is x/2.3
-    cram_mult = 1.95 if file_type == "CRAM" else 1       # Adjust file size to BAM normalized
-    name_mult = 1.45 if sort_type == "Name" else 1       # Name sorting needs more temp file space
-    files_max = 240         # Officially, for MacOS, it is 256 open files.  Drop lower to be safe
+    cram_mult = 1.95 if file_type == "CRAM" else 1       # Adjust file size to likely BAM file size if CRAM to start
+    name_mult = 1.45 if sort_type == "Name" else 1       # Name sorting needs more temp file space than coordinate
+    files_max = 256 - 10 + wgse.os_threads               # For MacOS, max 256 open files per process. Less as some
+    #                                   opened by process. More as # threads mem blocks kept out of temp file space
 
-    # Let user know how much free file space we need; giving them a chance to make it available
+    # Calculate minimum mem per thread on MacOS to avoid exceeding 250 maximum open files during sort
+    min_mpt = int(file_size * temp_mult * cram_mult * name_mult / files_max)  # Minimum mem per thread on MacOS
+    if min_mpt == 0:      # Cannot adjust parameters if an (near) empty BAM file is being used to sort
+        return "0M", 0
+
+    # Let user know how much free file space we need; giving them a chance to make it available or cancel out
     app = f'{sort_type} Sort'
-    tempsize = str(int(file_size * cram_mult * name_mult / 10**9))
-    outsize = str(int(file_size * cram_mult / 10**9))
+    isize = file_size * cram_mult / 10**9               # Nominal size of final BAM (in GB)
+    tempsize = str(int(isize * name_mult + isize))      # Size of raw BAM from aligner + coord sorted BAM pre-final (GB)
+    outsize = str(int(isize))                           # Size of final BAM (assume BAM always for worst case) (GB)
     message = wgse.lang.i18n["infoFreeSpace"].replace(
         "{{APP}}", app).replace("{{SIZE}}", tempsize).replace("{{FINAL}}", outsize)
     if not wgse_message("okcancel", "infoFreeSpaceTitle", True, message):
-        return 0, 0
+        return "0M", 0
 
-    mpt = wgse.os_totmem // wgse.os_threads     # Current setting from program startup (os_mem as integer)
-    min_mpt = int(temp_mult * file_size * cram_mult * name_mult / files_max)    # Minimum mem per thread on MacOS
+    cur_mpt = wgse.os_totmem // wgse.os_threads     # note: os_mem is a string and in millions; this is in bytes
 
-    if wgse.os_plat == "Darwin" and mpt < min_mpt:
+    if wgse.os_plat == "Darwin" and min_mpt > cur_mpt:
 
-        # We need to adjust the memory per thread up and # threads down to prevent to many temp files in sort
-        os_mem = str((min_mpt // 10 ** 8) * 100 if min_mpt > 10 ** 8 else (min_mpt // 10 ** 6)) + 'M'
+        # We need to adjust the memory per thread (mpt) up and # of threads down to prevent too many temp files in sort
         os_threads = wgse.os_totmem // min_mpt      # Adjust OS threads downward to allow increase of mem per thread
 
-        DEBUG(f'*** Adjust MemPerThr: from {wgse.os_mem} to {os_mem}, #CPUs: from {wgse.os_threads} to {os_threads}')
-
-        # If 0 threads, cannot increase mem per thread to the needed value
+        # If 0 threads, cannot increase mem per thread to the needed value so print error and error out
         if os_threads == 0:
             size = str(round(file_size * cram_mult / 10 ** 9, 0))
             wgse_message("error", "errNoMemMacOSTitle", True, wgse.lang.i18n["errNoMemMacOS"].replace("{{SIZE}}", size))
-            # Will return with os_threads = 0 to indicate error
-        else:
-            # We can adjust Mem per thread upward even more due to discrete number of processors
-            min_mpt = wgse.os_totmem // os_threads
-            os_mem = str((min_mpt // 10 ** 8) * 100 if min_mpt > 10 ** 8 else (min_mpt // 10 ** 6)) + 'M'
+            return "0M", 0
 
-            DEBUG(f'*** Changed Memory per thread: {wgse.os_mem} to {os_mem}, '
-                  f'(Perf) Processors: {wgse.os_threads} to {os_threads} for "{sort_type}" sort command')
-    else:       # No adjustment necessary; use values set at program startup
-        os_mem = wgse.os_mem            # Reminder: not an integer but a string with M suffix
-        os_threads = wgse.os_threads
+        # We can adjust Mem per thread further upward due to the small, discrete number of processors
+        min_mpt = wgse.os_totmem // os_threads
 
-    return os_mem, os_threads
+        os_mem = str((min_mpt // 10 ** 8) * 100 if min_mpt > 10 ** 8 else (min_mpt // 10 ** 6)) + 'M'
+
+        DEBUG(f'*** Adjust "{sort_type}" sort command on MacOS to use memory per thread: {wgse.os_mem} to {os_mem}, '
+              f'(Perf) Threads: {wgse.os_threads} to {os_threads}')
+        return os_mem, os_threads
+
+    else:       # No adjustment necessary; use values set by platform at program startup or override by user earlier
+        DEBUG(f'*** No adjustment. Using memory per thread: {wgse.os_mem} and (Perf) Threads: {wgse.os_threads}')
+        return wgse.os_mem, wgse.os_threads
 
 
 def button_sort_BAM():
@@ -2072,6 +2087,8 @@ def result_window_yHaplo(yhg, terminal_snps):
     """ Y Chromosome Haplogroup call results window pop-up. """
     global yHaploResWindow
 
+    font = wgse.fonts.table
+
     total_snp_count = len(terminal_snps)
     if total_snp_count > 0:
         full_snp_list = ", ".join(terminal_snps)
@@ -2169,6 +2186,8 @@ def result_window_simple(title, simple_text, file_ext, top=False):
     """
     Generic simple result window handler.  Provides results given in simple_text and a save and exit button.
     """
+    font = wgse.fonts.table
+
     # wgse.window.withdraw()        # Maybe hide main window while displaying stats? Turned off for now
     simResWindow = Toplevel(wgse.window)
     simResWindow.transient()
@@ -2448,6 +2467,68 @@ def _button_unsort_BAM():
     mainwindow_resume()
 
 
+def _button_maxmem_setting():
+    global maxmemButton
+
+    maxmem = simpledialog.askinteger(
+        wgse.lang.i18n['MaxMemTitle'], wgse.lang.i18n['MaxMemContent'], parent=wgse.window)
+
+    if not maxmem or maxmem == 0:
+        maxmem = 0
+    elif not (2 <= maxmem < 100):      # Allow any maximum up to 99; will not exceed os_totmem anyway if active
+        wgse_message("error", 'ValueOutOfRangeTitle', True,
+                     wgse.lang.i18n['MaxMemOutOfRange'].replace({{maxmem}}, wgse.os_totmem))
+        return
+
+    DEBUG(f"Max Tot Mem requested: {maxmem}, saved: {wgse.os_totmem_saved}, "
+          f"platform avail: {wgse.os_totmem_proc//10**9}, previously set: {wgse.os_totmem//10**9} GB")
+
+    # If changed user setting, save new value and configure button value
+    if maxmem != wgse.os_totmem_saved:
+        wgse.os_totmem_saved = maxmem               # New user setting saved
+        wgse.save_settings()                        # Save new settings file
+        maxmemButton.configure(text=str(maxmem))    # Change button to new value
+
+    # Depending on whether user override is active or not, calculate appropriate (new) values ...
+    override = 2 <= maxmem < wgse.os_totmem_proc // 10**9     # Is user override active or not
+    maxmemButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)     # Color button when override
+    wgse.os_totmem = maxmem * 10**9 if override else wgse.os_totmem_proc          # Save new value
+    wgse.set_mem_per_thread_millions(wgse.os_totmem, wgse.os_threads)             # Sets wgse.os_mem to new value
+
+    DEBUG(f'Updated settings: total Mem: {wgse.os_totmem//10**9} GB, mem per thread: {wgse.os_mem}B')
+
+
+def _button_maxthread_setting():
+    global maxthreadButton
+
+    maxthread = simpledialog.askinteger(
+        wgse.lang.i18n['MaxThreadTitle'], wgse.lang.i18n['MaxThreadContent'], parent=wgse.window)
+
+    if not maxthread or maxthread == 0:
+        maxthread = 0
+    elif not (1 <= maxthread < 100):    # Allow any maximum up to 99; will not exceed os_threads anyway if active
+        wgse_message("error", 'ValueOutOfRangeTitle', True,
+                     wgse.lang.i18n['MaxThreadOutOfRange'].replace({{maxthread}}, wgse.os_threads))
+        return
+
+    DEBUG(f"Max Threads requested: {maxthread}, saved: {wgse.os_threads_saved}, "
+          f"platform avail: {wgse.os_threads_proc}, previously set: {wgse.os_threads}")
+
+    # If changed user setting, save new value and configure button value
+    if maxthread != wgse.os_threads_saved:
+        wgse.os_threads_saved = maxthread                   # New user setting saved
+        wgse.save_settings()                                # Save new settings file
+        maxthreadButton.configure(text=str(maxthread))      # Change button to new value
+
+    # Depending on whether user override is active or not, calculate appropriate (new) values ...
+    override = 1 <= maxthread < wgse.os_threads_proc        # If user override active or not
+    maxthreadButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)  # Color button when active
+    wgse.os_threads = maxthread if override else wgse.os_threads_proc           # Save new value
+    wgse.set_mem_per_thread_millions(wgse.os_totmem, wgse.os_threads)           # sets wgse.os_mem to new value
+
+    DEBUG(f'Updated settings: Threads: {wgse.os_threads}, mem per thread: {wgse.os_mem}B')
+
+
 def _button_SubsetBAM():
     """
         Create BAM subset. Based on percentage parameter, subset a BAM file to make it smaller. Use random subset
@@ -2457,7 +2538,7 @@ def _button_SubsetBAM():
                                    parent=wgse.window)
     DEBUG(f"Subset: {subset}")
     if not (subset and 0.0 <= subset <= 100.0):
-        wgse_message("error", 'SubsetOutOfRangeTitle', False, 'SubsetOutOfRange')
+        wgse_message("error", 'ValueOutOfRangeTitle', False, 'SubsetOutOfRange')
         return
 
     samtools = wgse.samtoolsx_qFN
@@ -2536,6 +2617,8 @@ def button_set_language():
     """
     global selectLanguageWindow
 
+    font = wgse.fonts.table if wgse and wgse.fonts else { '14': ( "Times New Roman", 14) }
+
     DEBUG("Displaying Language Selection Pop-up")
     if wgse.window:             # Withdraw main window as will destroy and create new one with new language
         wgse.window.withdraw()
@@ -2561,7 +2644,7 @@ def button_set_language():
     wgse.lang.selectLanguageWindow = selectLanguageWindow   # So we can close window in switch_language() after button
     selectLanguageWindow.update()
     selectLanguageWindow.grab_set()     # Toplevel equivalent of mainloop
-    if wgse.window:           # If wgse.dnaImage set, have run mainwindow_setup
+    if wgse.window:           # If wgse.window set, have run mainwindow_setup
         selectLanguageWindow.wait_window(selectLanguageWindow)
         # mainwindow_resume()       # Handled in switch_language()
     else:
@@ -2574,6 +2657,8 @@ def button_set_referencelibrary():
     Button to allow override of default Reference_Library location.  Note: user must move content or rerun Library
     command after setting to reinstall the reference library.
     """
+    global reflibDirectoryButton
+
     initialdir = os.path.dirname(wgse.reflib.FP[:-1]) if wgse.reflib and wgse.reflib.FP else \
                  os.path.dirname(wgse.reflib.default_FP[:-1]) if wgse.reflib and wgse.reflib.default_FP else \
                  wgse.install_FP
@@ -2595,6 +2680,8 @@ def button_set_tempdir():
     Button to allow override of default Temporary Files location.  Note: user selects and must already exist.
     No files to check for as should be empty to start.  Will clean out old one before replacing.
     """
+    global tempDirectoryButton
+
     initialdir = os.path.dirname(wgse.tempf.FP[:-1]) if wgse.tempf and wgse.tempf.FP else \
                  os.path.dirname(wgse.tempf.default_FP[:-1]) if wgse.tempf and wgse.tempf.default_FP else \
                  wgse.install_FP
@@ -2617,14 +2704,16 @@ def button_set_tempdir():
 
 def button_toggle_preferred_server():
     """ Toggle current value of the Preferred server for automatic reference genome downloads."""
+    global prefServerButton
+
     wgse.prefserver = "EBI" if wgse.prefserver == "NIH" else "NIH"
     prefServerButton.config(text=wgse.prefserver)
-
     mainwindow_resume()
 
 
 def button_wsl_bwa_patch():
     """ Toggle wsl_bwa_patch setting on or off.  True is On / Active / use WSL BWA."""
+    global wslbwaButton
 
     wgse.wsl_bwa_patch = not wgse.wsl_bwa_patch
     wslbwaButton.configure(text=wgse.lang.i18n['Active'] if wgse.wsl_bwa_patch else wgse.lang.i18n['Inactive'])
@@ -2636,6 +2725,8 @@ def mainwindow_init():
     mainWindow (all GUI processing) subsystem.  Not yet a class but preparing for that.  So this is the early __init__.
     withdraw until cal mainwindow_setup to fill it in later
     """
+    global font
+
     # Create root / main window so toplevel dialogs can be made
     root = Tk()         # Like for mainloop, should only be one in whole application. This is it.
     root.title("WGS Extract")
@@ -2647,6 +2738,11 @@ def mainwindow_init():
 
     # Let's hide window until mainwindow_setup fills it in. Created now so can have dialogs like language selection.
     root.withdraw()
+
+    # Setup fonts to use.  Very hard-coded GUI unfortunately. Cannot be done until first window created (Tk() call)
+    wgse.fonts = FontTypes()
+    font = wgse.fonts.table
+
     return root
 
 
@@ -2685,12 +2781,17 @@ def mainwindow_setup():
     global bamAlignButton, bamUnalignButton, fastqFastpButton, fastqFastqcButton
     global SNPVCFButton, InDelVCFButton, CNVVCFButton, SVVCFButton, AnnotateVCFButton, FilterVCFButton, VarQCButton
     # Debug_MODE only buttons
-    global wslbwaButton, runMicroParallelButton
+    global wslbwaButton, runMicroParallelButton, subsetBAMButton
+    global maxsettingsLabel, maxmemButton, maxmemLabel, maxthreadButton, maxthreadLabel
+
+    def_bg = wgse.window.cget("background")
 
     # Only for MacOS Python Tkinter; they alternate default background colors to nake all mested widgets visible
     wgse.style = Style()
-    wgse.style.configure('TFrame', background='#F0F0F0')
-    wgse.style.configure('TNotebook', background='#F0F0F0')
+    wgse.style.configure('TFrame', background=def_bg)    # '#F0F0F0' 'SystemButtonFace'  '#d9d9d9' (ubuntu)
+    wgse.style.configure('TNotebook', background=def_bg)
+
+    font = wgse.fonts.table
 
     # dna frame (Program Title area above Tabs)
     dnaFrame = Frame(wgse.window, relief="solid")
@@ -2715,6 +2816,8 @@ def mainwindow_setup():
     documentationButton.grid(column=0, row=2)
     exitButton = Button(headlineFrame, text=wgse.lang.i18n['ExitProgram'], font=font['13'], command=button_exit)
     exitButton.grid(column=1, row=2)
+
+    wgse.defbut_bg = exitButton.cget("background")      # Saved default button background so can revert colored buttons
 
     titleFileLabel = Label(headlineFrame, text="", font=font['12'])
     titleFileLabel.grid(column=0, row=3, columnspan=2, pady=3)
@@ -3082,13 +3185,29 @@ def mainwindow_setup():
     wslbwaLabel = Label(debugFrame, text=wgse.lang.i18n['Win10WslBwaOverride'], font=font['14'])
     wslbwaButton = Button(debugFrame, text=wsllabel, font=font['14'], command=button_wsl_bwa_patch)
 
+    # Button to run microarray generation in parallel (experimental; known problems with hsxx models)
     runMicroParallelLabel = Label(debugFrame, text=wgse.lang.i18n['buttonCombinedKitParallel'], font=font['14'])
     runMicroParallelButton = Button(debugFrame, text=wgse.lang.i18n['buttonGenerateSelectedFiles'],
                     font=font['14'], command=lambda win=wgse.window: _button_CombinedKit(win, parallel=True))
 
+    # Button to subset a BAM by a percentage
     subsetBAMLabel = Label(debugFrame, text=wgse.lang.i18n["SubsetBAM"], font=font['14'])
     subsetBAMButton = Button(debugFrame, text=wgse.lang.i18n['buttonSubsetBAM'],
                              font=font['14'], command=_button_SubsetBAM)
+
+    # Buttons to set user overrides of total memory and threads available to WGSE
+    maxsettingsLabel = Label(debugFrame, text=wgse.lang.i18n["MaxSettings"], font=font['14'])
+
+    maxmemButton = Button(debugFrame, text=str(wgse.os_totmem_saved),
+                          font=font['14'], command=_button_maxmem_setting)
+    tlabel = f'{wgse.lang.i18n["MaxMem"]} {wgse.lang.i18n["Of"]} {wgse.os_totmem_proc//10**9},'
+    maxmemLabel = Label(debugFrame, text=tlabel, font=font['14'])
+
+    maxthreadButton = Button(debugFrame, text=str(wgse.os_threads_saved),
+                             font=font['14'], command=_button_maxthread_setting)
+    tlabel = f'{wgse.lang.i18n["MaxThread"]} {wgse.lang.i18n["Of"]} {wgse.os_threads_proc}'
+    maxthreadLabel = Label(debugFrame, text=tlabel, font=font['14'])
+
 
     if wgse.DEBUG_MODE:
         # debugFrame will only become visible if we grid so ...
@@ -3096,17 +3215,18 @@ def mainwindow_setup():
         lselLabel.grid(row=0, column=0, padx=5, pady=2)
 
         # Create rows of 4 buttons each for various languages; large lanugage names span columns
-        crow = 0; ccol = 0
-        for numlangs in range(len(wgse.lang.avail_langs)):
-            # Figure out if button needs more than one column (each column is 10 characters max); max columns is 4
+        crow = 0  ; ccol = 0
+        maxchar = 20  ;  maxcol = 4     # Each column is max 20 characters; max of 5 columns
+        for numlangs in range(len(wgse.lang.avail_langs)):      # For each language selectionbutton
+            # Figure out how many columns a button needs
             # noinspection PyUnresolvedReferences
-            span = min((len(lselButton[numlangs].cget("text")) // 10) + 1, 4)
-            if ccol + span > 4:     # Not enough room in row left for this button; start new row
+            span = min((len(lselButton[numlangs].cget("text")) // maxchar) + 1, maxcol)
+            if ccol + span > maxcol:     # Not enough room in row left for this button; start a new row
                 crow += 1
                 ccol = 0
             # noinspection PyUnresolvedReferences
             lselButton[numlangs].grid(row=crow, column=ccol+1, columnspan=span, padx=5, pady=2)
-            ccol = (ccol + span) % 4
+            ccol = (ccol + span) % maxcol
             crow += 1 if ccol == 0 else 0
 
         crow += 1
@@ -3115,11 +3235,19 @@ def mainwindow_setup():
 
         crow += 1
         runMicroParallelLabel.grid(row=crow, column=0, columnspan=3, padx=5, pady=2)
-        runMicroParallelButton.grid(row=crow, column=3, padx=5, pady=2)
+        runMicroParallelButton.grid(row=crow, column=3, padx=5, pady=2, sticky=W)
 
         crow += 1
         subsetBAMLabel.grid(row=crow, column=0, columnspan=3, padx=5, pady=2)
-        subsetBAMButton.grid(row=crow, column=3, padx=5, pady=2)
+        subsetBAMButton.grid(row=crow, column=3, padx=5, pady=2, sticky=W)
+
+        crow += 1
+        maxsettingsLabel.grid(row=crow, column=0, padx=5, pady=2)
+        maxmemButton.grid(row=crow, column=1, padx=5, pady=2, sticky=E)
+        maxmemLabel.grid(row=crow, column=2, padx=5, pady=2, sticky=W)
+        maxthreadButton.grid(row=crow, column=3, padx=5, pady=2, sticky=E)
+        maxthreadLabel.grid(row=crow, column=4, padx=5,   pady=2, sticky=W)
+
 
     # Todo add theme setting and button to change it  (in development; may change GUI from tkinter before completing)
     ''' Developing code to allow a theme change setting
@@ -3133,6 +3261,23 @@ def mainwindow_setup():
     select_theme.selection_set(themes.index[cur_theme])
     select_theme.bind('<<ListboxSelect>>', change_theme)
     '''
+
+    # Colorize long run buttons; pink for an hour or so; deep red for Align (4+ hours)
+    # Not necessarily just BAM frame buttons ...
+    bamRealignButton.config(bg='red')
+    bamAlignButton.config(bg='red')
+    # Todo Do not color if results file available or specific direction (e.g. CRAM to BAM)
+    autosomalFormatsButton.config(bg='#ffb3fe')
+    fastqFastqcButton.config(bg='#ffb3fe')
+    bamConvertButton.config(bg='#ffb3fe')
+    SNPVCFButton.config(bg='#ffb3fe')
+    InDelVCFButton.config(bg='#ffb3fe')
+    CNVVCFButton.config(bg='#ffb3fe')
+    SVVCFButton.config(bg='#ffb3fe')
+    override = 2 <= wgse.os_totmem_saved < wgse.os_totmem_proc // 10**9     # Is user override active or not
+    maxmemButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)     # Color button when override
+    override = 1 <= wgse.os_threads_saved < wgse.os_threads_proc            # Is user override active or not
+    maxthreadButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)  # Color button when override
 
     # Listing of main window action buttons that may need the state changed based on content of the loaded BAM file
     # Does not include Settings buttons nor BAM file button itself which are handled separately.
@@ -3171,21 +3316,12 @@ def mainwindow_setup():
         # AnnotateVCFButton,     # Not a typical action button. Always available unless outputdir not set.
         # FilterVCFButton,       # Not a typical action button. Always available unless outputdir not set.
         # DEBUG Tab
-        runMicroParallelButton
+        # lselButton[numlangs]   # Language buttons are dynamic and dependent on content of languages.xlsx file
+        runMicroParallelButton,
+        subsetBAMButton
+        # maxmemButton,
+        # maxthreadButton
     ]
-
-    # Colorize long run buttons; pink for an hour or so; deep red for Align (4+ hours)
-    # Not necessarily just BAM frame buttons ...
-    bamRealignButton.config(bg='red')
-    bamAlignButton.config(bg='red')
-    # Todo Do not color if results file available or specific direction (e.g. CRAM to BAM)
-    autosomalFormatsButton.config(bg='#ffb3fe')
-    fastqFastqcButton.config(bg='#ffb3fe')
-    bamConvertButton.config(bg='#ffb3fe')
-    SNPVCFButton.config(bg='#ffb3fe')
-    InDelVCFButton.config(bg='#ffb3fe')
-    CNVVCFButton.config(bg='#ffb3fe')
-    SVVCFButton.config(bg='#ffb3fe')
 
     # We may have called mainwindow_setup() after already loading saved settings (including a BAMFile) or
     #   due to a language change midstream. So need to modify default setup for changed values.

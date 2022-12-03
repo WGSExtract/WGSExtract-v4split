@@ -321,6 +321,7 @@ install_or_upgrade() {    # $1 is package
   zipfile="$1.zip"        # Temporary zip file name after download amd before extract
   destpath="."            # Where to put the archive content
 
+  # In install directory so paths relative to that
   case $1 in
     installer)
       verdir=scripts/               ;  longname="Installer"  ;;
@@ -345,7 +346,7 @@ install_or_upgrade() {    # $1 is package
   # Get latest available version info
   get_latest_release_info "$1"    # Sets three latest* variables & release_trackn
   if (( latestVer <= 0 )); then
-    echo "*** WGS Extract package ${longname} latest available version not found; no update possible."
+    echo "*** WGS Extract package ""${longname}"" latest available version not found; no update possible."
     export replace=false  ;  export upgrade=false      # defaults going in; do / did nothing
     return
   fi
@@ -385,17 +386,17 @@ install_or_upgrade() {    # $1 is package
     fi
 
     if (( checkVer < latestVer )); then
-      start_mesg="*** UPGRADING WGS Extract ${longname} from ${vmesg} ..."
-      end_mesg="... finished upgrading WGS Extract ${longname} to v${latestVer}."
+      start_mesg="*** UPGRADING WGS Extract ""${longname}"" from ${vmesg} ..."
+      end_mesg="... finished upgrading WGS Extract ""${longname}"" to v${latestVer}."
       replace=true
       upgrade=true
     else
-      echo "*** WGS Extract ${longname} v${currentVer} is already installed and is the latest available."
+      echo "*** WGS Extract ""${longname}"" v${currentVer} is already installed and the latest available."
     fi
   else
     # We assume that if no json file then no "upgrade"; only new / "replace" (Installer will be latest)
-    start_mesg="*** INSTALLING WGS Extract ${longname} v${latestVer} ..."
-    end_mesg="... finished installing WGS Extract ${longname} v${latestVer}."
+    start_mesg="*** INSTALLING WGS Extract ""${longname}"" v${latestVer} ..."
+    end_mesg="... finished installing WGS Extract ""${longname}"" v${latestVer}."
     replace=true
   fi
 
@@ -412,7 +413,12 @@ install_or_upgrade() {    # $1 is package
           powershell Expand-Archive -LiteralPath "$zipfile" -DestinationPath "$destpath" -Force  ;;
         darwin*)    7zz x -tzip -y "$zipfile" >/dev/null  ;;
         linux*)     7z  x -tzip -y "$zipfile" >/dev/null  ;;
-      esac && rm -f "$zipfile"
+      esac
+      if [ ! -d ${destpath}/${zipdir} ]; then
+        echo "*** ERROR: ${zipdir} directory not created when expanding ${zipfile} during package ""$1"" install"
+        return
+      fi
+      rm -f "$zipfile"
 
       case $1 in    # Handle package specific installation steps with unzipped files
         installer)
@@ -460,7 +466,7 @@ install_or_upgrade() {    # $1 is package
           chmod a+x ./*.bat ./*.sh ./*.command scripts/*.sh  ;;
 
         reflib)
-          [ ! -f "${reflibdir}" ] && mkdir "${reflibdir}"   # Used to just copy zipdir which created reference/
+          [ ! -d "${reflibdir}" ] && mkdir "${reflibdir}"   # Used to just copy zipdir which created reference/
           pushd ${zipdir}/reference > /dev/null ;  \cp -rf ./* "${reflibdir}"  ;  popd > /dev/null
 
           \cp -f "${reflibdir}00README_genomes.txt" "${reflibdir}genomes/"  # Install new readme in genomes/ subdir
@@ -471,7 +477,7 @@ install_or_upgrade() {    # $1 is package
           chmod a+x FastQC/*.bat FastQC/fastqc  ;;
 
         bioinfo)
-          ;;        # Expands (and removes) zip file directly into /usr/local so nothing to do
+          ;;        # Expands (and removes) zip file directly into cygwin64/usr/local so nothing to do
 
         cygwin64|*)
           echo "*** ERROR - Unexpected package type $1 during Install or Upgrade"  ;;
@@ -481,7 +487,7 @@ install_or_upgrade() {    # $1 is package
       rm -rf ${zipdir} || true
       echo "$end_mesg"
     else
-      echo "*** FAILURE in trying to download the package ${longname} v${latestVer}"
+      echo "*** FAILURE when trying to download the package ""${longname}"" v${latestVer}"
     fi
   fi
 
@@ -511,14 +517,14 @@ read_genomes_file () {
     done
   done < "${reflibdir}genomes/genomes.csv"
 
-  # This order (of array index) must match the order in the genomes.csv file; first row is header / titles
+  # This order (of array index / columns) must match the order in the genomes.csv file; first row is header / titles
   IFS=","  read -ra pytcode <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[0]}")   # Python Ref Gen Code eg hs37
   IFS=","  read -ra source  <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[1]}")   # Server source of file (NIH, EBI, etc)
   IFS=","  read -ra finalf  <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[2]}")   # Final reference file name
   IFS=","  read -ra initf   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[3]}")   # Initial, downloaded file name
   IFS=","  read -ra gurl    <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[4]}")   # URL to download ref genome
   IFS=","  read -ra menopt  <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[5]}")   # BASH Library menu option
-  IFS=","  read -ra sncnt   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[6]}")   # Seq Name Count
+  IFS=","  read -ra sncnt   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[6]}")   # Seq Name Count (# SNs)
   IFS=","  read -ra snnam   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[7]}")   # Seq Name Format (Chr, Num, Acc)
   IFS=","  read -ra descr   <<< $(sed -e 's/"//g' -e 's/,$//' <<<"${cols[8]}")   # Description
   export pytcode source finalf initf gurl menopt sncnt snnam descr

@@ -7,13 +7,17 @@
 
 import sys      # for argv[] if called as separate process / program
 import os       # for os.path
-from tkinter import Toplevel, BooleanVar, W, Checkbutton, Button, Label, LabelFrame, Frame
+from tkinter import Toplevel, BooleanVar, W, Checkbutton, Label, LabelFrame, Frame
+try:
+    from tkmacosx import Button
+except ImportError:
+    from tkinter import Button
 
 from utilities import nativeOS, DEBUG, unquote, wgse_message
 from commandprocessor import run_bash_script
 # from mainwindow import mainwindow_resume      # Localized inside cancel_autosomal_formats_window() due to loop
 import settings as wgse
-font = wgse.font
+
 
 # Todo Microarray Format Window update -- as tab to main window? New standalone program and class?
 
@@ -83,6 +87,8 @@ def button_select_autosomal_formats():
     global ldnav1ButtonResult, ldnav2ButtonResult, myheritagev1ButtonResult, myheritagev2ButtonResult
     global mthfrGenButtonResult, generaButtonResult, meuDNAButtonResult, g1240KButtonResult, hov1ButtonResult, g1240hoButtonResult
     global generateSelectedFilesButton, checkbuttons_results, selectAutosomalFormatsWindow
+
+    font = wgse.fonts.table
 
     # Create main selection window for the Autosomal microarray file generator
     # wgse.window.withdraw()
