@@ -97,11 +97,11 @@ def wgse_main(module):
 
     # Start WGSE subsystem with all the main program settings (settings.py)
     #   Used to be a class; now just module to remove an additional layer of naming
-    wgse.init(top_level=True)     # Includes subsystem init calls including mainwindow_init
+    wgse.init(gui=True)     # Includes all subsystem init calls including mainwindow_init
 
     if module == '__main__':
         # Print explanation to command script window, setup main window, let's go
-        print(wgse.lang.i18n['ExplainWhyTerminalWinIsOpen'])
+        print(wgse.lang.i18n["ExplainWhyTerminalWinIsOpen"])
         wgse.window = mainwindow_setup()
         wgse.window.mainloop()  # Go wait for a button click on the main window ...
 

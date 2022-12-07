@@ -23,8 +23,9 @@ import multiqc      # multiqc.run() used only on FastQC output when paired FASTQ
 
 # Original code imported tk after ttk. Thus making tk have priority.
 # We know because Tk uses parameter font while Ttk uses styles like CSS; Tk has Message, Ttk only has Label
-from tkinter import Tk, Toplevel, filedialog, Label, LabelFrame, LEFT, CENTER, N, S, E, W, simpledialog
-from tkinter.ttk import Notebook, Frame, Style
+from tkinter import Tk, Toplevel, filedialog, simpledialog, Label, LabelFrame, LEFT, CENTER, N, S, E, W
+from tkinter import Text, VERTICAL, HORIZONTAL, Scrollbar, StringVar
+from tkinter.ttk import Notebook, Frame, Style, Combobox
 try:
     from tkmacosx import Button
 except ImportError:
@@ -43,12 +44,33 @@ from microarray import button_select_autosomal_formats, _button_CombinedKit
 from fastqfiles import process_FASTQ
 
 import settings as wgse
+font = {}
 
 
-# Pop-up result windows (main window stored in wgse.window)
+# Pop-up result windows (main window stored in wgse.window) global to this file
 global binstatsWindow, statsWindow, yHaploResWindow, simResWindow, selectLanguageWindow
 # global errPopupWindow (utilities), selectAutosomalFormatsWindow (microarray)
 # global askRefgenWindow (bamfiles), pleaseWaitWindow (commandprocessor)
+
+# Named Buttons (and labels) that are global to this file
+global all_action_buttons
+global documentationButton, exitButton, titleFileLabel
+global outputDirectoryLabel, outputDirectoryButton, langSelectLabel, langSelectButton, lreloadButton
+global reflibDirectoryLabel, reflibDirectoryButton, tempDirectoryLabel, tempDirectoryButton
+global prefServerButton, bamSelectedLabel, bamSelectButton, bamReferenceGenomeLabel
+global bamMapAvgReadDepthLabel, bamGenderLabel, bamChromsLabel, bamFsizeLabel  # bamAverageReadLengthLabel,
+global bamIdxstatsButton, bamHeaderButton, bamIndexButton, bamSortButton, bamConvertButton, bamWESButton
+global bamRealignButton, bamUnselectButton
+global autosomalFormatsButton
+global mitoFASTAButton, mitoBAMButton, mitoVCFButton
+global yANDmtButton, yOnlyButton, yVCFButton
+global haplogroupYButton, haplogroupMtButton, exportUnmappedReadsButton
+global bamAlignButton, bamUnalignButton, fastqFastpButton, fastqFastqcButton
+global SNPVCFButton, InDelVCFButton, CNVVCFButton, SVVCFButton, AnnotateVCFButton, FilterVCFButton, VarQCButton
+# Debug_MODE only buttons
+global wslbwaButton, runMicroParallelButton, subsetBAMButton
+global maxsettingsLabel, maxmemButton, maxmemLabel, maxthreadButton, maxthreadLabel
+global fontsetLabel, fontsizeButton, fontfaceButton, wresetButton
 
 
 def mainwindow_resume():
@@ -167,6 +189,9 @@ def update_action_buttons():
         VarQCButton.configure(state="normal")           # Can work off of user specified VCF; not just BAM one
         AnnotateVCFButton.configure(state="normal")     # Can work off of user specified VCF; not just BAM one
         FilterVCFButton.configure(state="normal")       # Can work off of user specified VCF; not just BAM one
+
+    if wgse.os_plat != "Windows":
+        wslbwaButton.configure(state="disabled")
 
     # ******************************************************
     # Todo *** Temporary until we implement the buttons ***
@@ -856,8 +881,7 @@ def button_header_BAM():
     with open(header_oFN, "wb") as f:          # 15 Mar 2020 REH Changed to binary write to keep Unix \n format
         f.write(wgse.BAM.Header.encode())
 
-    # Todo need scrollbars on result_window_simple for header
-    result_window_simple(wgse.BAM.file_FBS + " Header", wgse.BAM.Header, "header", True)
+    result_window_simple(wgse.BAM.file_FBS + " Header", wgse.BAM.Header, "header", '12', top=True, wwrap="none")
 
 
 def _adjust_mem_threads(file_size, file_type, sort_type):
@@ -1847,7 +1871,7 @@ def button_mtdna_haplogroup():
                 # Todo can we do a break here or might there be multiple with the third column equal to 1?
     report = wgse.lang.i18n['MitoHaploReport']\
         .replace("{{mthaplogroup}}", mtdna_haplogroup).replace("{{bamf}}", wgse.BAM.disp_FBS)
-    result_window_simple(wgse.lang.i18n['MitochondrialDNA'], report, "mHaplo", True)
+    result_window_simple(wgse.lang.i18n['MitochondrialDNA'], report, "mHaplo", '14', top=True)
 
     mainwindow_resume()
 
@@ -2141,7 +2165,7 @@ def result_window_yHaplo(yhg, terminal_snps):
           font=font['14']).grid(row=0, column=0, padx=5, pady=2)
     if total_snp_count > 3:
         Button(snpsForHgFrame, text=wgse.lang.i18n['showAllSnps'], justify=CENTER,
-               command=lambda ys=yhg + " SNPs", fs=full_snp_list: result_window_simple(ys, fs, "yHaplo_list", False),
+               command=lambda ys=yhg + " SNPs", fs=full_snp_list: result_window_simple(ys, fs, "yHaplo_list", '14'),
                font=font['14']).grid(row=1, column=0, padx=5, pady=2)
     Label(snpsForHgFrame, text=wgse.lang.i18n['SNPsForThisHG2'], justify=CENTER,
           font=font['12']).grid(row=2, column=0, padx=5, pady=2)
@@ -2182,7 +2206,7 @@ def result_window_yHaplo(yhg, terminal_snps):
     yHaploResWindow.wait_window()
 
 
-def result_window_simple(title, simple_text, file_ext, top=False):
+def result_window_simple(title, simple_text, file_ext, pts, top=False, wwrap="word"):
     """
     Generic simple result window handler.  Provides results given in simple_text and a save and exit button.
     """
@@ -2200,16 +2224,34 @@ def result_window_simple(title, simple_text, file_ext, top=False):
     simResWindow.rowconfigure(1, weight=1)
     simResWindow.columnconfigure(0, weight=1)
     # On Mac and Linux, window is not sized yet
-    wraplength1 = (wgse.simResult_maxw - 20) if simResWindow.winfo_width() < 300 else \
-        (simResWindow.winfo_width() - 20)
+    # wraplength1 = (wgse.simResult_maxw - 20) if simResWindow.winfo_width() < 300 else \
+    #     (simResWindow.winfo_width() - 20)
 
     Label(simResWindow, text=f'{title}:', justify=LEFT,
-          font=font['14b']).grid(row=0, column=0, columnspan=2, padx=5, pady=2)
-    Label(simResWindow, text=simple_text, justify=LEFT, wraplength=wraplength1,
-          font=font['14']).grid(row=1, column=0, columnspan=2, padx=5, pady=2)
+          font=font['14b']).grid(row=0, column=0, columnspan=3, padx=5, pady=2)
 
+    # Scrollable text body with main content
+    bodyFrame = Frame(simResWindow)
+    bodyFrame.grid(row=1, column=0, columnspan=3, padx=1)
+    bodyFrame.rowconfigure(0, weight=1)
+    bodyFrame.columnconfigure(0, weight=1)
+
+    bodyText = Text(bodyFrame, width=wgse.simResult_maxw, height=wgse.simResult_maxh, wrap=wwrap, font=font[pts])
+    bodyText.insert('end', simple_text) # justify=LEFT, wraplength=wraplength1,
+    bodyText.grid(row=0, column=0, padx=5, pady=2, sticky=(N, S, E, W))
+
+    bodyScrolly = Scrollbar(bodyFrame, orient=VERTICAL, command=bodyText.yview)
+    bodyScrolly.grid(row=0, column=1, padx=2, pady=2, sticky=(N, S))
+    bodyText.config(yscrollcommand=bodyScrolly.set)
+
+    if wwrap == "none":      # Need X scrollable also
+        bodyScrollx = Scrollbar(bodyFrame, orient=HORIZONTAL, command=bodyText.xview)
+        bodyScrollx.grid(row=1, column=0, padx=2, pady=2, sticky=(E, W))
+        bodyText.config(xscrollcommand=bodyScrollx.set)
+
+    # Bottom row information and buttons
     Label(simResWindow, text=f'{time.ctime()};  WGSE {wgse.__version__}', justify=CENTER,
-          font=font['12']).grid(row=2, column=0, columnspan=2, padx=0, pady=0)
+          font=font['12']).grid(row=2, column=0, columnspan=3, padx=0, pady=0)
 
     Button(simResWindow, text=wgse.lang.i18n['SaveWindow'],
            command=lambda win=simResWindow, fe=file_ext: button_save(win, fe), justify=CENTER,
@@ -2217,6 +2259,7 @@ def result_window_simple(title, simple_text, file_ext, top=False):
     Button(simResWindow, text=wgse.lang.i18n['CloseWindow'],
            command=lambda win=simResWindow, t=top: button_close(win, t), justify=CENTER,
            font=font['14']).grid(row=3, column=1, padx=5, pady=2)
+    Label(simResWindow, text="   ", font=font['12']).grid(row=3, column=2, padx=5, pady=2)
 
     simResWindow.update()
     simResWindow.grab_set()     # Toplevel equivalent of mainloop
@@ -2305,7 +2348,7 @@ def button_export_unmapped_reads(internal=False):
             unmapfastq = f'{wgse.BAM.file_FB}_unmap.fastq.gz"'
             tscript = script.replace("{{fq1}}", unmapfastq).replace("{{fq2}}", "(single-end)")
 
-        result_window_simple(wgse.lang.i18n['HowToContinue'], tscript, "unmap", True)
+        result_window_simple(wgse.lang.i18n['HowToContinue'], tscript, "unmap", '14', top=True)
 
     mainwindow_resume()
 
@@ -2467,17 +2510,99 @@ def _button_unsort_BAM():
     mainwindow_resume()
 
 
+def _button_fontsize():
+    global fontsizeButton, fontfaceButton, fontsetLabel, wresetButton
+
+    fontsize = simpledialog.askinteger(
+        wgse.lang.i18n['FontSizeRequest'], wgse.lang.i18n['FontSizeContent'], parent=wgse.window,
+        initialvalue=wgse.fonts.basept, minvalue=0, maxvalue=20)
+
+    if not fontsize or fontsize == 0:
+        fontsize = 0
+    elif not (6 <= fontsize <= 20):
+        wgse_message("error", 'ValueOutOfRangeTitle', True,
+                     wgse.lang.i18n['FontSizeOutOfRange'].replace('{{FONTSIZE}}', fontsize))
+        return
+    elif fontsize == wgse.fonts.basept:
+        return          # No change; nothing to do
+
+    DEBUG(f"Base Font Point Size requested: {fontsize}, current: {wgse.fonts.basept}, "
+          f"platform default: {wgse.fonts.default_basept} pts")
+    wgse.fonts.change(newbasept=fontsize)                   # New user setting; 0 to clear. Changes wgse.fonts.basept
+
+    wgse.save_settings()                                    # Save new setting (clear saved setting if default)
+
+    override = wgse.fonts.default_basept != wgse.fonts.basept
+    curfont = (wgse.fonts.face, wgse.fonts.basept+2)        # Nominally use 14 (base 12 + 2)
+    fontsizeButton.configure(                               # Update button value and color as necessary
+        text=str(wgse.fonts.basept)+' pt', bg='#ffb3fe' if override else wgse.defbut_bg, font=curfont)
+
+    fontsetLabel.configure(font=curfont)
+    fontfaceButton.configure(font=curfont)
+    wresetButton.configure(font=curfont)
+
+
+def _button_fontface():
+    global fontsizeButton, fontfaceButton, fontsetLabel, wresetButton, _fontface, _fontfaceWindow
+    from tkinter.font import families
+
+    _fontfaceWindow = Toplevel(wgse.window)
+    _fontfaceWindow.transient()
+    _fontfaceWindow.title(wgse.lang.i18n["FontFaceRequest"])
+    _fontfaceWindow.geometry("300x200")
+    _fontfaceWindow.protocol("WM_DELETE_WINDOW", lambda win=_fontfaceWindow: button_close(win, False))
+    _fontfaceWindow.iconbitmap(wgse.icon_oFP) if wgse.os_plat == "Windows" else ''
+    _fontfaceWindow.columnconfigure(0, weight=1)
+    _fontfaceWindow.rowconfigure(0, weight=1)
+
+    _fontface = StringVar(_fontfaceWindow)
+    _fontfaceCB = Combobox(_fontfaceWindow, textvariable=_fontface, values=families(), state='readonly',
+                           height=10, width=60, justify="left")
+    _fontfaceCB.set(wgse.fonts.face)
+    _fontfaceCB.bind('<<ComboboxSelected>>', _button_fontface_handler)
+    _fontfaceCB.grid(sticky=(N, W))
+
+    _fontfaceWindow.update()
+    _fontfaceWindow.grab_set()     # Toplevel equivalent of mainloop
+    _fontfaceWindow.wait_window(_fontfaceWindow)
+
+
+def _button_fontface_handler(event):
+    global _fontfaceWindow, _fontface
+
+    _fontfaceWindow.destroy()
+
+    newfontface = _fontface.get()
+
+    if newfontface != wgse.fonts.face:
+        wgse.fonts.change(newface=newfontface)
+        wgse.save_settings()                                    # Save new setting (clear saved setting if default)
+
+        override = wgse.fonts.default_face != wgse.fonts.face
+        curfont = (wgse.fonts.face, wgse.fonts.basept+2)        # Nominally use 14 (base 12 + 2)
+        flabel = wgse.fonts.face[:22]+'...' if len(wgse.fonts.face) > 25 else wgse.fonts.face
+        fontfaceButton.configure(                               # Update button value and color as necessary
+            text=flabel, bg='#ffb3fe' if override else wgse.defbut_bg, font=curfont)
+
+        fontsetLabel.configure(font=curfont)
+        fontsizeButton.configure(font=curfont)
+        wresetButton.configure(font=curfont)
+
+    mainwindow_resume()
+
+
 def _button_maxmem_setting():
     global maxmemButton
 
     maxmem = simpledialog.askinteger(
-        wgse.lang.i18n['MaxMemTitle'], wgse.lang.i18n['MaxMemContent'], parent=wgse.window)
+        wgse.lang.i18n['MaxMemTitle'], wgse.lang.i18n['MaxMemContent'], parent=wgse.window,
+        initialvalue=wgse.os_totmem_saved, minvalue=0, maxvalue=100)
 
     if not maxmem or maxmem == 0:
         maxmem = 0
     elif not (2 <= maxmem < 100):      # Allow any maximum up to 99; will not exceed os_totmem anyway if active
         wgse_message("error", 'ValueOutOfRangeTitle', True,
-                     wgse.lang.i18n['MaxMemOutOfRange'].replace({{maxmem}}, wgse.os_totmem))
+                     wgse.lang.i18n['MaxMemOutOfRange'].replace('{{maxmem}}', wgse.os_totmem))
         return
 
     DEBUG(f"Max Tot Mem requested: {maxmem}, saved: {wgse.os_totmem_saved}, "
@@ -2485,15 +2610,15 @@ def _button_maxmem_setting():
 
     # If changed user setting, save new value and configure button value
     if maxmem != wgse.os_totmem_saved:
-        wgse.os_totmem_saved = maxmem               # New user setting saved
-        wgse.save_settings()                        # Save new settings file
+        wgse.os_totmem_saved = maxmem               # New user setting saved (0 means not set)
+        wgse.save_settings()                        # Save new settings file (0 clears the setting)
         maxmemButton.configure(text=str(maxmem))    # Change button to new value
 
     # Depending on whether user override is active or not, calculate appropriate (new) values ...
-    override = 2 <= maxmem < wgse.os_totmem_proc // 10**9     # Is user override active or not
-    maxmemButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)     # Color button when override
-    wgse.os_totmem = maxmem * 10**9 if override else wgse.os_totmem_proc          # Save new value
-    wgse.set_mem_per_thread_millions(wgse.os_totmem, wgse.os_threads)             # Sets wgse.os_mem to new value
+    override = 2 <= maxmem < wgse.os_totmem_proc // 10**9                   # Is user override active or not
+    maxmemButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)    # Color button when override
+    wgse.os_totmem = maxmem * 10**9 if override else wgse.os_totmem_proc    # Save new value
+    wgse.set_mem_per_thread_millions(wgse.os_totmem, wgse.os_threads)       # Sets wgse.os_mem to new value
 
     DEBUG(f'Updated settings: total Mem: {wgse.os_totmem//10**9} GB, mem per thread: {wgse.os_mem}B')
 
@@ -2502,13 +2627,14 @@ def _button_maxthread_setting():
     global maxthreadButton
 
     maxthread = simpledialog.askinteger(
-        wgse.lang.i18n['MaxThreadTitle'], wgse.lang.i18n['MaxThreadContent'], parent=wgse.window)
+        wgse.lang.i18n['MaxThreadTitle'], wgse.lang.i18n['MaxThreadContent'], parent=wgse.window,
+        initialvalue=wgse.os_threads_saved, minvalue=0, maxvalue=100)
 
     if not maxthread or maxthread == 0:
         maxthread = 0
     elif not (1 <= maxthread < 100):    # Allow any maximum up to 99; will not exceed os_threads anyway if active
         wgse_message("error", 'ValueOutOfRangeTitle', True,
-                     wgse.lang.i18n['MaxThreadOutOfRange'].replace({{maxthread}}, wgse.os_threads))
+                     wgse.lang.i18n['MaxThreadOutOfRange'].replace('{{maxthread}}', wgse.os_threads))
         return
 
     DEBUG(f"Max Threads requested: {maxthread}, saved: {wgse.os_threads_saved}, "
@@ -2516,13 +2642,13 @@ def _button_maxthread_setting():
 
     # If changed user setting, save new value and configure button value
     if maxthread != wgse.os_threads_saved:
-        wgse.os_threads_saved = maxthread                   # New user setting saved
-        wgse.save_settings()                                # Save new settings file
+        wgse.os_threads_saved = maxthread                   # New user setting saved (0 means not set)
+        wgse.save_settings()                                # Save new settings file (0 clears the setting)
         maxthreadButton.configure(text=str(maxthread))      # Change button to new value
 
     # Depending on whether user override is active or not, calculate appropriate (new) values ...
-    override = 1 <= maxthread < wgse.os_threads_proc        # If user override active or not
-    maxthreadButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)  # Color button when active
+    override = 1 <= maxthread < wgse.os_threads_proc                            # If user override active or not
+    maxthreadButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)     # Color button when active
     wgse.os_threads = maxthread if override else wgse.os_threads_proc           # Save new value
     wgse.set_mem_per_thread_millions(wgse.os_totmem, wgse.os_threads)           # sets wgse.os_mem to new value
 
@@ -2592,7 +2718,9 @@ def button_language_reload():
 
     # Restart the language subsystem by doing a new class init and assigning to global setting; garbage collect old
     wgse.lang = LanguageStrings(wgse.language_oFN)  # (re)Start language subsystem (utilities.py); reread language.csv
-    wgse.lang.change_language(wgse.lang.language)   # re-setup selected language
+
+    wgse.load_settings(False)   # re-setup selected language; do not reload BAM (not top level)
+
     mainwindow_resume()
 
 
@@ -2615,9 +2743,10 @@ def button_set_language():
        then this is called before anything else so we have a language for the initial program window. Hence always
        creating our own root window.
     """
-    global selectLanguageWindow
+    global selectLanguageWindow, font
 
-    font = wgse.fonts.table if wgse and wgse.fonts else { '14': ( "Times New Roman", 14) }
+    # Font subsystem may not be setup yet; so have reasonable default
+    font = wgse.fonts.table if wgse and wgse.fonts else {'14': ("Times New Roman", 14)}
 
     DEBUG("Displaying Language Selection Pop-up")
     if wgse.window:             # Withdraw main window as will destroy and create new one with new language
@@ -2739,19 +2868,20 @@ def mainwindow_init():
     # Let's hide window until mainwindow_setup fills it in. Created now so can have dialogs like language selection.
     root.withdraw()
 
-    # Setup fonts to use.  Very hard-coded GUI unfortunately. Cannot be done until first window created (Tk() call)
-    wgse.fonts = FontTypes()
-    font = wgse.fonts.table
-
     return root
 
 
 def mainwindow_reset():
     if wgse and wgse.window and wgse.dnaImage:  # If main window setup, then recreate with new language and DEBUG_MODE
+        DEBUG('Resetting / redrawing main window')
         wgse.dnaImage = None  # Only way we know mainwindow_setup was run
         wgse.window.destroy()  # Kill current mainwindow
-        wgse.window = mainwindow_init()  # Create new mainWindow in new language (what about mainloop?)
-        mainwindow_setup()  # Fill in new mainWindow (sets wgse.dnaImage)
+        top_level = False
+        wgse.window = mainwindow_init()         # Create new mainWindow in new language or fonts settings
+        wgse.fonts = FontTypes()                # Create new Fonts subsystem (requires window setup first)
+        wgse.load_settings(top_level)           # Reload settings as may override default fonts, etc.
+        mainwindow_setup()                      # Fill in new mainWindow (sets wgse.dnaImage)
+        # Need to call mainloop again after window destroy?
 
 
 def mainwindow_setup():
@@ -2783,6 +2913,7 @@ def mainwindow_setup():
     # Debug_MODE only buttons
     global wslbwaButton, runMicroParallelButton, subsetBAMButton
     global maxsettingsLabel, maxmemButton, maxmemLabel, maxthreadButton, maxthreadLabel
+    global fontsetLabel, fontsizeButton, fontfaceButton, wresetButton, font
 
     def_bg = wgse.window.cget("background")
 
@@ -2791,7 +2922,7 @@ def mainwindow_setup():
     wgse.style.configure('TFrame', background=def_bg)    # '#F0F0F0' 'SystemButtonFace'  '#d9d9d9' (ubuntu)
     wgse.style.configure('TNotebook', background=def_bg)
 
-    font = wgse.fonts.table
+    font = wgse.fonts.table         # Must have Fonts subsystem setup by now
 
     # dna frame (Program Title area above Tabs)
     dnaFrame = Frame(wgse.window, relief="solid")
@@ -3169,31 +3300,20 @@ def mainwindow_setup():
     debugFrame.columnconfigure(0, weight=1)
     debugFrame.rowconfigure(1, weight=1)
 
-    # Ugly; for translators only. Static language selection buttons in case they really screw up the current language
-    lselLabel = Label(debugFrame, text=wgse.lang.i18n['RequestLanguage'], font=font['14'])
-    lselButton = [x for x in range(len(wgse.lang.avail_langs))]
-    column = 0
-    for lang in wgse.lang.avail_langs:  # Need all languages so go back to original _lang dictionary
-        # lselLabel[column] = Label(debugFrame, text=wgse.lang._lang[lang]["RequestLanguage"], font=font['14'])
-        # noinspection PyTypeChecker
-        lselButton[column] = Button(debugFrame, text=wgse.lang.avail_langs[column], font=font['14'],
-                                    command=lambda l=lang: wgse.lang.switch_language(l))
-        column += 1
+    # Button to subset a BAM by a percentage
+    subsetBAMLabel = Label(debugFrame, text=wgse.lang.i18n["SubsetBAM"], font=font['14'])
+    subsetBAMButton = Button(debugFrame, text=wgse.lang.i18n['buttonSubsetBAM'],
+                             font=font['14'], command=_button_SubsetBAM)
+
+    # Button to run microarray generation in parallel (experimental; known problems with hsxx models)
+    runMicroParallelLabel = Label(debugFrame, text=wgse.lang.i18n['buttonCombinedKitParallel'], font=font['14'])
+    runMicroParallelButton = Button(debugFrame, text=wgse.lang.i18n['buttonGenerateSelectedFiles'], font=font['14'],
+                                    command=lambda win=wgse.window: _button_CombinedKit(win, parallel=True))
 
     # Windows 10 WSL2 BWA Aligner Override
     wsllabel = wgse.lang.i18n['Active'] if wgse.wsl_bwa_patch else wgse.lang.i18n['Inactive']
     wslbwaLabel = Label(debugFrame, text=wgse.lang.i18n['Win10WslBwaOverride'], font=font['14'])
     wslbwaButton = Button(debugFrame, text=wsllabel, font=font['14'], command=button_wsl_bwa_patch)
-
-    # Button to run microarray generation in parallel (experimental; known problems with hsxx models)
-    runMicroParallelLabel = Label(debugFrame, text=wgse.lang.i18n['buttonCombinedKitParallel'], font=font['14'])
-    runMicroParallelButton = Button(debugFrame, text=wgse.lang.i18n['buttonGenerateSelectedFiles'],
-                    font=font['14'], command=lambda win=wgse.window: _button_CombinedKit(win, parallel=True))
-
-    # Button to subset a BAM by a percentage
-    subsetBAMLabel = Label(debugFrame, text=wgse.lang.i18n["SubsetBAM"], font=font['14'])
-    subsetBAMButton = Button(debugFrame, text=wgse.lang.i18n['buttonSubsetBAM'],
-                             font=font['14'], command=_button_SubsetBAM)
 
     # Buttons to set user overrides of total memory and threads available to WGSE
     maxsettingsLabel = Label(debugFrame, text=wgse.lang.i18n["MaxSettings"], font=font['14'])
@@ -3208,14 +3328,58 @@ def mainwindow_setup():
     tlabel = f'{wgse.lang.i18n["MaxThread"]} {wgse.lang.i18n["Of"]} {wgse.os_threads_proc}'
     maxthreadLabel = Label(debugFrame, text=tlabel, font=font['14'])
 
+    # Buttons to set user overrides for base font point size and typeface
+    curfont=(wgse.fonts.face, wgse.fonts.basept+2)      # Nominally use 14 (base 12 + 2)
+    fontsetLabel = Label(debugFrame, text=wgse.lang.i18n["SetBaseFont"], font=curfont)
+    fontsizeButton = Button(debugFrame, text=str(wgse.fonts.basept)+' pt', font=curfont, command=_button_fontsize)
+    flabel = wgse.fonts.face[:22]+'...' if len(wgse.fonts.face) > 25 else wgse.fonts.face
+    fontfaceButton = Button(debugFrame, text=flabel, font=curfont, command=_button_fontface)
+    wresetButton = Button(debugFrame, text=wgse.lang.i18n["WindowRedraw"], font=curfont,
+                          command=mainwindow_reset)
+
+    # Ugly; for translators only. Static language selection buttons in case they really screw up the current language
+    lselLabel = Label(debugFrame, text=wgse.lang.i18n['RequestLanguage'], font=font['14'])
+    lselButton = [x for x in range(len(wgse.lang.avail_langs))]
+    langcol = 0
+    for lang in wgse.lang.avail_langs:  # Need all languages so go back to original _lang dictionary
+        # lselLabel[column] = Label(debugFrame, text=wgse.lang._lang[lang]["RequestLanguage"], font=font['14'])
+        # noinspection PyTypeChecker
+        lselButton[langcol] = Button(debugFrame, text=wgse.lang.avail_langs[langcol], font=font['14'],
+                                    command=lambda l=lang: wgse.lang.switch_language(l))
+        langcol += 1
 
     if wgse.DEBUG_MODE:
         # debugFrame will only become visible if we grid so ...
         debugFrame.grid(row=6, padx=10, pady=5, sticky=(N, S, E, W))
-        lselLabel.grid(row=0, column=0, padx=5, pady=2)
+
+        crow=0
+        subsetBAMLabel.grid(row=crow, column=0, columnspan=3, padx=5, pady=2)
+        subsetBAMButton.grid(row=crow, column=3, padx=5, pady=2, sticky=W)
+
+        crow += 1
+        runMicroParallelLabel.grid(row=crow, column=0, columnspan=3, padx=5, pady=2)
+        runMicroParallelButton.grid(row=crow, column=3, padx=5, pady=2, sticky=W)
+
+        crow += 1
+        wslbwaLabel.grid(row=crow, column=0, columnspan=3, padx=5, pady=2)
+        wslbwaButton.grid(row=crow, column=3, padx=5, pady=2, sticky=W)
+
+        crow += 1
+        maxsettingsLabel.grid(row=crow, column=0, padx=5, pady=2)
+        maxmemButton.grid(row=crow, column=1, padx=5, pady=2, sticky=E)
+        maxmemLabel.grid(row=crow, column=2, padx=5, pady=2, sticky=W)
+        maxthreadButton.grid(row=crow, column=3, padx=5, pady=2, sticky=E)
+        maxthreadLabel.grid(row=crow, column=4, padx=5,   pady=2, sticky=W)
+
+        crow += 1
+        fontsetLabel.grid(row=crow, column=0, padx=5, pady=2)
+        fontsizeButton.grid(row=crow, column=1, padx=5, pady=2, sticky=E)
+        fontfaceButton.grid(row=crow, column=2, columnspan=2, padx=5, pady=2, sticky=W)
+        wresetButton.grid(row=crow, column=4,  padx=5, pady=2)
 
         # Create rows of 4 buttons each for various languages; large lanugage names span columns
-        crow = 0  ; ccol = 0
+        crow += 1  ;  ccol = 0
+        lselLabel.grid(row=crow, column=0, padx=5, pady=2)
         maxchar = 20  ;  maxcol = 4     # Each column is max 20 characters; max of 5 columns
         for numlangs in range(len(wgse.lang.avail_langs)):      # For each language selectionbutton
             # Figure out how many columns a button needs
@@ -3228,25 +3392,6 @@ def mainwindow_setup():
             lselButton[numlangs].grid(row=crow, column=ccol+1, columnspan=span, padx=5, pady=2)
             ccol = (ccol + span) % maxcol
             crow += 1 if ccol == 0 else 0
-
-        crow += 1
-        wslbwaLabel.grid(row=crow, column=0, columnspan=3, padx=5, pady=2)
-        wslbwaButton.grid(row=crow, column=3, padx=5, pady=2, sticky=W)
-
-        crow += 1
-        runMicroParallelLabel.grid(row=crow, column=0, columnspan=3, padx=5, pady=2)
-        runMicroParallelButton.grid(row=crow, column=3, padx=5, pady=2, sticky=W)
-
-        crow += 1
-        subsetBAMLabel.grid(row=crow, column=0, columnspan=3, padx=5, pady=2)
-        subsetBAMButton.grid(row=crow, column=3, padx=5, pady=2, sticky=W)
-
-        crow += 1
-        maxsettingsLabel.grid(row=crow, column=0, padx=5, pady=2)
-        maxmemButton.grid(row=crow, column=1, padx=5, pady=2, sticky=E)
-        maxmemLabel.grid(row=crow, column=2, padx=5, pady=2, sticky=W)
-        maxthreadButton.grid(row=crow, column=3, padx=5, pady=2, sticky=E)
-        maxthreadLabel.grid(row=crow, column=4, padx=5,   pady=2, sticky=W)
 
 
     # Todo add theme setting and button to change it  (in development; may change GUI from tkinter before completing)
@@ -3262,11 +3407,10 @@ def mainwindow_setup():
     select_theme.bind('<<ListboxSelect>>', change_theme)
     '''
 
-    # Colorize long run buttons; pink for an hour or so; deep red for Align (4+ hours)
-    # Not necessarily just BAM frame buttons ...
+    # Colorize long run buttons; pink for an one to three hours; deep red for 4+ hours (Align)
+    # Todo Do not color if results file available or specific direction that is less (e.g. CRAM to BAM)
     bamRealignButton.config(bg='red')
     bamAlignButton.config(bg='red')
-    # Todo Do not color if results file available or specific direction (e.g. CRAM to BAM)
     autosomalFormatsButton.config(bg='#ffb3fe')
     fastqFastqcButton.config(bg='#ffb3fe')
     bamConvertButton.config(bg='#ffb3fe')
@@ -3274,10 +3418,16 @@ def mainwindow_setup():
     InDelVCFButton.config(bg='#ffb3fe')
     CNVVCFButton.config(bg='#ffb3fe')
     SVVCFButton.config(bg='#ffb3fe')
-    override = 2 <= wgse.os_totmem_saved < wgse.os_totmem_proc // 10**9     # Is user override active or not
-    maxmemButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)     # Color button when override
-    override = 1 <= wgse.os_threads_saved < wgse.os_threads_proc            # Is user override active or not
-    maxthreadButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)  # Color button when override
+
+    # If default value has been changed (overriden) by user (setting), then color button to indicate so
+    override = 2 <= wgse.os_totmem_saved < wgse.os_totmem_proc // 10**9
+    maxmemButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)
+    override = 1 <= wgse.os_threads_saved < wgse.os_threads_proc
+    maxthreadButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)
+    override = wgse.fonts.default_basept != wgse.fonts.basept
+    fontsizeButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)
+    override = wgse.fonts.default_face != wgse.fonts.face
+    fontfaceButton.configure(bg='#ffb3fe' if override else wgse.defbut_bg)
 
     # Listing of main window action buttons that may need the state changed based on content of the loaded BAM file
     # Does not include Settings buttons nor BAM file button itself which are handled separately.
@@ -3317,10 +3467,14 @@ def mainwindow_setup():
         # FilterVCFButton,       # Not a typical action button. Always available unless outputdir not set.
         # DEBUG Tab
         # lselButton[numlangs]   # Language buttons are dynamic and dependent on content of languages.xlsx file
+        # wslbwaButton,
         runMicroParallelButton,
         subsetBAMButton
         # maxmemButton,
-        # maxthreadButton
+        # maxthreadButton,
+        # fontsizeButton,
+        # fontfaceButton,
+        # wresetButton
     ]
 
     # We may have called mainwindow_setup() after already loading saved settings (including a BAMFile) or

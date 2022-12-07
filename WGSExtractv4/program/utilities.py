@@ -432,15 +432,50 @@ class FontTypes:
     OS platform dependent. Must be dynamically called by each routine using fonts to get the latest setting.
     """
 
-    def __init__(self):
+    def __init__(self, toplevel=True):
         from tkinter.font import families       # Historical reason for isolated import
 
-        self.face   = "Times New Roman" if 'Times New Roman' in families() else "DejaVu Serif"
-        self.facelg = "Arial Black" if "Arial Black" in families() else "Ubuntu"
-        self.basept = 9 if wgse.os_plat == "Linux" else 12
-        # WSLG with Ubuntu has very limited fonts so use DejaVu Serif and Ubuntu if so; also needs smaller pt sizes
-        
-        self.table = {  # Ugly hand-coded window GUI.  This at least gets us a little more generality ...
+        if wgse.os_plat == "Darwin":
+            self.face   = "STIX Two Text" if "STIX Two Text" in families() else "Times New Roman"
+            self.facelg = "Arial Black"
+            self.basept = 13
+        elif wgse.os_plat == "Linux":
+            # WSLG with Ubuntu has very limited fonts so use DejaVu Serif and Ubuntu if so; also needs smaller pt sizes
+            self.face   = "Times New Roman" if 'Times New Roman' in families() else "DejaVu Serif"
+            self.facelg = "Arial Black" if "Arial Black" in families() else "Ubuntu"
+            self.basept = 9
+        else:   # Windows; nominal
+            self.face   = "Times New Roman"
+            self.facelg = "Arial Black"
+            self.basept = 12
+        DEBUG(f'Fonts (init): face {self.face}, size {self.basept}, available {self.face in families()}')
+
+        self.default_face = self.face
+        self.default_facelg = self.facelg           # Cannot be changed in UI or stored settings currently
+        self.default_basept = self.basept
+
+        self.table = self._newtable()
+
+    def change(self, newface=None, newfacelg=None, newbasept=None):
+        from tkinter.font import families       # Historical reason for isolated import
+
+        change = False
+        if newface is not None and newface != self.face:
+            change = True
+            self.face = newface if newface in families() else self.default_face
+        if newfacelg is not None and newfacelg != self.facelg:
+            change = True
+            self.facelg = newfacelg if newfacelg in families() else self.default_facelg
+        if newbasept is not None and newbasept != self.basept:
+            change = True
+            self.basept = newbasept if 6 <= newbasept <= 20 else self.default_basept
+
+        if change:
+            DEBUG(f'Fonts (change): face {self.face}, size {self.basept}')
+            self.table = self._newtable()
+
+    def _newtable(self):
+        return {  # Ugly hand-coded window GUI.  This at least gets us a little more generality ...
             '12': (self.face, self.basept),  # For version/date/time in Title and various result pages (below min size)
             '13': (self.face, self.basept + 1),  # Stats by-chr table; Title manual / exit buttons (below min size)
             '14': (self.face, self.basept + 2),  # Minimum size per Marko (for laptops / Macbook with 1366x768 screen)
@@ -453,7 +488,5 @@ class FontTypes:
             '18b': (self.face, self.basept + 6, "bold"),
             '20b': (self.face, self.basept + 8, "bold"),
             '28b': (self.face, self.basept + 16, "bold"),
-            '32': (self.facelg, self.basept + 20)  # Main Window Program Title
+            '32': (self.facelg, self.basept + 20)  # Main Window Program Title; font face is fixed per platform / init
         }
-
-        DEBUG(f'Fonts (start): face {self.face}, size {self.basept}, available {self.face in families()}')

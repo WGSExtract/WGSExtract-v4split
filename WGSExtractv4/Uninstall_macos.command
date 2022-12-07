@@ -36,7 +36,7 @@ echo ' you installedWGS Extract and thus you may want to still keep it.'
 echo
 
 echo '======================================================================================================'
-echo 'Uninstalling Python 3.8 / 3.9 ... (ignoring native /usr/bin/Python3 in Catalina and later)'
+echo 'Uninstalling Python 3.8 / 3.9 / 3.11 ... (ignoring native /usr/bin/Python3 in Catalina and later)'
 if [ -d /Library/Frameworks/Python.framework/Versions/3.8 ]; then
   read -p 'Do you want to remove Python 3.8 (WGSE v3) [y/N]? ' -n 1 -r ; echo
   if [[ $REPLY =~ ^[Yy]$ ]]; then
@@ -59,6 +59,30 @@ if [ -d /Library/Frameworks/Python.framework/Versions/3.9 ]; then
     sudo -H rm -rf /usr/local/bin/idle* /usr/local/bin/python3* /usr/local/bin/pip3* /usr/local/bin/pydoc3* || true
   else
     echo ' ... Leaving the Python 3.9 Application installed.'
+  fi
+fi
+if [ -d /Library/Frameworks/Python.framework/Versions/3.10 ]; then
+  read -p 'Do you want to remove Python 3.10 (WGSE v4) [y/N]? ' -n 1 -r ; echo
+  if [[ $REPLY =~ ^[Yy]$ ]]; then
+    echo 'Removing Python 3.10 libraries and modules ...'
+    sudo -H rm -rf /Library/Frameworks/Python.framework/Versions/3.10 || true
+    echo ' ... and now the Python 3.10 application is being removed'
+    sudo -H rm -rf "/Applications/Python 3.10" || true
+    sudo -H rm -rf /usr/local/bin/idle* /usr/local/bin/python3* /usr/local/bin/pip3* /usr/local/bin/pydoc3* || true
+  else
+    echo ' ... Leaving the Python 3.10 Application installed.'
+  fi
+fi
+if [ -d /Library/Frameworks/Python.framework/Versions/3.11 ]; then
+  read -p 'Do you want to remove Python 3.11 (WGSE v4+) [y/N]? ' -n 1 -r ; echo
+  if [[ $REPLY =~ ^[Yy]$ ]]; then
+    echo 'Removing Python 3.11 libraries and modules ...'
+    sudo -H rm -rf /Library/Frameworks/Python.framework/Versions/3.11 || true
+    echo ' ... and now the Python 3.11 application is being removed'
+    sudo -H rm -rf "/Applications/Python 3.11" || true
+    sudo -H rm -rf /usr/local/bin/idle* /usr/local/bin/python3* /usr/local/bin/pip3* /usr/local/bin/pydoc3* || true
+  else
+    echo ' ... Leaving the Python 3.11 Application installed.'
   fi
 fi
 echo

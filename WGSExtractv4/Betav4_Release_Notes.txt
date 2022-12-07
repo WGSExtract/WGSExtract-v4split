@@ -18,6 +18,14 @@ ALPHA Version 4 release:
 * Minor (bug) fixes; internal updates
   - Detects if asked for minimap2 on MacOS and app not available; reports app is missing error instead of trying to run a non-existent command and failing later
 
+# **07 Dec 2022 (4.44 Program, v42 Installer)
+* Minor (bug) fixes; internal updates
+  * Upgraded MacOS Python install to 3.11.0 for both archs.  Seems to behave better for MacOS Ventura. The installer is universal but specific for each arch (not using Rosetta).
+  * Made WSL BWA button in DEBUG frame only enabled in Windows (has no effect in other OS's but why keep available). Reordered the DEBUG frame items to a more logical one.
+  * Changed (new) base font size for MacOS to 13. Brings it visually inline with Windows (@ 12) and Linux (@ 8) (implemented last release).
+  * Added base font point size and typeface to the DEBUG_MODE frame. Settings are stored (or cleared if set to default).  Settings may be unique per platform and are ignored if not available on that platform (default used).  You can experiment and let us know what you think a better font and size to use is.
+  * Finally added a vertical scroll bar to the header pop-up window. Actually to all simple results including haplogroup results and unmapped reads.
+
 # **03 Dec 2022 (4.43 Program, v41 Installer, v4 Cygwin64-bioinfo)
 * Minor (bug) fixes; internal updates
   * User reported problem during installation where package downloaded succesfully but WGSExtractv4/ package folder was not created. Added extra error check for folder after the unzip. But had to add the path as the bioinfo package is not unzipped into the current directory like the others. Getting real work done is tough to deal with all the edge cases.

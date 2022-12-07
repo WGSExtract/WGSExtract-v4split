@@ -58,14 +58,13 @@ echo
 
 echo '======================================================================================================'
 if [ ! -f /usr/local/bin/python3 ]; then
-  echo 'Installing Python3 (ignoring labotomized Python3 in MacOS).'
-  # Python 3.10.4 does not have native x86 for MacOSX; only universal for Big Sur and Monterrey. So use 3.9
+  echo 'Installing Python 3.11.0 (ignoring labotomized Python in MacOS).'
   case "$cpu_arch" in
-    x86_64*)  PYTHONF=python-3.9.12-macosx10.9.pkg  ;;
-    arm*)     PYTHONF=python-3.9.12-macos11.pkg  ;;
+    x86_64*)  PYTHONF=python-3.11.0-macos11.pkg  ;;   # No longer separate arch installs needed
+    arm*)     PYTHONF=python-3.11.0-macos11.pkg  ;;   # Universal installer with native code per arch
     *) echo "*** Error: Unknown MacOS Architecture ${cpu_arch}" ; exit 1 ;;
   esac
-  PYTHONP="https://www.python.org/ftp/python/3.9.12/${PYTHONF}"
+  PYTHONP="https://www.python.org/ftp/python/3.11.0/${PYTHONF}"
   # shellcheck disable=SC2154
   ${curlx} -o "$PYTHONF" "$PYTHONP"
   sudo -H installer -package "$PYTHONF" -target /

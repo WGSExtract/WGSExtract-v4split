@@ -319,7 +319,7 @@ tempf  = None  # TemporaryFile subsystem (user override of default location poss
 lang   = None  # Internationalization Language subsystem (fixed location)
 window = None  # main Tk() window (fixed once created unless language change asked)
 BAM    = None  # main BAM Class instance with all its stats, attributes, etc
-fonts  = None  # Main storage area of font faces and sizes used in UI
+fonts  = None  # Main Class instance for font faces and sizes used in UI
 
 style = None   # Placeholder for ttk frame style set later
 
@@ -422,7 +422,7 @@ defbut_bg     = None    # type: [str]  # Default button background color for thi
 #
 
 
-def init(top_level=False):
+def init(gui=False):
     """
     Main routine, like a Class init, to initialize all the global variables. We do local imports here as this
     module / file is imported everywhere and there are conflicts otherwise.
@@ -435,14 +435,14 @@ def init(top_level=False):
 
     # Local imports as this module / file is imported everywhere else; no .h/,c separation like in C
     from utilities import DEBUG, universalOS, unquote, wgse_message
-    from utilities import TemporaryFiles, LanguageStrings, OutputDirectory       # subsystem classes
+    from utilities import TemporaryFiles, LanguageStrings, OutputDirectory, FontTypes       # subsystem classes
     from commandprocessor import is_command_available, simple_command
     from referencelibrary import ReferenceLibrary           # subsystem class
     from mainwindow import mainwindow_init
 
     # Globals we want to access from in here
-    global DEBUG_MODE, wsl_bwa_patch, prefserver            # Some universal settings
-    global tempf, lang, outdir, reflib, window, BAM         # Some universal classes
+    global DEBUG_MODE, wsl_bwa_patch, prefserver                # Some universal settings
+    global tempf, lang, outdir, reflib, window, BAM, fonts      # Some universal class imstamces
     global os_plat, os_arch, os_threads, os_totmem, os_mem, os_pid, os_threads_proc, os_totmem_proc
     global os_slash, os_batch_FS
     global User_oFP, debugset_oFN, wgseset_oFN, wslbwa_oFN  # , langset_oFN
@@ -464,6 +464,7 @@ def init(top_level=False):
     os_plat = plat.system   # Windows, Darwin, Linux, ...
     os_arch = plat.machine  # arm64, x86_64, AMD64, etc
     os_slash, os_batch_FS = ('\\', '.bat') if os_plat == "Windows" else ('/', '.sh')
+    os_pid = os.getpid()  # Will use to create a unique area in the Temp directory for our run
 
     os_threads = psutil.cpu_count()  # For parallelizing commands that can use multiple processors
 
@@ -481,8 +482,6 @@ def init(top_level=False):
     os_totmem_proc = os_totmem
 
     set_mem_per_thread_millions(os_totmem, os_threads)      # Sets global os_mem internal to call
-
-    os_pid = os.getpid()  # Will use to create a unique area in the Temp directory for our run
 
     # Todo gather and update free disk space on temp and outputdir; do not start command if not enough left
     #  See https://psutil.readthedocs.io/en/latest/ for additional info (e.g. psutil.disk_usage(path)['free'])
@@ -502,14 +501,13 @@ def init(top_level=False):
     # Start global debug messages if requested (utilities.py); start after TemporaryFiles so it can clean directory
     if os.path.exists(debugset_oFN) and os.path.isfile(debugset_oFN):
         DEBUG_MODE = True
-        DEBUG("***** Debug Mode Turned On *****") if top_level else ''
+        DEBUG("***** Debug Mode Turned On *****") if gui else ''
 
     # Special for Win10 patch to use WSL BWA as CygWIn64 is not running multiproc
     if os.path.exists(wslbwaset_oFN) and os.path.isfile(wslbwaset_oFN):
         wsl_bwa_patch = True
-        DEBUG("***** WSL BWA Patch Mode Turned On *****") if top_level else ''
+        DEBUG("***** WSL BWA Patch Mode Turned On *****") if gui else ''
 
-    prefserver = "NIH"      # Default value; otherwise "EBI"
 
     # Need to set default locale; for decimal number (:n) formatting;
     #   override to POSIX when needed for consistent sort order (BAM header signature)
@@ -541,13 +539,18 @@ def init(top_level=False):
     # aconv_FN = f'{prog_FP}aconv.py'                   # Static inside microarray.py
     # hg39tohg19 = f'{prog_fp}hg38tohg19.py'            # Static inside microarray.py
 
-    # Find program installation by assuming this file is in program/ below the installation root
+    # Find program installation by assuming this file is in a program/ folder below the installation root
     install_FP  = prog_FP.split('program')[0]  # Has trailing os_slash
     install_oFP = prog_oFP.split('program')[0]
 
     tempfiles_oFN = f'{install_FP}temp/'        # Default installation location
     reflib_oFN = f'{install_FP}reference/'      # Default installation location
     # Microarray templates now in reflib and set after initializing reference library; in case was moved in settings
+
+    load_program_version()  # Create program version string and get user manual URL from json files (needs install_oFP)
+    DEBUG(f'WGS Extract: {__version__}')
+
+    prefserver = "NIH"      # Default value; otherwise "EBI"
 
     #
     # Setup bioinformatic, OS and other tools we need to access too
@@ -726,9 +729,12 @@ def init(top_level=False):
     #
     # Start up key subsystems:  Language Translation, Temporary Files directory, Reference Library directory
     #
+    top_level = gui         # If in GUI mode (main program), then also treat as top_level call at program start
 
     # window not null says mainwindow_init has been run, dnaImage not null says mainwindow_setup has been run
-    window = mainwindow_init() if top_level else None   # pseudo __init__ call for non-class; creates root window
+    if top_level:   # When not called by independent programs without GUI; setup now in case language not in settings
+        window = mainwindow_init()      # pseudo class __init__ call; creates root window and Fonts subsystem
+        fonts = FontTypes(top_level)    # Only needed with GUI active
 
     # Start i18n Language subsystem (utilities.py)  (start first so warnings / error messages can be translated)
     lang = LanguageStrings(language_oFN)  # Start language subsystem (utilities.py)
@@ -743,10 +749,9 @@ def init(top_level=False):
     # Start Output Directory subsystem (utilities.py) with none (no default).
     outdir = OutputDirectory()      # No default value
 
-    BAM = None        # No default / init for BAMFile class; just keep it unset until a BAM / CRAM file is loaded
+    BAM = None        # No default BAMFile instance; keep unset until a BAM is loaded by user or from settings restore
 
     load_settings(top_level)    # Grab saved setting from users home directory; finish subsystem setup
-    load_program_version()      # Create program version string and get user manual URL from json files
 
     # Special check; if default reflib does not exist AND no stored setting of reflib then fail as no reflib available
     if not (reflib and reflib.valid):
@@ -815,7 +820,7 @@ def load_program_version():
 
 
 # noinspection PyUnresolvedReferences
-def load_settings(top_level):
+def load_settings(top_level=False):
     """
     To read / load saved settings on program startup. For now, just a select few values restored.
     """
@@ -825,7 +830,7 @@ def load_settings(top_level):
     from bamfiles import BAMFile, BAMContentError, BAMContentErrorFile, BAMContentWarning
     from mainwindow import update_action_buttons
 
-    global outdir, reflib, tempf, lang, BAM
+    global outdir, reflib, tempf, lang, BAM, fonts
     global wgseset_oFN, prefserver, os_threads, os_totmem, os_threads_saved, os_totmem_saved, os_mem
 
     settings_to_restore = {}
@@ -833,16 +838,16 @@ def load_settings(top_level):
         try:
             with open(wgseset_oFN, "r") as f:
                 settings_to_restore = json.load(f)
-            DEBUG(f'Settings to restore: {settings_to_restore}')
         except:  # Exception here if file processing error on existing file; so delete
             DEBUG(f'*** Error processing settings file; deleting')
             os.remove(wgseset_oFN)
             return
-        print("Processing saved settings file ...\n")
 
     # Restore value IF stored in file and class subsystem setup to receive the value; else retain old value
     # We have avoided setting up each subsystem until this call as a stored setting may override default
     #  (or in the case of language, the stored setting or pop-up to user selects the language)
+
+    DEBUG(f'Settings to restore: {settings_to_restore}')
 
     if not lang:
         DEBUG("*** FATAL ERROR: Language subsystem not available!")
@@ -870,6 +875,12 @@ def load_settings(top_level):
         raise
     outdir.change(settings_to_restore.get('outdir.FP', outdir.FP))
 
+    if not fonts:
+        DEBUG("*** FATAL ERROR: Fonts Subsytem not available!")
+        raise
+    fonts.change(newface=settings_to_restore.get('fonts.face', fonts.face),
+                 newbasept=settings_to_restore.get('fonts.basept', fonts.basept))
+
     # Set now because BAM load / restore may caused Ref Library download request
     prefserver = settings_to_restore.get('prefserver', prefserver)
 
@@ -890,6 +901,7 @@ def load_settings(top_level):
     if updated:
         DEBUG(f'Updated: Procs: {os_threads}, total Mem: {(os_totmem/10**9):.1f} GB, mem per thread: {os_mem}')
 
+    # Restore saved BAM / CRAM file IF at the top_level (only); otherwise already there and no nead to re-process
     if top_level:
         saved_BAM_FN = settings_to_restore.get('BAM.file_FN', "")
         if saved_BAM_FN:
@@ -909,6 +921,8 @@ def load_settings(top_level):
                 outdir.oFPB = outdir.oFP + BAM.file_FB
                 outdir.FPB  = outdir.FP  + BAM.file_FB
 
+    DEBUG(f'Finished restoring saved settings.')
+
 
 def save_settings():
     """
@@ -918,7 +932,7 @@ def save_settings():
     import json
     from utilities import DEBUG
 
-    global outdir, BAM, reflib, tempf, lang
+    global outdir, BAM, reflib, tempf, lang, fonts
     global wgseset_oFN, prefserver, os_threads, os_totmem
 
     # DEBUG(f'WGSE JSON Setting file: {wgseset_oFN}')
@@ -934,6 +948,10 @@ def save_settings():
         settings_to_save['reflib.FP'] = reflib.FP
     if outdir and outdir.FP:
         settings_to_save['outdir.FP'] = outdir.FP
+    if fonts and fonts.face != fonts.default_face:
+        settings_to_save['fonts.face'] = fonts.face
+    if fonts and fonts.basept != fonts.default_basept:
+        settings_to_save['fonts.basept'] = fonts.basept
     if prefserver != 'NIH':     # Only save if not default
         settings_to_save['prefserver'] = prefserver
     if os_threads_saved and os_threads_saved > 0:
