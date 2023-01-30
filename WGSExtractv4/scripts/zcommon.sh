@@ -17,7 +17,7 @@ if [ ! "${BASH}" ]; then
   (return 0 2>/dev/null) && return || exit
 fi
 
-export curlx="curl -kLZC - --retry 5"
+export curlx="curl -kLC - --retry 5"
 export zipdir="WGSExtractv4"   # Directory stored in zip files (used in make_release.sh and installer)
 export release=WGSExtractv4    # Set toplevel folder inside .zip
 
