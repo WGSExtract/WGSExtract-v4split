@@ -8,6 +8,11 @@ Releases are shown newest first and back to the initial **Beta v3 release of 15 
 ALPHA Version 4 release:
 (items with a dash ('-') are still being completed)
 
+# **28 Feb 2023 (4.44 patch 2 Program)
+* Minor (bug) fixes; internal updates
+  - Introduced with v4.44 an error where hg38to19 script includes settings.py to use the command processor but settings and command processor try to use fonts when not in GUI mode. Slight tweeks to fix.
+  - Needed quotes around library.bat and process_refgenomes calls with python executable for when WGS Extract is installed with a path with spaces in the folder name(s).
+
 # **30 Jan 2023 (4.44 patch 1 Program)
 * Minor (bug) fixes; internal updates
   - Patched settings.py to recognize new Nebula/Prophase sequence names. Now the sequencer is properly recognized again.  Changed all Nebula IDs to ProPhase as they were all introduced by ProPhase changeover and have ProPhase in the sequence name.

@@ -266,7 +266,7 @@ for file in "${file_list[@]}" ; do
   [ "$filen" -nt "${filen}.fai"  ] && echo "$fbnn: Creating FA Index (FAI)"     && samtools faidx "$filen"    # Usually creates .gzi as well
   [ "$filen" -nt "${filen}.gzi"  ] && echo "$fbnn: Creating BGZip Index (GZI)"  && bgzip -r "$filen"          # Also samtools index works
   [ "$filen" -nt "${filed}_ncnt.csv" ] && echo "$fbnn: Counting N's (ncnt, nbin)"  \
-                    && ${pythonx} "${oWGSEFIN}/program/countingNs.py" "${filen}" | grep -v "INFO"
+                    && "${pythonx}" "${oWGSEFIN}/program/countingNs.py" "${filen}" | grep -v "INFO"
   #   BWA Index creates .bwt (30 min, 3 GB), .pac (800MB), .ann, .amb, and .sa (10 min, 1.5GB); with 900M original, 6.4GB total!
   # [ "$filen" -nt "$filen.bwt" ]  && echo "$filen: Creating BWA Indices: 45 min, 5.5 GB" && bwa index "$filen"
   # Todo add parameter to optionally turn on BWA index capability ; maybe add ncnt to that as well

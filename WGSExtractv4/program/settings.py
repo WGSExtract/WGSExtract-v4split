@@ -175,7 +175,7 @@ nadjust = {
 # Todo change to file read in for seed; updated by ref library installs
 seqlen = {
     "ids": [ 36, 37, 38, 99 ],
-    "1": [ 247249719, 249250621, 248956422, 248387328 ], 
+    "1": [ 247249719, 249250621, 248956422, 248387328 ],
     "2": [ 241251241, 241291271, 241291221, 241291252 ],
     "3": [ 191201221, 191221231, 191291251, 201201248 ],
     "4": [ 191271261, 191251271, 191211251, 191271245 ],
@@ -444,7 +444,7 @@ def init(gui=False):
     # import multiprocessing
 
     # Local imports as this module / file is imported everywhere else; no .h/,c separation like in C
-    from utilities import DEBUG, universalOS, unquote, wgse_message
+    from utilities import DEBUG, universalOS, unquote  # , wgse_message
     from utilities import TemporaryFiles, LanguageStrings, OutputDirectory, FontTypes       # subsystem classes
     from commandprocessor import is_command_available, simple_command
     from referencelibrary import ReferenceLibrary           # subsystem class
@@ -764,9 +764,9 @@ def init(gui=False):
     load_settings(top_level)    # Grab saved setting from users home directory; finish subsystem setup
 
     # Special check; if default reflib does not exist AND no stored setting of reflib then fail as no reflib available
-    if not (reflib and reflib.valid):
-        wgse_message("error", 'InvalidRefLibTitle', True,
-                     lang.i18n['errRefLibPath'].replace("{{DIR}}", reflib.oFP))
+    # if not (reflib and reflib.valid):
+    #    wgse_message("error", 'InvalidRefLibTitle', True,
+    #                 lang.i18n['errRefLibPath'].replace("{{DIR}}", reflib.oFP))
 
 
 def set_mem_per_thread_millions(totmem, threads):
@@ -885,11 +885,12 @@ def load_settings(top_level=False):
         raise
     outdir.change(settings_to_restore.get('outdir.FP', outdir.FP))
 
-    if not fonts:
+    if not fonts and top_level:
         DEBUG("*** FATAL ERROR: Fonts Subsytem not available!")
         raise
-    fonts.change(newface=settings_to_restore.get('fonts.face', fonts.face),
-                 newbasept=settings_to_restore.get('fonts.basept', fonts.basept))
+    if top_level:
+        fonts.change(newface=settings_to_restore.get('fonts.face', fonts.face),
+                     newbasept=settings_to_restore.get('fonts.basept', fonts.basept))
 
     # Set now because BAM load / restore may caused Ref Library download request
     prefserver = settings_to_restore.get('prefserver', prefserver)
@@ -1009,7 +1010,7 @@ def save_settings():
   Only when needed in a native / root OS form for Windows, will it be converted (i.e. to Windows back slash)
   wgse.os_slash will contain the appropriate slash for file paths in the current OS
   outFPB is the historic outfws + '/' (fws was file withOUT suffix)
-  
+
   Python "open" command needs oFN without quotes (native OS, uses appropriate slash).
   Bash scripts need qFN (in Unix slash format); even on Windows machines when path includes drive letter format.
   Python "process" command is a list of strings so no quoting of individual strings is necessary; not shell parsed.

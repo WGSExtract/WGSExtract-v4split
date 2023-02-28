@@ -154,7 +154,7 @@ def show_please_wait_window(reason, parent):
     tlabel = time_label(etime) if etime else f"unknown ({reason}?)"
     verbose_reason = wgse.lang.i18n.get(reason, f"(Internal Translation Error: {reason} unknown)")
     DEBUG(f'In Please Wait: {verbose_reason}, Expected Wait: {tlabel}, Start')
-    """ 
+    """
         We will adjust expected wait time by amount relative to nominal 45 GB 30x WGS file size. Floor of 0.01 adj.
         Using linear but likely not linear.  Idea is smaller, subsetted BAMs may take less time? True for operations
         that have to scan the whole file but not others?  Need to study this further and drop if nonsense.
@@ -244,6 +244,10 @@ def run_bash_script(script_title, script_contents, parent=wgse.window, direct=Fa
 
     DEBUG(f'Starting command: {" ".join(command).strip()}')
 
-    show_please_wait_window(script_title, parent)
+    if wgse.window and wgse.dnaImage:       # if windowing system created and setup (for outside, command line calls)
+        show_please_wait_window(script_title, parent)
+
     run_external_program(script_title, command)
-    finishWait()
+
+    if wgse.window and wgse.dnaImage:
+        finishWait()
