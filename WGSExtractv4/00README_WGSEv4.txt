@@ -1,64 +1,69 @@
 WGS Extract Beta v4
-https://wgsextract.github.io/
+https://WGSE.bio/
 
-Congratulations on downloading the WGS Extract v4 Installer and Program.
+Congratulations on downloading the WGS Extract v4 Installer.
 
-There is much more detailed information in the user manual available at
-the above link.
+There is more detailed information in the user manual available at
+https://WGSE.bio/. As well as the Release_Notes.txt file here.
 
 Click on the appropriate installer script for your computer :
     Microsoft Win10/11      	Install_windows.bat
     Apple MacOS X/11/12     	Install_macos.command
-    Ubuntu Linux (18/120/22)	Install_ubuntu.sh
-On Windows or MacOS, Right-Click or CTRL-Click the first time to go
- though the approval process used on your OS. After that, you can simply
+    Ubuntu Linux (18/20/22)	  Install_ubuntu.sh
+    Generic Linux             Install_linux.sh
+
+Right-Click (Windows) or CTRL-Click (MacOS) the first time to go
+ though their approval process for your OS. After that, you can simply
  click the script file directly to start. Some OS's have this extra level
- of protection applied to applications not sourced their app store.
+ of protection applied to applications not sourced through their app store.
 
 If on a MacOS, drag the WGSExtractv4/ folder (result after unzipping) into
- /Applications or maybe your Home folder.  On Windows, drag to
- "C:\Program Files" or your Users Home folder. In both cases, the Home is one
- up from the Downloads folder. You cannot leave the WGS Extract installation
- in the Downloads/ or Documents/ folders; programs cannot work from there.
+ /Applications or maybe your Home folder.  On Windows, drag to your Users
+ Home folder or another disk. The Home folder is one up from the Downloads
+ folder. You cannot leave the WGS Extract installation in the Downloads/
+ or Documents/ folders; programs usually cannot work from there. (note:
+ depending on your version of Windows, you can drag WGSExtractv4/ to the
+ "Program Files" folder.)
 
 If upgrading, copy the files and folders from the expanded WGSExtractv4/ folder
- in the same directory as your current installation.  Overwriting or replacing
+ onto the same directory as your current installation.  Overwriting or replacing
  any same-named files there.  Then simply (re)run the Installer named above.
- You can rename the installation directory, if desired.
+
+You can rename the installation directory, if you desire, to other than WGSExtractv4.
 
 Installers are re-entrant. They will update tools, libraries and packages of
- the WGS Extract program if run again.
+ the WGS Extract program when run again.
 
 We try to make sure a script starts in a visible Terminal / cmd.exe window when
- you click to start it in your GUI / Finder / Explorer.  But it does not always
+ you click to start it from your GUI / Finder / Explorer.  But it does not always
  work. On all platforms, starting the script from a Terminal / cmd.exe shell
- can assure you get the Terminal window and see any log of actions.  To start
+ will always get the Terminal window to see any log of actions.  To start
  a script in Win10/11, you "call" a .bat file.  In all others, simply type
  "bash" and then give the full script file name.
 
-If doing a fresh install or major upgrade, the Library* command is called at
- the end of the installation.  You can simply answer "(1) Exit". And then just
- plan to run the Library* command at a later time. If using a CRAM file to start,
- you will need its reference genome immediately. Download the one needed using
- the Library* command; if you know which. Otherwise, the program will mention
- what it cannot find when it is needed. And you can do it then.
-
-Program installation is only 10-15 minutes whereas the Reference Genome Library
- may take 30 minutes to 6 hours to download and configure; depending on your
- internet connection speed, your computer horsepower and how many reference
- genomes you decide to install.
+The actual WGS Extract Program package installation is only a minute whereas
+ the Reference Library and tools packages may take 15 minutes to an hour or
+ more; depending on your internet connection speed. Each is over 500 MB in size.
 
 Once installed successfully, start the WGS Extract program by clicking on the
  Start script for your computer (only one of them should exist):
     Microsoft Win10/11      WGSExtract.bat
     Apple MacOS X/11/12     WGSExtract.command
-    Ubuntu Linux (LTS)      WGSExtract.sh
+    Linux (& Ubuntu LTS)    WGSExtract.sh
 
 Make an alias / shortcut of the Start script file and put it wherever convenient
- (desktop, Application folder, Start menu, etc). How you do this is different
- for each OS. Search the internet or see the Installation chapter in the WGS
- Extract v4 Users Manual for more details: https://bit.ly/3JCyZNa
+ (desktop, Application folder, Start menu, etc). You cannot copy it as the script
+ location indicates where the installation is. How you make an alias / shortcut
+ is different for each OS. Search the internet or see the Installation chapter
+ in the WGS Extract Users Manual for more details: https://WGSE.bio/
 
-There is a corresponding Uninstall_xxxx.xxx script for each OS type.
+There is a Library script (similar to the Start script) to run just the
+ reference genome library management tool. This is a convenience when you know
+ a specific reference genome is needed.  Otherwise, the program will download
+ when it is needed and missing.
 
-Full source code and documentation at https://wgsextract.github.io/
+There is a corresponding Uninstall_xxxx.xxx script for each OS type to completely
+ remove the installation and everything it installed.
+
+Full documentation at https://WGSE.bio/. Each release has the full source code.
+But you can check https://wgsextract.github.io/ as well.

@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -19,21 +19,36 @@ import os.path      # os.path.isdir, .exists
 import time         # time.ctime() for results window
 import webbrowser   # webbrowser.opennew()
 # noinspection PyUnresolvedReferences
-import multiqc      # multiqc.run() used only on FastQC output when paired FASTQs to merge into single report
+try:
+    import multiqc      # multiqc.run() used only on FastQC output when paired FASTQs to merge into single report
+    multiqc_available = True
+except ImportError:
+    multiqc_available = False
+    print("*** WARNING: MultiQC is not available to summarize FASTQC reports.")
 
 # Original code imported tk after ttk. Thus making tk have priority.
 # We know because Tk uses parameter font while Ttk uses styles like CSS; Tk has Message, Ttk only has Label
-from tkinter import Tk, Toplevel, filedialog, simpledialog, Label, LabelFrame, LEFT, CENTER, N, S, E, W
-from tkinter import Text, VERTICAL, HORIZONTAL, Scrollbar, StringVar
-from tkinter.ttk import Notebook, Frame, Style, Combobox
+try:
+    from tkinter import Tk, Toplevel, filedialog, simpledialog, messagebox
+    from tkinter import Label, LabelFrame, Text, Scrollbar, StringVar, VERTICAL, HORIZONTAL, LEFT, CENTER, N, S, E, W
+    from tkinter.ttk import Notebook, Frame, Style, Combobox
+except ImportError:
+    print("*** ERROR: WGS Extract is an interactive GUI application that requires tkinter to create windows.")
+    print("    Rerun your installer and look for any errors that may be preventing it from installing.")
+    exit()
+
 try:
     from tkmacosx import Button
 except ImportError:
     from tkinter import Button
 
-from PIL import ImageTk, Image      # , ImageGrab -- not available in Linux
+from PIL import ImageTk, Image      # , ImageGrab -- not available in Linux (is now, in some)
 # noinspection PyUnresolvedReferences,PyPep8Naming
-import pyscreenshot as ImageGrab    # Is available in Linux
+try:
+    import pyscreenshot as ImageGrab    # Is available in Linux and other platforms (but not all Linux)
+except ImportError:
+    from PIL import ImageGrab
+
 
 # Local modules from WGSE
 from utilities import DEBUG, nativeOS, universalOS, unquote, wgse_message, is_legal_path, check_exists, FontTypes
@@ -44,7 +59,6 @@ from microarray import button_select_autosomal_formats, _button_CombinedKit
 from fastqfiles import process_FASTQ
 
 import settings as wgse
-font = {}
 
 
 # Pop-up result windows (main window stored in wgse.window) global to this file
@@ -88,6 +102,26 @@ def button_exit():
     wgse.tempf.clean(False)                     # Will wipe the temp directory from the list first; so no temp clean
     wgse.window.destroy()
     exit()
+
+
+# Todo move Please_Wait window (commandprocessor) and ask_refgenome (referencelibrary) routines here to consolidate GUI
+
+
+def gui_popup(etype, ttitle, tbody):
+    """ GUI portion of wgse_message; to keep all tkinter stuff together """
+
+    if etype == "error":
+        messagebox.showerror(ttitle, tbody)
+    elif etype == "warning":
+        messagebox.showwarning(ttitle, tbody)
+    elif etype == "info":
+        messagebox.showinfo(ttitle, tbody)
+    elif etype == "yesno":          # returns True (Yes), False (No)
+        return messagebox.askyesno(ttitle, tbody)
+    elif etype == "okcancel":       # returns True (OK), False (Cancel)
+        return messagebox.askokcancel(ttitle, tbody)
+    elif etype == "yesnocancel":    # returns True (Yes), False (No), None (Cancel)
+        return messagebox.askyesnocancel(ttitle, tbody)
 
 
 def ask_vcfs_to_process():
@@ -186,9 +220,9 @@ def update_action_buttons():
         bamAlignButton.configure(state="normal")        # For FASTQ; can do Align, fastp, and fastqc as soon as output
         fastqFastpButton.configure(state="normal")      # directory is specified.  It will query for FASTQ files if
         fastqFastqcButton.configure(state="normal")     # not from BAM when BAM specified
-        VarQCButton.configure(state="normal")           # Can work off of user specified VCF; not just BAM one
-        AnnotateVCFButton.configure(state="normal")     # Can work off of user specified VCF; not just BAM one
-        FilterVCFButton.configure(state="normal")       # Can work off of user specified VCF; not just BAM one
+        VarQCButton.configure(state="disabled")           # Can work off of user specified VCF; not just BAM one
+        AnnotateVCFButton.configure(state="disabled")     # Can work off of user specified VCF; not just BAM one
+        FilterVCFButton.configure(state="disabled")       # Can work off of user specified VCF; not just BAM one
 
     if wgse.os_plat != "Windows":
         wslbwaButton.configure(state="disabled")
@@ -254,6 +288,9 @@ def update_action_buttons():
 def clear_BAM_window_settings():
     """ Called after clearing a BAM to clear all the window labels of wgse.BAM.* settings. """
 
+    if not wgse.window:
+        return
+
     # Title bar filename label
     titleFileLabel.configure(text="")
 
@@ -290,6 +327,9 @@ def set_BAM_window_settings():
 
     if not wgse.BAM:
         clear_BAM_window_settings()     # Just to make sure; but likely OK to just return
+        return
+
+    if not wgse.window:
         return
 
     # For title bar filename (so visible no matter what the tab setting; as a reminder)
@@ -404,6 +444,7 @@ def set_BAM_file(BAM_FN):
 
     try:
         wgse.BAM = BAMFile(BAM_FN)      # Process the BAM by opening file, reading header and setting up Class instance
+
     except BAMContentErrorFile as err:
         # Identical content at this point to normal error as file was added into reason already
         if err.reason != "RefGen":      # Special to indicate error already reported
@@ -412,22 +453,26 @@ def set_BAM_file(BAM_FN):
         if wgse.BAM:                    # If set, then delete due to error and restore old value ;
             wgse.BAM = save_orig_BAM    # garbage collect the new BAM
         # Leave old BAM in place as new one failed; fall through as deleted temporary
+
     except BAMContentError as err:      # Error setting up new BAM; restore old one and report issue
         wgse_message("error", 'InvalidBAMTitle', True,
                      wgse.lang.i18n['errBAMFile'].replace("{{BAMF}}", BAM_FN) + err.reason)
         if wgse.BAM:                    # If set, then delete due to error and restore old value ;
             wgse.BAM = save_orig_BAM    # garbage collect the new BAM
         # Leave old BAM in place as new one failed; fall through as deleted temporary
+
     except BAMContentWarning as warn:   # Warning on setting up new BAM; simply issue message
         wgse_message("warning", 'FrameBAM', True,
                      wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) + warn.reason)
         # Simply fall through after issuing warning
+
     else:                               # Setup new BAM without exception; check for other issues to warn about
         if not (wgse.BAM.Sorted and wgse.BAM.Indexed):
             # Warn about not collecting stats on initial BAM load if not sorted and/or indexed.
             wgse_message("warning", 'FrameBAM', True,
                          wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) +
                          wgse.lang.i18n['warnBAMNoStatsNoIndex'])
+
         elif wgse.BAM.file_type == "CRAM" and not wgse.BAM.Stats:  # Do not need to warn about both; one is enough
             # Warn about need to collect stats on CRAM file; if did not pick up stats from a previous run
             wgse_message("warning", 'FrameBAM', True,
@@ -437,6 +482,7 @@ def set_BAM_file(BAM_FN):
     # If still not set, restore old setting (both may be None)
     if not wgse.BAM:
         wgse.BAM = save_orig_BAM
+
     elif wgse.BAM.file_FN == BAM_FN:    # Check if setup new BAM file
         # Sets part of output File variables that includes BAM base name
         if wgse.outdir.FP and wgse.BAM:
@@ -446,6 +492,7 @@ def set_BAM_file(BAM_FN):
         set_BAM_window_settings()           # Sets window labels of BAM file settings
         wgse.save_settings()                # Changed BAM file; so save settings
         return True
+
     return False
 
 
@@ -463,6 +510,7 @@ def button_stats_BAM():
     # Stats Button only enabled if wgse.BAM exists; but Stats may not have been calculated yet so force it now ...
     try:
         wgse.BAM.get_samtools_idxstats(button_directly=True)
+
     except Exception as err:      # Error generating idxstats file
         wgse_message("error", 'errNoFileExists', True, err.reason)
         return
@@ -487,8 +535,6 @@ def result_window_stats(covstats, WESstats):
     This is the only window (beside the main) that has buttons for creating sub-windows.
     """
     global statsWindow
-
-
 
     # wgse.window.withdraw()        # Maybe hide main window while displaying stats? Turned off for now
     statsWindow = Toplevel(wgse.window)
@@ -543,16 +589,16 @@ def result_window_stats(covstats, WESstats):
                 width = 5
             if col == 1:                            # Use locale specific grouping (matters if K OR actual; not M)
                 large = int(wgse.BAM.stats_chroms[row][index]) > 10 ** 6  # When unmapped is too large for unloc segs
-                val = '{:5n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -3)/1000,
+                val = '{:5n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -3)//1000,
                                        wgse.lang.i18n["Thous"]) if not total_row and not large else \
-                      '{:5n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -6)/(10.0 ** 6),
+                      '{:5n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -6)//(10.0 ** 6),
                                         wgse.lang.i18n["Mill"])
                 width = 7                           # Room for appended " K"; possible billion number in Total
             elif col in [2, 3]:                     # Use locale specific grouping (matters if K OR actual; not M)
                 large = int(wgse.BAM.stats_chroms[row][index]) > 10 ** 6    # When unmapped is too large for unloc segs
-                val = '{:5n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -3)/1000,
+                val = '{:5n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -3)//1000,
                                        wgse.lang.i18n["Thous"]) if not total_row and not large else \
-                      '{:5n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -6)/(10.0 ** 6),
+                      '{:5n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -6)//(10.0 ** 6),
                                         wgse.lang.i18n["Mill"])
                 width = 7                           # Room for appended " K"; common hundred million max value
             elif col == 4:                          # Process float gbases; skip '*'
@@ -563,7 +609,7 @@ def result_window_stats(covstats, WESstats):
             elif col == 5:                          # Avg Read Depth (add 'x')
                 xstar = f'{wgse.lang.i18n["xTimes"]}' + (asterisk if asterisk else "")
                 large = int(wgse.BAM.stats_chroms[row][index]) > 1000       # When Mito is too large for Mapped ARDepth
-                val = '{:5n}{} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -3)/1000,
+                val = '{:5n}{} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), -3)//1000,
                                           wgse.lang.i18n["Thous"], xstar) if large else \
                       '{:6n} {}'.format(round(int(wgse.BAM.stats_chroms[row][index]), 0), xstar)
                 width = 5
@@ -815,7 +861,7 @@ def button_statsCov_BAM(window):    # DEPRECATED: See button_statsbin_BAM() call
 
     try:
         window.destroy()                # Remove the current stats window (left up while calculating the new one)
-    except:
+    except Exception:
         pass
     button_stats_BAM()     # Call the button to regenerate the stats window but with the Coverage data now available
 
@@ -830,7 +876,7 @@ def button_statsWSE_BAM(window):    # DEPRECATED: See button_statsbin_BAM called
 
     try:
         window.destroy()                # Remove the current stats window (left up while calculating the new one)
-    except:
+    except Exception:
         pass
     button_stats_BAM()     # Call the button to regenerate the stats window but with WSE data now available
 '''
@@ -850,7 +896,7 @@ def button_statsbin_BAM(window, bamtype="WGS"):    # button local to result_wind
     if not stats_found:              # New stats will update the main Stats Window so regenerate
         try:
             window.destroy()   # Remove the current stats window (left open while calculating the new one)
-        except:
+        except Exception:
             pass
         button_stats_BAM()     # Call the button to (re)generate the stats window with coverage data now available
 
@@ -860,14 +906,17 @@ def button_save(window, wtype):
     # Find Upper Left and Lower Right corners of Stats Window
     ulx = window.winfo_rootx();  uly = window.winfo_rooty()
     lrx = window.winfo_width();  lry = window.winfo_height()
-    ImageGrab.grab().crop((ulx, uly, ulx+lrx, uly+lry)).convert("RGB").save(f'{wgse.outdir.oFPB}_{wtype}.jpg')
+    try:
+        ImageGrab.grab().crop((ulx, uly, ulx+lrx, uly+lry)).convert("RGB").save(f'{wgse.outdir.oFPB}_{wtype}.jpg')
+    except Exception:  # Only in pyscreenshot ImageGrab.err.FailedBackendError
+        wgse_message("error", "errAppMissingTitle", False, "errNoScreenCaptureSupport")
 
 
 def button_close(window, top=True):
     """ Processing user button to close sub-window like BAM stats or some result """
     try:
         window.destroy()
-    except:
+    except Exception:
         pass
     if top:
         set_BAM_window_settings()  # May have updated BAM stats by clicking the stats button, so ...
@@ -1007,7 +1056,7 @@ def button_index_BAM():
         # For BAMs, run Stats (internal only) now that Index is available (saves clicking Stats button; only 1 sec)
         try:
             wgse.BAM.get_samtools_idxstats(button_directly=False)
-        except:  # Error generating idxstats file when tried
+        except Exception:  # Error generating idxstats file when tried
             pass    # No need to report issue. Just trying an internal convenience run
         set_BAM_window_settings()  # If index became available, change its buttons state. As well as any stats filled in
     else:
@@ -1074,7 +1123,7 @@ def button_BAM_to_CRAM():
     mainwindow_resume()
 
 
-def button_realign_BAM(paired_BAM=True):
+def button_realign_BAM():
     """
         Button to ask to realign BAM/CRAM/SAM from one reference model to another. Involves doing an unalign
         back to FASTQ files and then alignment to a new BAM/CRAM/SAM after automatically selecting a "liftover"
@@ -1124,6 +1173,10 @@ def button_align_BAM(inRealign=False):
         https://gist.github.com/tkrahn/7dfc51c2bb97a6d654378a21ea0a96d4 (although some he copied from us :)
     """
     # Todo should main content be moved to bamfile.py?
+    def _align_exit(success=False):
+        wgse.BAM = saveBAM if not success else ""
+        mainwindow_resume() if not inRealign else ""
+        return success
 
     # CAUTION: Only use wgse.BAM if in reAlign; otherwise may be set but not valid for direct Align button click
     # A user cannot unset the BAM file setting once set ; so Align button click act as if no BAM file set
@@ -1190,9 +1243,7 @@ def button_align_BAM(inRealign=False):
             (not paired or (f2_FN and os.path.isfile(f2_oFN) and os.path.getsize(f2_oFN) > 1000000))):
         wgse_message("error", 'errFASTQMissingTitle', True,
                      f'{wgse.lang.i18n["errFASTQMissing"]}'.replace("{{f1}}", f1_FN).replace("{{f2}}", f2_FN))
-        wgse.BAM = saveBAM
-        mainwindow_resume() if not inRealign else ""
-        return False
+        return _align_exit()
 
     # wgse.FASTQ = set_FASTQ_file(f1_oFN, f2_oFN)
     if inRealign and wgse.BAM.Stats:        # Can cheat and use BAM file for needed FASTQ stats
@@ -1202,35 +1253,34 @@ def button_align_BAM(inRealign=False):
     else:
         # Only need to process FASTQ if BAM does not already have (rough) info needed
         (sequencer, numsegs_flt, read_length) = process_FASTQ(f1_FN, paired)
-    numsegs = int(round(numsegs_flt, 0))
 
     fastq_size = os.path.getsize(f1_oFN) + (os.path.getsize(f2_oFN) if paired else 0) + 1  # for divide by zero
     sort_mem, sort_cpus = _adjust_mem_threads(fastq_size, "BAM", "Coord")
-    if sort_cpus == 0:         # Not enough memory to run samtools sort on MacOS; already reported the error
-        wgse.BAM = saveBAM
-        mainwindow_resume() if not inRealign else ""
-        return False
+    if sort_cpus == 0:          # Not enough memory to run samtools sort on MacOS; already reported error in _adjust...
+        return _align_exit()    # todo Should give a pop-up and let user decide to do the alignment only
 
     # ---------------------------------------------------------------------------------------------------------------
     # Determine Ref Genome file to align too; refgen-liftover if realign; otherwise query user; make sure exists
     new_refgenome = ""; liftover = False   # To satisfy LINT
     if inRealign:
+        # pseudo liftover. Find refgen automatically in realign from current refgen. e.g. hs38 to hs37, etc
         new_refgenome, new_SNCnt = wgse.reflib.refgen_liftover(wgse.BAM.Refgenome)
         liftover = True
-    if not inRealign or new_refgenome == "error":       # also in case liftover failed when inRealign
+
+    if not inRealign or new_refgenome == "error":
+        # If align, let user select new refgenome (and ignore if BAM set). If realign, and liftover failed, then
+        #  pretend not in BAM and let user select whatever refgenome they want. Hence, inBAM false again.
         new_refgenome, new_SNCnt = wgse.reflib.ask_reference_genome(inBAM=False)
         liftover = False
+
     if not new_refgenome or new_refgenome in ["error", "unknown"]:   # Must have refgenome specified; so simply exit
-        wgse.BAM = saveBAM
-        mainwindow_resume() if not inRealign else ""
-        return False
+        return _align_exit()
 
     refgen_qFN = wgse.reflib.get_refgenome_qFN(new_refgenome)
     if wgse.reflib.missing_refgenome(refgen_qFN):
-        # Check routine reports error if reference file does not exist when specified; otherwise simply return
-        wgse.BAM = saveBAM
-        mainwindow_resume() if not inRealign else ""
-        return False
+        # Check routine reports error if reference file does not exist
+        return _align_exit()
+
     refgen_oFN = nativeOS(unquote(refgen_qFN))  # Remove quotes and change to native OS
     DEBUG(f'Reference Genome File: {refgen_oFN}')
 
@@ -1243,10 +1293,8 @@ def button_align_BAM(inRealign=False):
     newBAM_oFN = wgse.BAM.realign_BAM_filename(new_refgenome) if inRealign and liftover else \
                  ask_BAM_filename(new=True)  # if Align button, then ask user for filename (path in outdir)
     if not newBAM_oFN:
-        # Todo report error pop-up before returning here
-        wgse.BAM = saveBAM
-        mainwindow_resume() if not inRealign else ""
-        return False
+        # Todo report error before returning here
+        return _align_exit()
 
     # Define the final BAM / CRAM file name
     newBAM_FBS = os.path.basename(newBAM_oFN)
@@ -1283,15 +1331,21 @@ def button_align_BAM(inRealign=False):
     if aligner == "bwa" and os.path.isfile(refgen_oFN + ".bwt") and \
        os.path.getmtime(refgen_oFN + ".bwt") > os.path.getmtime(refgen_oFN):
         DEBUG(f'Using previous BWA Indices for RefGenome: {refgen_qFN}')
+
     elif aligner == "bwa":     # Generate BWA index
         # Index the Reference Genome (note: does not work if EBI Reference genome)
         commands = f'{bwa} index {refgen_quFN} \n'      # Should we use "-a bwtsw" instead of default "-a is" ?
         run_bash_script("CreateAlignIndices", commands)
+        if not os.path.isfile(refgen_oFN + ".bwt"):
+            # Todo report BWA index error generate failed
+            return _align_exit()
+
     elif aligner == "hisat2":
-        # Todo If EBI reference model, need to create Hisat2 index?
+        # Todo If EBI reference model, do we need to create a Hisat2 index?
         pass
+
     elif aligner == "minimap2":
-        # Todo any prep for minimap2 aligner
+        # Todo any prep for minimap2 aligner?
         pass
 
     # ------------------------------------------------------------------------------------------
@@ -1301,32 +1355,41 @@ def button_align_BAM(inRealign=False):
        os.path.getmtime(outd_rawalign_oFN) > os.path.getmtime(f1_oFN) and \
        0.8 < os.path.getsize(outd_rawalign_oFN) / fastq_size < 1.2:
         DEBUG(f'Found previous RAW alignment to reuse: {outd_rawalign_qFN}')  # Not likely but worth a try
-    else:
+
+    elif os.path.isfile(f1_oFN):
         # Run the alignment command; compress the output simply because it is so large otherwise
         if aligner == "bwa":
             # If single read, then f2_quFN will be "" ; BWA understands only a single FASTQ file paramter
             # Note: could be wsl bwa or native bwa; appropriate values should be setup ahead of time
-            debug_mode = "DEBUG" if wgse.DEBUG_MODE else ""
+
             commands = (
                 f'{bwa} mem -t {cpus} -R {rg} {refgen_quFN} {f1_quFN} {f2_quFN} |'
                 f'  {bgzip} -@ {cpus} > {outd_rawalign_qFN}\n'
             )
+            # debug_mode = "DEBUG" if wgse.DEBUG_MODE else ""
+            # numsegs = int(round(numsegs_flt, 0))
             #   f'  2> >({python} {progress} - {numsegs} {debug_mode}) '
+
         elif aligner == "minimap2":
+
             # For long read, go directly to making TrueBAM file (no cleanup step (c)). No ref index file either.
-            if sort_cpus == 0:  # Not enough memory for sort; simply return as already reported error
-                mainwindow_resume() if not inRealign else ""
-                return True
             commands = (
                 f'{minimap2} -ax map-ont -t {cpus} {refgen_quFN} {f1_quFN} |' 
                 f'  {samtools} sort -T {tempdir_qFN} -m {sort_mem} -@ {sort_cpus} -o {trueBAM_qFN} \n'
                 f'{samtools} index {trueBAM_qFN} \n'
             )
+
         else:   # if aligner == "hisat2":
             # Todo handle hisat2 alignment for GRCh / EBI models; really should error out
             commands = ""
+
         # Todo add pbmm aligner for PacBio HiFi CCS long-read FASTQ files; for reprocessing the T2T / HPP files
+
         run_bash_script("ButtonAlignBAM", commands)
+
+    else:
+        # Todo report error that fastqs to do alignment are not available
+        return _align_exit()
 
     # ------------------------------------------------------------------------------------------
     # (c1) Cleanup (fixmate and coordinate sort)
@@ -1334,21 +1397,31 @@ def button_align_BAM(inRealign=False):
        os.path.getmtime(outd_sorted_oFN) > os.path.getmtime(outd_rawalign_oFN) and \
        0.5 < os.path.getsize(outd_rawalign_oFN) / os.path.getsize(outd_sorted_oFN) < 2:
         DEBUG(f'Found previous fixmate and sorted BAM to reuse: {outd_sorted_oFN}')
-    elif aligner == "bwa":        # Cleanup built into minimap alignment stage
-        # Todo document why using view before fixmate. No CRAM here to require it.
-        # f'{samtools} view -uh --no-PG {outd_rawalign_qFN} | '
-        if sort_cpus == 0:      # Not enough memory for sort; report error again as alignment puts out lots of messages
-            fs_str = str(round(fastq_size / 10 ** 9, 0))
-            wgse_message("error", "errNoMemMacOSTitle", True, wgse.lang.i18n["errNoMemMacOS"].replace("SIZE", fs_str))
-            mainwindow_resume() if not inRealign else ""
-            return False
-        commands = (
-          f'{samtools} fixmate -m -O bam -@ {cpus} {outd_rawalign_qFN} - |'
-          f'  {samtools} sort -T {tempdir_qFN} -m {sort_mem} -@ {sort_cpus} -o {outd_sorted_qFN} - \n'
-        )
-        run_bash_script("AlignCleanup", commands)
-        # Note that a coordinate sorted BAM can be smaller than a name or unsorted BAM. Maybe
-        #  compression is more effective when the similar sequences are brought closer to each other?
+
+    elif aligner == "bwa":
+
+        if os.path.isfile(outd_rawalign_oFN):
+
+            if sort_cpus == 0:      # Not enough memory for sort; report error (again?)
+                fs_str = str(round(fastq_size / 10 ** 9, 0))
+                wgse_message("error", "errNoMemMacOSTitle", True,
+                             wgse.lang.i18n["errNoMemMacOS"].replace("SIZE", fs_str))
+                return _align_exit(success=False)
+
+            commands = (
+                f'{samtools} fixmate -m -O bam -@ {cpus} {outd_rawalign_qFN} - |'
+                f'  {samtools} sort -T {tempdir_qFN} -m {sort_mem} -@ {sort_cpus} -o {outd_sorted_qFN} - \n'
+            )
+
+            run_bash_script("AlignCleanup", commands)
+            # Note that a coordinate sorted BAM can be smaller than a name or unsorted BAM. Maybe
+            #  compression is more effective when the similar sequences are brought closer to each other?
+
+        else:
+            # Todo report error that alignment raw bam not found / created in previous step
+            return _align_exit()
+
+    # elif aligner != "bwa"     # Cleanup built into minimap alignment stage
 
     # ------------------------------------------------------------------------------------------
     # (c2) Cleanup2 (markdup and Index new BAM)
@@ -1356,38 +1429,53 @@ def button_align_BAM(inRealign=False):
        os.path.getmtime(trueBAM_oFN) > os.path.getmtime(outd_sorted_oFN) and \
        0.5 < (os.path.getsize(trueBAM_oFN) / os.path.getsize(outd_sorted_oFN)) < 1.2:
         DEBUG(f'Found previous sorted, final BAM to reuse: {trueBAM_FN}')
-    elif aligner == "bwa":        # Cleanup built into Long Read FASTQ files turned into BAMs
-        # Check if samtools has read-coord option and sequencer has names that can be parsed for optical duplicates
-        valid_markdup = any(elem in sequencer for elem in wgse.valid_markdup)
-        if sequencer and valid_markdup:  # and (wgse.samtools_version[1] < 15 and "BGI" in sequencer):
-            length = 100 if "HiSeq" in sequencer else 2500 if "Novaseq" in sequencer else 300  # for BGI DNB
-            if wgse.samtools_version[1] > 14:
-                read = wgse.sequencers[sequencer][1]
-                order = wgse.sequencers[sequencer][2]
-                coord_opts = f'--read-coords \"{read}\" --coords-order {order}'
-            else:   # Old versions of samtools processed Illumina names with Row/Col specs embedded
-                coord_opts = ""
-                if "MGI" in sequencer:  # MGI files hang if try optical duplicate before version 15; simply turn off
-                    length = 0
-            markdup_opts = f'-d {length} {coord_opts}'
-            # Todo set -l 400 (default is 300bp) to handle ySeq WG400?  What about nanopore? PacBio HiFi   ?
 
-            commands = (
-                f'{samtools} markdup -f {markdup_result_FN} {markdup_opts} '
-                f'  -@ {cpus} -T {tempdir_qFN} {outd_sorted_qFN} {trueBAM_qFN} \n'
-                f'{samtools} index {trueBAM_qFN} \n'
-            )
+    elif aligner == "bwa":
+        if os.path.isfile(outd_sorted_oFN):
+
+            # Check if samtools has read-coord option and sequencer has names that can be parsed for optical duplicates
+            valid_markdup = any(elem in sequencer for elem in wgse.valid_markdup)
+            if sequencer and valid_markdup:  # and (wgse.samtools_version[1] < 15 and "BGI" in sequencer):
+
+                length = 100 if "HiSeq" in sequencer else 2500 if "Novaseq" in sequencer else 300  # for MGI DNB
+
+                if wgse.samtools_version[1] > 14:
+                    read = wgse.sequencers[sequencer][1]
+                    order = wgse.sequencers[sequencer][2]
+                    coord_opts = f'--read-coords \"{read}\" --coords-order {order}'
+
+                else:   # Old versions of samtools processed Illumina names with Row/Col specs embedded; no MGI possible
+                    coord_opts = ""
+                    if "MGI" in sequencer:  # MGI files hang samtools markdup before version 15; so turn off
+                        length = 0
+
+                markdup_opts = f'-d {length} {coord_opts}'
+                # Todo set -l 400 (default is 300bp) to handle ySeq WG400?  What about nanopore? PacBio HiFi   ?
+
+                commands = (
+                    f'{samtools} markdup -f {markdup_result_FN} {markdup_opts} '
+                    f'  -@ {cpus} -T {tempdir_qFN} {outd_sorted_qFN} {trueBAM_qFN} \n'
+                )
+
+            else:
+                commands = ""
+                os.rename(outd_sorted_oFN, trueBAM_oFN)     # Know file exists to rename
+
+            commands += f'{samtools} index {trueBAM_qFN} \n'
+
+            run_bash_script("AlignCleanup2", commands)
+            # Note that a coordinate sorted BAM is smaller than a name or unsorted BAM. Maybe
+            #  compression is more effective when the similar sequences are brought closer to each other?
+
         else:
-            os.rename(outd_sorted_oFN, trueBAM_oFN)
-            commands = f'{samtools} index {trueBAM_qFN} \n'
-        
-        run_bash_script("AlignCleanup2", commands)
-        # Note that a coordinate sorted BAM is smaller than a name or unsorted BAM. Maybe
-        #  compression is more effective when the similar sequences are brought closer to each other?
+            # todo report that sorted BAM does not exist from post alignment, fixmate stage with bwa
+            return _align_exit()
+
+    # elif aligner != "bwa":             # Cleanup built into Long Read FASTQ files turned into BAMs
 
     # ------------------------------------------------------------------------------------------
     # (d) Convert to CRAM and remove BAM (if CRAM is actually being requested)
-    if newBAM_FS == ".cram":
+    if newBAM_FS == ".cram" and os.path.isfile(trueBAM_oFN):
         # Note: would not find existing CRAM that is newer as we remove old BAM when converted
         # todo modify CRAM_to_BAM() to accept parameters and simply call that here
         commands = (
@@ -1397,23 +1485,22 @@ def button_align_BAM(inRealign=False):
         run_bash_script("BAMtoCRAM", commands)
 
         wgse.tempf.list.append(nativeOS(trueBAM_FN))           # Remove previous final BAM ...
-        wgse.tempf.list.append(nativeOS(trueBAM_FN + ".bai"))  #  and its index
+        wgse.tempf.list.append(nativeOS(trueBAM_FN + ".bai"))  # and its index
     # No need to rename file as newBAM_FN and trueBAM_FN are identical names when final is a BAM
 
-    # Todo check if Y-only BAM (effectively no reads on other primary sequences). If so, subset BAM to just Y now
-    #  as other sequences have miss-aligned / unimportant reads.
+    # Todo check if Y-only BAM (effectively no reads on other primary sequences).
+    #  If so, subset BAM to just Y now as sequences on other chromosomes have misaligned.
 
-    # Replace selected BAM/CRAM and garbage collect old one wgse.BAM; return success of change
-    if set_BAM_file(newBAM_FN):     # Will set wgse.BAM to newBAM and load
-        # If finished successfully, then delete RAW and sorted bam file in output directory
-        wgse.tempf.list.append(outd_rawalign_oFN)
-        wgse.tempf.list.append(outd_sorted_oFN)
-        wgse.BAM.R1fastq_FN = f1_FN     # Note: if in realign, and delete FASTQs, need to clear these
-        wgse.BAM.R2fastq_FN = f2_FN
-    else:                           # Restore old saved BAM as have not loaded a new one
-        wgse.BAM = saveBAM
-    mainwindow_resume() if not inRealign else ""
-    return True
+    # Replace selected BAM/CRAM and garbage collect old one; return success of change
+    if not set_BAM_file(newBAM_FN):     # Will set wgse.BAM to newBAM and load
+        return _align_exit()
+
+    # If finished successfully, then delete RAW and sorted bam file in output directory
+    wgse.tempf.list.append(outd_rawalign_oFN)
+    wgse.tempf.list.append(outd_sorted_oFN)
+    wgse.BAM.R1fastq_FN = f1_FN     # Note: if in realign, and delete FASTQs, need to clear these
+    wgse.BAM.R2fastq_FN = f2_FN
+    return _align_exit(success=True)
 
 
 def _name_from_FASTQ(fastq_file):
@@ -1571,7 +1658,7 @@ def button_fastqc_FASTQ():
         return
 
     # Special case for paired; use MultiQC (pip library routine) to merge report graphs into single output file
-    if paired:
+    if paired and multiqc_available:
         # run MultiQC on two html / zip files to create single one; recreate even if already exists
         multiqc.run(wgse.outdir.FP, module=['fastqc'], outdir=nativeOS(wgse.outdir.FP), no_data_dir=True)
 
@@ -1715,12 +1802,11 @@ def set_output_path(new_FP):
     wgse.outdir.change(new_FP)      # Call class to actually change value
 
     if wgse.outdir.FB:
-        outputDirectoryButton.configure(text=wgse.outdir.FB)    # Change text in Output Directory setting / button
+        if wgse.window:
+            outputDirectoryButton.configure(text=wgse.outdir.FB)    # Change text in Output Directory setting / button
+        wgse.save_settings()  # One of the saved settings; so go ahead and write out now
     else:
         wgse_message("error", 'InvalidPathWindowTitle', False, 'errOutputPathSpecialChars')
-
-    # Todo check if actually changed outdir and only call save  and maybe button configure if so?
-    wgse.save_settings()  # One of the saved settings; so go ahead and write out now
 
 
 def button_mtdna_BAM():
@@ -1922,7 +2008,7 @@ def button_yOnly_BAM(internal=False):
     outybam_oFN = nativeOS(unquote(outybam_qFN))
     if wgse.BAM.Yonly and not wgse.BAM.Monly:
         # If already a true Yonly BAM, simply copy it.  Internal call requires new name.
-        copy2(wgse.BAM.file_oFB, outybam_oFN)
+        copy2(wgse.BAM.file_oFN, outybam_oFN)
         return True
 
     chromos = wgse.BAM.get_chr_name('Y')
@@ -1952,7 +2038,7 @@ def button_yOnly_VCF():
     cpus = wgse.os_threads
 
     # Get correct Reference VCF file based on build, chromosome names and type (All, Yonly)
-    refVCFtab_qFN = wgse.reflib.get_reference_vcf_qFN(wgse.BAM.Build, wgse.BAM.SNTypeC, type="Yonly")
+    refVCFtab_qFN = wgse.reflib.get_reference_vcf_qFN(wgse.BAM.Build, wgse.BAM.SNTypeC, ttype="Yonly")
     if "error" in refVCFtab_qFN:
         wgse_message("error", 'errYTitle', False, 'errYNoVCFRef')
         mainwindow_resume()
@@ -2699,9 +2785,18 @@ def _button_SubsetBAM():
 
 
 def button_debug_mode_toggle():
-    DEBUG("Turning DEBUG_MODE off") if wgse.DEBUG_MODE else ""
-    wgse.DEBUG_MODE = not wgse.DEBUG_MODE
-    DEBUG("***** Debug Mode Turned On *****") if wgse.DEBUG_MODE else ""
+    """ Toggle debug mode.  Note, as not in the settings file, must add or remove the file for startup mode. """
+    from pathlib import Path
+
+    if wgse.DEBUG_MODE:
+        DEBUG("***** DEBUG_MODE off *****")
+        os.remove(wgse.debugset_oFN)
+        wgse.DEBUG_MODE = False
+    else:
+        wgse.DEBUG_MODE = True
+        Path(wgse.debugset_oFN).touch()
+        DEBUG("***** DEBUG_MODE on  *****")
+
     mainwindow_reset()
     mainwindow_resume()
 
@@ -2745,8 +2840,8 @@ def button_set_language():
     """
     global selectLanguageWindow, font
 
-    # Font subsystem may not be setup yet; so have reasonable default
-    font = wgse.fonts.table if wgse and wgse.fonts else {'14': ("Times New Roman", 14)}
+    # Font subsystem may not be setup yet; so have reasonable default for program startup first-time pop-up
+    font14 = wgse.fonts.table['14'] if wgse and wgse.fonts else ("Times New Roman", 14)
 
     DEBUG("Displaying Language Selection Pop-up")
     if wgse.window:             # Withdraw main window as will destroy and create new one with new language
@@ -2765,8 +2860,8 @@ def button_set_language():
     crow = 0
     for lang in wgse.lang.avail_langs:       # Need all languages so go back to original class dictionary
         Label(selectLanguageWindow, text=wgse.lang.request[lang],
-              font=font['14']).grid(column=0, row=crow, padx=5, pady=2)
-        Button(selectLanguageWindow, text=lang, font=font['14'],
+              font=font14).grid(column=0, row=crow, padx=5, pady=2)
+        Button(selectLanguageWindow, text=lang, font=font14,
                command=lambda l=lang: wgse.lang.switch_language(l)).grid(column=1, row=crow, padx=5, pady=2)
         crow += 1
 
@@ -2931,9 +3026,10 @@ def mainwindow_setup():
     dnaFrame.rowconfigure(0, weight=1)
 
     # Logo
-    wgse.dnaImage = ImageTk.PhotoImage(Image.open(wgse.image_oFP))      # Needs stability outside this call
+    wgse.dnaImage = ImageTk.PhotoImage(Image.open(wgse.image_oFP))      # Photoimage bug; need to prevent garbage coll
     dnaLabel = Label(dnaFrame, compound="center", text="", image=wgse.dnaImage)
     dnaLabel.grid(row=0, column=0, padx=1, pady=1)  # command=lambda: webbrowser.open_new(wgse.manual_url)
+    dnaLabel.img = wgse.dnaImage                                        # Alternate solution to photoimage bug
 
     # Title (program name, version, manual / exit buttons, current set file name)
     headlineFrame = Frame(dnaFrame)

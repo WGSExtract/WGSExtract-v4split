@@ -92,12 +92,12 @@ def my_hg38tohg19(combined_file_oFPB, ref="hg38"):
     # CombinedKit is made with 23andMe v3 header (probably should work to use header original in case that changes)
     header_qFN = f'"{wgse.reflib.cma_FP}raw_file_templates/head/23andMe_V3.txt"'
 
-    command  = (
+    commands = (
         f"{wgse.sortx_qFN} -t $'\\t' -k2,3 -V {combined_tmp_qFN} > {combined_sorted_txt_qFN}\n"
         f"{wgse.catx_qFN} {header_qFN} {combined_sorted_txt_qFN} > {combined_txt_qFN}\n"
     )
 
-    run_bash_script("LiftoverCleanup", command)
+    run_bash_script("LiftoverCleanup", commands)
 
     os.remove(combined_tmp_oFN)
     os.remove(combined_sorted_txt_oFN)

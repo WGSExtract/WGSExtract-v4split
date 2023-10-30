@@ -1,5 +1,5 @@
 # coding: utf8
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -40,8 +40,8 @@ class ReferenceLibrary:
     """
     
     # Todo Liftover files: http://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/ and
-    #  https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/ should be added to reference library
-    #  as should VCF annotations, BED files, etc
+    #  https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/ should be added to the reference library
+    #  (especially new T2T ones) as should VCF WGS annotations, BED files, etc
 
     # Todo read in genomes.csv to create this table and more
     _RefGenome_FBS = {
@@ -120,7 +120,7 @@ class ReferenceLibrary:
 
         # Error check before setting class instance values (language not setup if default reference library)
         self.valid = True
-        if not(is_legal_path(dir_oFP) and os.path.isdir(dir_oFP)):
+        if not (is_legal_path(dir_oFP) and os.path.isdir(dir_oFP)):
             # Simply a bad path (not a directory, does not exist, etc)
             self.valid = False
             if wgse.lang.i18n and self.default_FP:
@@ -132,7 +132,7 @@ class ReferenceLibrary:
                 #   the default installation reference/ directory will not exist.  So just issue a warning but
                 #   still proceed as if valid so default is set and GUI operates accordingly.
                 DEBUG(f'***WARNING: Reference Library (default) directory does not exist: "{dir_FP}"')
-        elif not(os.path.isdir(gen_oFP) and os.path.isdir(cma_oFP)):
+        elif not (os.path.isdir(gen_oFP) and os.path.isdir(cma_oFP)):
             # We hope they have setup a library with content; at minimum, we need our special directories there
             self.valid = False
             if wgse.lang.i18n and self.default_FP:
@@ -224,33 +224,34 @@ class ReferenceLibrary:
         Return companion reference genome name and SN Count from the reference genome name (only) passed in.
         """
         # We do not yet support NCBI models directly (the 4th class); we realign draft, early T2T style models to its final
-        return  ("hg37",    93) if ref_genome == "hg38" else \
-                ("hs37d5",  86) if ref_genome in ["hs38", "hs38a", "hs38d1", "hs38d1a", "hs38d1s","hs38DH", "hs38d1v"] else \
+        return  ("hg37",    93) if ref_genome in ["hg38"] else \
+                ("hs37d5",  86) if ref_genome in ["hs38", "hs38a", "hs38d1", "hs38d1a", "hs38d1s", "hs38DH",
+                                                  "hs38d1v"] else \
                 ("GRCh37", 297) if ref_genome in ["GRCh38", "GRCh38-"] else \
                 ("hg38",   455) if ref_genome in ["hg37", "hg19"] else \
                 ("hs38",   195) if ref_genome in ["hs37d5", "hs37", "hs37-", "T2Tv20"] else \
-                ("GRCh38", 639) if ref_genome in ["GRCh37", "GRCh37="] else \
+                ("GRCh38", 639) if ref_genome in ["GRCh37", "GRCh37-"] else \
                 ("T2Tv20",  25) if ref_genome in ["T2Tv11", "T2Tv10", "T2Tv09", "THGySeqp", "THGv27", "THGv20",
-                                                  "THG1243v3", "HPPv11", "HPPv1"] else \
-                ("error", 0)
+                                                  "THG1243v3", "HPPv11", "HPPv1", "T2Tv20a"] else \
+                ("error", 0)    # hg37w, T2Tv20a
 
-    def get_reference_vcf_qFN(self, build, sqname, type="FullGenome"):
-        if type == "Yonly":  # Y-only Variants from yBrowse DB; updated daily.  Thomas Krahn suggest liftover to Build38
+    def get_reference_vcf_qFN(self, build, sqname, ttype="FullGenome"):
+        if ttype == "Yonly":  # Y-only Variants from yBrowse DB; updated daily.  Thomas Krahn suggest liftover to Build38
             FBS = "snps_hg38.vcf.gz"   if  build == 38 and sqname == "Chr" else \
                   "snps_hg19.vcf.gz"   if (build == 37 or build == 19) and sqname == "Chr" else \
                   "snps_grch38.vcf.gz" if  build == 38 and sqname == "Num" else \
                   "snps_grch37.vcf.gz" if (build == 37 or build == 19) and sqname == "Num" else \
                   "error"  # Unknown
             return f'"{self.FP}{FBS}"'  # In reference_library; from ybrowse.org
-        elif type == "Microarray":  # Special list of CombinedKit Variants (union of all generated kits)
+        elif ttype == "Microarray":  # Special list of CombinedKit Variants (union of all generated kits)
             FBS = "All_SNPs_hg38_ref.tab.gz"   if  build == 38 and sqname == "Chr" else \
                   "All_SNPs_hg19_ref.tab.gz"   if (build == 37 or  build == 19) and sqname == "Chr" else \
                   "All_SNPs_GRCh38_ref.tab.gz" if  build == 38 and sqname == "Num" else \
                   "All_SNPs_GRCh37_ref.tab.gz" if (build == 37 or  build == 19) and sqname == "Num" else \
                   "error"  # Unknown
             return f'"{self.cma_FP}{FBS}"'  # Found in the Microarray folder
-        else:  # type == "FullGenome" (use dbSNP)      # Found in reference_library; from https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/
-            pass  # not yet implemented nor called; these files are very large. 15GB each or larger. should only be used for annotation
+        else:  # ttype == "FullGenome" (use dbSNP)      # Found in reference_library; from https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/
+            pass  # TBD not yet implemented nor called; these files are very large. 15GB each or larger. should only be used for annotation
 
     @staticmethod
     def get_wes_bed_file_qFN(build, chrtype, ymt_only=False):
@@ -301,12 +302,12 @@ class ReferenceLibrary:
     def ask_reference_genome(self, inBAM=True):
         """
         If we cannot figure the reference genome from BAM, ask the user.  Gives them option to say "unknown".
-        Also used when need to ask for a reference genome during general alignment or cannot find a match for realign.
+        Also used when need to ask for a reference genome during  alignment or cannot find a liftover match for realign.
         Returns a typle of Refgenome code / string and the SN count for that reference
         """
         # Todo rework to use genomes.csv file to create radio button table or drop down; disabling ones with SN count
         #  smaller in ref than BAM here; wrong SN naming convention, etc. Biggest issue is patched models. Only
-        #  latest GRCh models from Ensembl here include patch releases of base models.
+        #  latest GRCh models from Ensembl include patch entries beyond base models. So SN count larger.
 
         font = wgse.fonts.table if wgse and wgse.fonts else {'14': ("Times New Roman", 14)}
 
@@ -324,11 +325,13 @@ class ReferenceLibrary:
         askRefgenWindow.rowconfigure(0, weight=1)
 
         textToDisplay = ""
-        if inBAM:  # Failed trying to determine Reference Genome of BAM; so ask user
+        if inBAM:  # Failed trying to determine Reference Genome of BAM; so ask user (setting initial)
             textToDisplay = wgse.lang.i18n['CouldntDetermineReferenceGenome'].replace("{{RefGen}}", wgse.BAM.refgenome_str())
-            textToDisplay += wgse.lang.i18n['CautionSelectTheCorrectRefGenome'] + '\n'
+            textToDisplay += wgse.lang.i18n['CautionSelectTheCorrectRefGenome']
+            textToDisplay += wgse.lang.i18n['PleaseSelectReferenceGenomeCur']
+        else:
+            textToDisplay += wgse.lang.i18n['PleaseSelectReferenceGenomeNew']
 
-        textToDisplay += wgse.lang.i18n['PleaseSelectReferenceGenome']
         Label(askRefgenWindow, text=textToDisplay, font=font['14'],
               anchor="w", justify="left").grid(column=0, row=0, columnspan=2, padx=5, pady=3)
         rowcnt = 1
@@ -416,7 +419,7 @@ class ReferenceLibrary:
         rbhs38d1s.grid(column=1, row=rowcnt, padx=5, pady=3)
         rowcnt += 1
 
-        if not inBAM:       # Only display if in BAM (cannot select Unknown if in Align command)
+        if inBAM:       # Only display if in BAM (cannot select Unknown if in Align command)
             unknown = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['Unknown'], font=font['14'],
                                   indicatoron=False, variable=rbRefgenome,
                                   value=("Unknown", wgse.BAM.SNCount if inBAM else 0))
@@ -483,7 +486,7 @@ class ReferenceLibrary:
     def ask_reference_genome_done(self):
         try:
             self.askRefgenWindow.destroy()
-        except:
+        except Exception:
             pass
 
 

@@ -1,21 +1,63 @@
 # Release notes Beta v4.
 These notes here are in the `WGSE_Betav4_Release_Notes.txt` file installed with the software. They give you the most comprehensive list of changes since Beta v2.
 
-Your installed v4 release is dated and displayed in the banner when you start the program.  Rerunning the installer will update your software to the latest available for your release track.
+Your installed v4 and later release is dated and displayed in the banner when you start the program.  Rerunning the installer will update your software to the latest available for your release track.
 
-Releases are shown newest first and back to the initial **Beta v3 release of 15 June 2021**. (Previous years alpha releases not individually catalogued.)
+Releases are shown latest first and back to the initial **Beta v2 release of 18 Feb 2020**. (Previous years alpha releases not individually catalogued.)
+v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was first released in May 2019.
 
-ALPHA Version 4 release:
-(items with a dash ('-') are still being completed)
+Version 4 release:
+
+# **30 Oct 2023 (4.44 patch 3 Program, v44 Installer)  (initial target date; not finally released until the following mid-March)
+Minimal new functionality pulled in from the v5 release that has been internally developing and releasing for 12 months. Just fixes, mostly in the installer, for issues that have cropped up over the last 12 months. But because it took 8 months to get just this patch out, this has a lot more tweaking of functionality from v5 (installer, library manager) pulled in than we planned to do for a quick patch. Minor fixes / changes to the Python code to accomodate.
+* Added Aaron's Micromamba linux installer (rewritten) to replace the _Linux.sh script. Will eventually deprecate the _ubuntu.sh scripts. Added the uninstaller, Library and WGSExtract scripts. Required updates to zcommon.sh and zinstall_common.sh to accomodate.  Will wait for more testing in a DEV release before replacing _ubuntu.sh for Ubuntu.  Uses Conda/Mamba/Micromamba packages and installer.  Makes Linux install more like the Windows release. The Bioinfo and other support tools are isolated to the WGSE Install directory. Making it easier to maintain consistency by not installing in the system area.  MacOS still uses MacPorts which installs everything in /opt/local. Maybe we can switch that to Conda also?
+* Beginning the long awaited command line capability.  Made microarray.py callable from the command line with the outdir and bam file as parameters. Used to create the CombinedKit file from the command line. Not robust for other parameters or parameter errors yet.
+* Tuned the command script output to only come on when the GUI is enabled, and the SHELL commands echoed only with the DEBUG mode on. Cleans up the user script in non-DEBUG GUI mode and removes everything when in command line mode.
+* Now that DEBUG toggle is in the main GUI, made that button create or remove the .wgsedebug file in the users home directory as well.  So DEBUG is truly enabled from the start if left on at the last program exit. Still keep it as a file so it can be effective before reading in the stored settings file.
+* Added version interpretation logic in the installer and program to handle multi-level version (that is, 4.44p2 instead of just 44). Is enough to allow existing installed program patches to update accordingly without a reported error. Will allow the installer to be patched in the future as well.
+* Patched settings.py to: (a) recognize a new MGI T7 sequencer (or v2 flow plate version) that Dante Labs started using Summer 2023 (E200); and subsequently seeing in Nebula in Fall as well. Specifically report as BAD the T7 with the flow plate ID E2000006xxx from Dante as has been delivering nonsense results (many runs August through October 2023), (b) recognize a new MGI T10 sequencer (flow plate ID) of FP270.... Previously had only seen FP200. Used by the Riga, Latvia lab hired by ySeq and new Nebula/ProPhase runs. and (c) (re)recognize Dante's fourth Illumina Novaseq 6000.  Somehow lost recognizing it along the way.  Added back in.
+* Changed all ftp URLs to https in seed_genomes.csv (except JHU who do not seem to have an https interface).  FTP protocol is no longer working in many curls; just as it has been removed from browsers. Avoids a 450 error that occurs after downloading all data when using ftp://. Changed ftp-trace.ncbi.nih.gov to ftp.ncbi.nlm.nih.gov in the 3 1K Genome files in reference/seed_genomes.csv. Made a special change to make_release.sh to include reference/seed_genomes.csv in the program package so it will update with the new release. Normally, in the past releases, is part of the reference package.  No need to update that just for this one file.  v5 already has it moved to the program package.
+* Changed most embedded URLs in python programs and shell scripts to use new get.wgse.io site / server.  Allows us to update physical links without changing scripts. Furthering the JSON file URL functionality introduced earlier. Even the latest release json files are found on the new server as pointed to by release.json. Using github as the location will be deprecated.  Because we specifically avoided updating release.json in case someone locally edited it (like using it to change tracks), we used the hidden capability to force an update of the release.json file to install these updated pointers.  We can only check dates of files on our own server; not github nor our MS Onedrive cloud server. So this will help with non-versioned files that we will start downloading automatically when updated in the future.  Such as genomes.csv, language.xlsx and similar.  Helps us avoid doing releases (or waiting for releases) when all we need to do is update those files.  Will start adding more to loaded, independently updated files that we pull out of the code such as the mapping of sequence names found in reference models to the primary chromosome nomenclature.  And the sequencer name recognition and regex to pull out that key information. Note that the updated URLs in the tools and reflib packages will appear in the latest release JSONs but not in all the actual distributed JSONs in the packages until the next update.  Which is OK because only the latest release JSON URL's are used to grab the latest package.
+* Major cleanup of installers to better detect errors, report them and then stop immediately.  Reduced messages during installation to make it easier to find any anomolies.  Changed cURL to use a progress bar instead of progress meter.  Used a more succinct and standard way to report activity from the install scripts themselves.  Eventually will add Aaron's technique used in the linux installer to "tee" the installation log into a file as well as to the terminal. And maybe get that working for the main python program itself so we can drop its terminal window all together.
+* Fixed the hg38tohg19 liftover chain from UCSC that is used in the microarray generator.  It has actually been converting rCRS to Yoruba mito models all this time.  Essentially but a noop in the liftover chain for mito now as an effective, easy fix.  Instead of requireing a whole new reference library creation and download for users, I added it to the 4.44p3 program ZIP file (which happens to simply copy everything so I could put a reference/ folder entry there). Thanks to Wilhelm HO for pointing out this glaring error there since v1. Only applies to generating a microarray file from a build 38 model; as is the case for Nebula customers by default.
+
+* Minor (bug) fixes; internal updates
+  * Minor bug fix (syntax error) when trying to run a Y extraction on a Y only BAM (tries to simply rename the file but used the wrong variable name)
+  * 503 error (server unavailable) starting to pop-up for some when doing a Windows Cygwin64 install. Put a specific, additional retry for that error in the installer. Basically run it anytime a non-2xx return code is detected.
+  * Further checks for successful downloads in installer so more gracefully exit early when things go wrong. Some pulled in from already rewritten installer from March 2025 v5 pre-Dev release.
+  * Modified keep_awake to work when GUI not turned on (mostly for command line tasks)
+  * Removed unguarded, general exceptions in try's
+  * Restoring a BAM file setting without an output directory already set (or in settings) caused installation directory to be used as if outdir.  Turned off trying to restore BAM if an output directory is not set.  Happens because v5 has a default outdir and so saves the BAM without a saved outdir.
+  * Disabled the VCF section buttons; been active with a pop-up "coming soon" for over a year!
+  * Added Sonoma to MacPorts installation on MacOS.  Improved MacPorts installer to recognize when an OS change occured since installed. Will then do an uninstall first. Ditto for Python upgrade.  Required updating MacPorts from release 2.8.7 to 2.9.1 (2.8 not available on Sonoma).
+  * Cleaned-up (re)align command to fail more gracefully when intermediate errors.  Was sloppily falling through rest of stages and failing. Had fixed in v5 release last winter but pulled code in for this patch.
+  * Long needed cleanup of BASH scripts for common commands like mv, cp, rm, and rmdir. Especially needed where rmdir done under sudo. New rm -rf has many checks to avoid deleting system areas (especially when under sudo)
+  * Added titles to shell command windows
+  * Major cleanups of scripts to pass shellcheck and new, stricter rules required by MacOS of all scripts in the distributed installer (whether MacOS targeted or not). Shellcheck has not been fully run for a year.
+  * preloads jq in installer if not available yet.  Full install loads it eventually. But need it for new early version check. Ditto in make_release.sh if missing on MacOS platform.
+  * reintroduced bug in windows installer that did not allow spaces in a path. Fixed.
+  * clarified select reference genome pop-up text to indicate for current BAM (in BAM determination code) or new BAM (in (re)align command). Fixed opposite logic for when to include Unknown button in Reference Genome selector pop-up
+  * improved make_release.sh to parameterize inclusion of release_override.json, That way can just edit that to create an installer that overrides the old release.json. And we do not have to worry about editing make_release.sh first. Eases testing.
+  * Catch exceptions for trying to import multiqc, tkinter, and pyscreenshot.  Either set flags or handle appropriately in the code when then used (try - except guard block). Running into mixed support in the generic micromamba Linux installer. If pyscreenshot is not available, use PIL.imagegrab
+  * Tuned common uninstaller logic to first ask if want to remove the WGS Extract program. Only if you want to remove it will it ask if you want to save the reference library. Keeps one from moving the reference library between disks if it was moved to another location outside the main program install area.
+  * Minor word tweaking on some pop-up messages to clarify the intent better.
+  * Refined make_release.sh to more accurately determine file updates (and indicate a BOM rebuild.  Also added "release" to create the final, user latest release files when building an installer; not just the developer ones.
+  * Started a general fix to shorten terminal messages to 80 characters or less. So fits nicely on default terminal windows of that width. Fixed in most scripts. Python code not yet touched.
+  * discovered cygwin64 ACL problem rearing its head on some installations using a mounted (not system) disk.  Added the noacl flag to the /etc/fstab file in the release. Done before the first call to BASH so permissions can be set appropriately.  Note, this does not fix an installation already experiencing problems. Only new installations; not updates.
+  * reordered package installation so the program package is last.  Allows us to have simple file patch updates to the larger reference and tools packages in the program update
+  * Added Ubuntu 24.04 recognition in the installer since it took us 7 months to get this "simple" patch out! Tools in that release may be delayed further but hopefully they will automatically fill in without further script changes.
+  * Fixed reported typo in seed_genomes.csv using httos:// instead of https://
+  * Removed is_legal_path check (now returns true always) as has never been correct.  A quick fix using pathvalidate does not seem to work with Windows path designators.  Need to investigate more. Also corrected report of Temp Directory error by not crashing on a null value setting (which is what was returned if is_legal_path returned false).
 
 # **28 Feb 2023 (4.44 patch 2 Program)
 * Minor (bug) fixes; internal updates
-  - Introduced with v4.44 an error where hg38to19 script includes settings.py to use the command processor but settings and command processor try to use fonts when not in GUI mode. Slight tweeks to fix.
-  - Needed quotes around library.bat and process_refgenomes calls with python executable for when WGS Extract is installed with a path with spaces in the folder name(s).
+  * Introduced with v4.44 an error where hg38to19 script includes settings.py to use the command processor but settings and command processor try to use fonts when not in GUI mode. Slight tweeks to fix.
+  * Needed quotes around library.bat and process_refgenomes calls with python executable for when WGS Extract is installed with a path with spaces in the folder name(s) (all part of Program; not Installer)
 
-# **30 Jan 2023 (4.44 patch 1 Program)
+# **30 Jan 2023 (4.44 patch 1 Program, v43 Installer)
 * Minor (bug) fixes; internal updates
-  - Patched settings.py to recognize new Nebula/Prophase sequence names. Now the sequencer is properly recognized again.  Changed all Nebula IDs to ProPhase as they were all introduced by ProPhase changeover and have ProPhase in the sequence name.
+  * Patched settings.py to recognize new Nebula/Prophase sequence names. Now the sequencer is properly recognized again.  Changed all Nebula IDs to ProPhase as they were all introduced by ProPhase changeover and have ProPhase in the sequence name.
+  * Removed -Z option to curl in zcommon.sh as it is not supported on Ubuntu 18.04 and some other Linux variants with an old Curl (only change to installer; should have been a "patch")
 
 # **07 Dec 2022 (4.44 Program, v42 Installer)
 * Minor (bug) fixes; internal updates
@@ -117,8 +159,8 @@ ALPHA Version 4 release:
 * Properly recognize human_g1k reference model BAMs now (call it hs37- for short). Human_g1k is already in the Library manager and delivered since v2. Just never usable. Invitae delivers sparse gene-panel tests in BAMs with this model. Old Nebula 0.4x tests used it also. Oddly, was already a selection in the pop-up reference model selector. So just more automatic in recognizing it and properly handling it everywhere internally.
 
 * Minor (bug) fixes; internal updates
-    * WGSEFIN setting on some Win10 systems was returning DOS format. Added a cygpath -u call in zcommon.sh to fix.
-    * FIXED Windows 4.34 installer was sometimes installing the bioinformatics tools into \usr\local on the current disk (instead of WGSEFIN/cygwin64/usr/local).
+    * "wgse_FP" setting on some Win10 systems was returning DOS format. Added a cygpath -u call in zcommon.sh to fix.
+    * FIXED Windows 4.34 installer was sometimes installing the bioinformatics tools into \usr\local on the current disk (instead of wgse_FP/cygwin64/usr/local).
     * Modifed get_and_process_refgenomes.sh to redirect the stdout of get_current_release_info to /dev/null to surpress its informational message output. Appeared above banner and dup of message in banner.
     * Added check in zcommon.sh for being run inside BASH; sourced by most scripts otherwise so makes it more universal.
     * Changed returns to return/exit in zcommon and zinstall ; just in case called dircetly and not sourced. zcommon is sourced by WGSE scripts so return was fine

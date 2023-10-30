@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -9,7 +9,7 @@
 # manual_url = "https://bit.ly/3JCyZNa"       # Version 4 manual (not publicly released yet)
 
 __version__ = None      # Now read in and constructed from the program.json and release.json files
-manual_url = "https://wgsextract.github.io/"        # Default if not explicitely set in the program.json file
+manual_url = "https://get.wgse.io//WGSExtract_v4_User_Manual"  # Default if not set in the program.json file
 
 """###################################################################################################################
  General Settings module support for the WGS Extract system
@@ -61,6 +61,7 @@ yHgResult_maxh    = 750
 
 # Expected run times of various commands in seconds; for Please Wait window (used in module commandprocessor)
 # Number below based on Randy's 40x, 57GB BAM file on his 2 core, AMD A10-5700 processor using CygWin htslib 1.10
+# Note: dictionary key name longest length is used in commandprocessor.py to set a field size.
 expected_time = {    # hours[1] * Minutes[1] * Seconds
     'GetBAMHeader':               2,  # ## samtools view -H (less than a second usually)
     'ButtonAlignBAM':   9 * 60 * 60,  # ## bwa align of FASTQ to BAM
@@ -165,7 +166,7 @@ nadjust = {
          "8": 3662000, "9": 20130000, "10": 3750009, "11": 3321631, "12": 2046502, "13": 18583000, "14": 18078000,
          "15": 18997000, "16": 9942502, "17": 974522, "18": 1460998, "19": 8026000, "20": 2930711, "21": 12774217,
          "22": 14840121, "X": 3855000, "Y": 34789037, "M": 0},
-"hg38": {"1": 18475229, "2": 1645291, "3": 195420, "4": 461888, "5": 272881, "6": 727255, "7": 375841,
+    "hg38": {"1": 18475229, "2": 1645291, "3": 195420, "4": 461888, "5": 272881, "6": 727255, "7": 375841,
          "8": 370500, "9": 16604127, "10": 534287, "11": 552880, "12": 137270, "13": 16381200, "14": 16475569,
          "15": 17349841, "16": 8532401, "17": 336367, "18": 283627, "19": 176858, "20": 499586, "21": 6621300,
          "22": 11658691, "X": 1147765, "Y": 30812232, "M": 0},
@@ -239,7 +240,7 @@ seqnam = {
 valid_markdup = ("Illumina", "Solexa", "MGI DNB")
 sequencers = {      # Wanted re.compile for the raw strings but import re not possible as this file is globally imported
     # SeqID key :    [RegEx for seqID in FASTQ or QNAME in BAM , RegEx for fields in markdup, order for markdup]
-    'Illumina NS 6000 (Dante)':  [r"^(A0[01][29][126][056]):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+    'Illumina NS 6000 (Dante)':  [r"^(A00910|A00925|A00966|A01245):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     #    Serial #'s 910, 925 and 966 from Jul 2020- ; added 1245 in Fall 2022
     'Illumina NS 6000 (FTDNA)':  [r"^(A00186):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
@@ -286,27 +287,32 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                    r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T7 (ProPhase 2)':    [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7':                 [r"^(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 (Dante, 6xxx)':   [r"^(E200006\d{3})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 (BGI)':           [r"^(E[12]\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T10 (ProPhase)':     [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # PRO0001117_2022_10_07_688579_ProPhase_BP_FP200006640L1C041R06000486480
     'MGI DNB T10 (ProPhase-bug)': [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # <NEBULA_ID>_2022_12_10_688579_ProPhase_BP_FP200006640L1C041R06000486480
-    'MGI DNB T10 (ProPhase 2)':   [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T10 (ProPhase 2)':   [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(FP2[07]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # NG1MU9RJA2_2023_04_06_093100_ProPhase_BP_FP200009330L1C086R02600469793   (?:/[12])?
-    'MGI DNB T10':                [r"^(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"FP200([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],    'MGI DNB G400':              [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                  r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB G400 FAST':         [r"^([CV]L?100\d{6})(L\d)(C\d{3})(R\d{3})_?(\d{6,8})([/1]?|[/2]?)$",
-                                  r"[CV]L?100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    "MGI DNB G400 (ySeq)":       [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
-                                  r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
-    'PacBio HiFi Revio':         [r"^(m\d{5})_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
-    'Oxford Nanopore':           [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
-    'Unknown':                   [r"^[\S]+$", r"", ""]
+    'MGI DNB T10 (ySeq Riga)':    [r"^(FP270\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T10 (BGI)':          [r"^(FP2[07]\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB G400':               [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                   r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB G400 FAST':          [r"^([CV]L?100\d{6})(L\d)(C\d{3})(R\d{3})_?(\d{6,8})([/1]?|[/2]?)$",
+                                   r"[CV]L?100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    "MGI DNB G400 (ySeq)":        [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
+                                   r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
+    'PacBio HiFi Revio':          [r"^(m\d{5})_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
+    'Oxford Nanopore':            [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
+    'Unknown':                    [r"^[\S]+$", r"", ""]
 }
 
 
@@ -321,6 +327,7 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
 DEBUG_MODE    = None  # Global DEBUG mode setting (similar to __debug__ removed by python -O)
 wsl_bwa_patch = None  # To bypass Win10 BWA which is single processorlanguage
 prefserver    = None  # Special as saved in settings with many of the above
+gui           = None  # To determine if interactive or not; wgse.window if gui
 
 # Class object instantiation points
 outdir = None  # Output Directory subsystem
@@ -340,7 +347,7 @@ os_slash    = None   # type: [str]  # OS Platform file path slash (forward or ba
 os_batch_FS = None   # type: [str]  # OS Platform batch file suffix (.bat or .sh)
 os_threads  = 1                     # OS Platform # of virtual processors; will set later but default is 1 until set
 os_totmem   = 2*10**9               # OS Platform Total available memory for large job use (less 5%)
-os_mem      = "500M" # type: [str]  # OS Platform amount of memory per thread available (overriden later) (string)
+os_mem     = "500M"  # type: [str]  # OS Platform amount of memory per thread available (overriden later) (string)
 os_pid      = 0                     # OS Process ID of this run; just set to 1000 till read to get the type
 
 os_threads_proc = 0                 # To store platform reported settings (with minor corrections)
@@ -432,7 +439,7 @@ defbut_bg     = None    # type: [str]  # Default button background color for thi
 #
 
 
-def init(gui=False):
+def init(interactive=False):
     """
     Main routine, like a Class init, to initialize all the global variables. We do local imports here as this
     module / file is imported everywhere and there are conflicts otherwise.
@@ -443,7 +450,7 @@ def init(gui=False):
     import platform  # platform.system
     # import multiprocessing
 
-    # Local imports as this module / file is imported everywhere else; no .h/,c separation like in C
+    # Local imports as this module / file is imported everywhere else; no .h/.c separation like in C
     from utilities import DEBUG, universalOS, unquote  # , wgse_message
     from utilities import TemporaryFiles, LanguageStrings, OutputDirectory, FontTypes       # subsystem classes
     from commandprocessor import is_command_available, simple_command
@@ -451,7 +458,7 @@ def init(gui=False):
     from mainwindow import mainwindow_init
 
     # Globals we want to access from in here
-    global DEBUG_MODE, wsl_bwa_patch, prefserver                # Some universal settings
+    global DEBUG_MODE, wsl_bwa_patch, prefserver, gui           # Some universal settings
     global tempf, lang, outdir, reflib, window, BAM, fonts      # Some universal class imstamces
     global os_plat, os_arch, os_threads, os_totmem, os_mem, os_pid, os_threads_proc, os_totmem_proc
     global os_slash, os_batch_FS
@@ -466,6 +473,8 @@ def init(gui=False):
     global samtools_oFP, samtools_FP, samtoolsx_qFN, bcftoolsx_qFN, tabixx_qFN, bgzipx_qFN, bwax_qFN, bwamem2x_qFN
     global minimap2x_qFN, fastqcx_qFN, fastpx_qFN
     global java8_version, java17_version, python_version, samtools_version, cp_version
+
+    gui = interactive
 
     #
     # OS / current host platform Specific values
@@ -517,7 +526,6 @@ def init(gui=False):
     if os.path.exists(wslbwaset_oFN) and os.path.isfile(wslbwaset_oFN):
         wsl_bwa_patch = True
         DEBUG("***** WSL BWA Patch Mode Turned On *****") if gui else ''
-
 
     # Need to set default locale; for decimal number (:n) formatting;
     #   override to POSIX when needed for consistent sort order (BAM header signature)
@@ -739,19 +747,18 @@ def init(gui=False):
     #
     # Start up key subsystems:  Language Translation, Temporary Files directory, Reference Library directory
     #
-    top_level = gui         # If in GUI mode (main program), then also treat as top_level call at program start
 
     # window not null says mainwindow_init has been run, dnaImage not null says mainwindow_setup has been run
-    if top_level:   # When not called by independent programs without GUI; setup now in case language not in settings
+    if gui:   # When not called by independent programs without GUI; setup now in case language not in settings
         window = mainwindow_init()      # pseudo class __init__ call; creates root window and Fonts subsystem
-        fonts = FontTypes(top_level)    # Only needed with GUI active
+        fonts = FontTypes()    # Only needed with GUI active
 
     # Start i18n Language subsystem (utilities.py)  (start first so warnings / error messages can be translated)
     lang = LanguageStrings(language_oFN)  # Start language subsystem (utilities.py)
     # lang.read_language_setting(langset_oFN)  # Try stored lang setting; otherwise ask user if missing / error
 
     # Start Temporary Files subsystem (utilities.py) with default location
-    tempf = TemporaryFiles(tempfiles_oFN, top_level)  # Initiate TemporaryFiles @ default, do clean of directory
+    tempf = TemporaryFiles(tempfiles_oFN, gui)  # Initiate TemporaryFiles @ default, do clean of directory
 
     # Start Reference Library subsystem (referencelibrary.py) with default location
     reflib = ReferenceLibrary(reflib_oFN)  # Initiate ReferenceLibrary @ default location
@@ -761,7 +768,7 @@ def init(gui=False):
 
     BAM = None        # No default BAMFile instance; keep unset until a BAM is loaded by user or from settings restore
 
-    load_settings(top_level)    # Grab saved setting from users home directory; finish subsystem setup
+    load_settings(gui)    # Grab saved setting from users home directory; finish subsystem setup
 
     # Special check; if default reflib does not exist AND no stored setting of reflib then fail as no reflib available
     # if not (reflib and reflib.valid):
@@ -805,8 +812,9 @@ def load_program_version():
             with open(f'{install_oFP}/release.json', "r") as f:
                 release_json = json.load(f).get('release')
             DEBUG(f'Installer.json: {release_json}')
-        except:  # Exception here if file processing error on existing file
+        except OSError:  # Exception here if file processing error on existing file
             DEBUG(f'*** Error processing Program.json file')
+            return
         finally:
             rel_type = release_json.get('track', rel_type)
 
@@ -816,8 +824,9 @@ def load_program_version():
             with open(f'{prog_oFP}/program.json', "r") as f:
                 program_json = json.load(f).get('program')
             DEBUG(f'Program version.json: {program_json}')
-        except:  # Exception here if file processing error on existing file
+        except OSError:  # Exception here if file processing error on existing file
             DEBUG(f'*** Error processing Program.json file')
+            return
         finally:
             wgse_version = program_json.get('version', wgse_version)
             wgse_date    = program_json.get('date', wgse_date)
@@ -830,7 +839,7 @@ def load_program_version():
 
 
 # noinspection PyUnresolvedReferences
-def load_settings(top_level=False):
+def load_settings(gui=False):
     """
     To read / load saved settings on program startup. For now, just a select few values restored.
     """
@@ -848,7 +857,7 @@ def load_settings(top_level=False):
         try:
             with open(wgseset_oFN, "r") as f:
                 settings_to_restore = json.load(f)
-        except:  # Exception here if file processing error on existing file; so delete
+        except OSError:  # Exception here if file processing error on existing file; so delete
             DEBUG(f'*** Error processing settings file; deleting')
             os.remove(wgseset_oFN)
             return
@@ -872,7 +881,9 @@ def load_settings(top_level=False):
     if not (tempf.oFP and os.path.isdir(tempf.oFP)):
         # Cannot proceed with setting up BAM file from settings if there is no valid temporary files area
         # Either the default directory (temp/) or a restored temp file setting must be valid to proceed
-        wgse_message("error", 'InvalidTempDirTitle', True, lang.i18n['errTempDirPath'].replace('{{tempf}}', tempf.oFP))
+        tpath = tempf.oFP if tempf.oFP else "invalid"
+        wgse_message("error", 'InvalidTempDirTitle', True,
+                     lang.i18n['errTempDirPath'].replace('{{tempf}}', tpath))
         raise
 
     if not reflib:
@@ -885,10 +896,10 @@ def load_settings(top_level=False):
         raise
     outdir.change(settings_to_restore.get('outdir.FP', outdir.FP))
 
-    if not fonts and top_level:
+    if not fonts and gui:
         DEBUG("*** FATAL ERROR: Fonts Subsytem not available!")
         raise
-    if top_level:
+    if gui:
         fonts.change(newface=settings_to_restore.get('fonts.face', fonts.face),
                      newbasept=settings_to_restore.get('fonts.basept', fonts.basept))
 
@@ -912,8 +923,8 @@ def load_settings(top_level=False):
     if updated:
         DEBUG(f'Updated: Procs: {os_threads}, total Mem: {(os_totmem/10**9):.1f} GB, mem per thread: {os_mem}')
 
-    # Restore saved BAM / CRAM file IF at the top_level (only); otherwise already there and no nead to re-process
-    if top_level:
+    # Restore saved BAM / CRAM file IF gui (only); otherwise no need to process
+    if gui and outdir.FP:
         saved_BAM_FN = settings_to_restore.get('BAM.file_FN', "")
         if saved_BAM_FN:
             try:
@@ -953,7 +964,7 @@ def save_settings():
     # Order of save does not really matter. Read all at once and then process in specific order with load_settings()
     if lang and lang.language:
         settings_to_save['lang.language'] = lang.language
-    if tempf  and tempf.set:
+    if tempf and tempf.set:
         settings_to_save['tempf.save_FP'] = tempf.save_FP
     if reflib and reflib.set:
         settings_to_save['reflib.FP'] = reflib.FP
@@ -979,7 +990,7 @@ def save_settings():
         try:
             with open(wgseset_oFN, 'w') as f:
                 json.dump(settings_to_save, f)
-        except:
+        except OSError:
             DEBUG("*** Error writing settings file; skipping.")
             pass    # We try. If cannot write file then just move on silently
 

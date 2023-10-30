@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -198,7 +198,7 @@ class BAMFile:
         try:
             with open(bamhead_oFN, "r") as f:
                 self.Header = f.read()
-        except:
+        except Exception:
             raise BAMContentError('errBAMHeader')
 
         if "SO:coordinate" in self.Header:
@@ -304,7 +304,9 @@ class BAMFile:
 
                     if lencnt == 0:
                         # Only need single read to determine seqID; simply take last one still in memory
-                        self.Sequencer = determine_sequencer(field[0]) if field and field[0] else "Unknown"
+                        # Special replace() to insert the Dante MGI bad flow plate ID
+                        self.Sequencer = determine_sequencer(field[0]).replace("6xxx", field[0][6:10] + " bad") \
+                            if field and field[0] else "Unknown"
                         DEBUG(f'Sequencer: {self.Sequencer} (ID: {field[0]})')
 
                 # Process SEQ field (10th col) for mean length and std dev (one pass); ignore if only '*'.

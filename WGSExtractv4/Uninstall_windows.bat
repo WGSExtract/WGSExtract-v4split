@@ -10,34 +10,46 @@ REM  we can resolve that issue. Leave most installs till we start BASH environme
 REM  there and some in-common with other platforms.
 REM
 
+set "jqURL=https://github.com/stedolan/jq/releases/download/jq-1.6/jq-win64.exe"
+
+TITLE WGSE Uninstaller
+
+REM  Need to be in the installation as CWD could be anywhere
+set "wgse_FP=%~dp0%"
+cd /d "%wgse_FP%"
+
+REM Set local PATH path variable for immediate use; registry and PATH not re-read; cannot use variable in PATH
+if ";%PATH:cygbin=%;" == ";%PATH%;" ( set "PATH=%cygbin%;%PATH%" )
+
+set "reldir=cygwin64"
+set "cygbin=%wgse_FP%\%reldir%\bin
+set "curlx=%windir%\SysWOW64\curl.exe -k#LC -"  &  REM Use local windows curl (fairly up to date) -fkL?
+
 echo ======================================================================================================
 echo WGS Extract v4 Uninstaller for Microsoft Windows Systems
 echo(
 echo   Windows uninstall is simple as all dependent programs are in the WGS Extract installation folder.
-echo   So we simply have to delete its install directory and maybe the relocated Reference Library.
+echo   So we simply have to delete the install directory and maybe the relocated Reference Library.
+echo(
 echo(
 
-REM  Need to be in the installation as CWD could be anywhere
-cd /d %~dp0%
-
-set WGSEFIN=%~dp0%
-set reldir=cygwin64
-set CYGBIN=%WGSEFIN%\%reldir%\bin
+REM Getting jq.exe now before we get it more permanently with Cygwin later (shipped with module so should exist)
+set "jqx=jq.exe"
+if not exist %jqx% (
+  echo *** Downloading JQ for Windows from %jqURL%
+  %curlx% -o %jqx% %jqURL%
+)
+if not exist %jqx% (set "errmesg=JSON processor JQ is required and does not exist" & goto onError)
+%jqx% --help >nul
+if not %errorlevel% == 0 (set "errmesg=JSON processor JQ is corrupted" & goto onError)
 
 echo ======================================================================================================
 echo Finding Reference Library (in case moved in application settings)
 echo(
 
-REM Make sure JQ is available
-set "jqx=%CYGBIN%\jq.exe"
-if not exist %jqx% (
-  set jqx=jq.exe
-  %curlx% -o %jqx% https://github.com/stedolan/jq/releases/download/jq-1.6/jq-win64.exe
-)
-
 set newreflib=
 if exist "%USERPROFILE%\.wgsextract" (
-  %jqx% -r '."reflib.FP"' "%USERPROFILE%\.wgsextract" > temp.txt & set /p newreflib=<temp.txt & del temp.txt
+  %jqx% -r .^"reflib.FP^" "%USERPROFILE%\.wgsextract" > temp.txt & set /p newreflib=<temp.txt & del temp.txt
 )
 set "reflib=%~dp0%reference"
 if exist "%newreflib%\\" (
@@ -46,15 +58,15 @@ if exist "%newreflib%\\" (
 )
 
 REM Set local PATH path variable for immediate use; registry and PATH not re-read; cannot use variable in PATH
-if ";%PATH:CYGBIN=%;" == ";%PATH%;" ( set "PATH=%CYGBIN%;%PATH%" )
+if ";%PATH:cygbin=%;" == ";%PATH%;" ( set "PATH=%cygbin%;%PATH%" )
 
 REM We need to make sure we use our BASH and not the Win10 supplied one
-%CYGBIN%\bash.exe scripts\zuninstall_common.sh "%reflib%
-if not exist %WGSEFIN%program/program.json (
-  if exist %CYGBIN% (
+%cygbin%\bash.exe scripts\zuninstall_common.sh "%reflib%
+if not exist %wgse_FP%program\program.json (
+  if exist %cygbin% (
     REM Wait a short pause for delete to complete; then try to delete the remaining bash.exe left hanging
     sleep 2
-    rmdir %WGSEFIN% /s/q
+    rmdir %wgse_FP% /s/q
   )
 )
 

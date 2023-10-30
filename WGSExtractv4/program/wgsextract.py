@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -15,6 +15,8 @@ import os
 import sys
 from argparse import ArgumentParser
 
+import settings as wgse
+
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))  # Needed for Windows Embedded Python
 
 
@@ -26,17 +28,13 @@ def get_arguments():
     Todo processing if standalone file name without other args
     Todo help args need internationalization
     """
-    from settings import __version__
 
     parser = ArgumentParser(prog='WGSExtract',
-            epilog=("IFor a button to be available, an output directory, input file to process, and stats result "
-                    "(if a BAM/CRAM file) must be known. The first two can come from command line options here or "
-                    "a previous run saved settings. The BAM/CRAM idxstats file must be found in the output directory "
-                    "from a previous run.  If no options are specified, an interactive GUI mode is assumed. BATCH MODE "
-                    "FROM THE COMMAND LINE IS NOT YET IMPLEMENTED."))
+            epilog=("If no options are specified, an interactive GUI mode is assumed. \n"
+                    "BATCH MODE FROM THE COMMAND LINE IS NOT YET IMPLEMENTED."))
 
     # -h, --help is automatic with ArgumentParser
-    parser.add_argument("-v", "--version", action='version', version=f'%(prog)s {__version__}')
+    parser.add_argument("-v", "--version", action='version', version=f'%(prog)s {wgse.__version__}')
 
     # Really a required button for batch mode; but optional because without any args starts interactive mode
     parser.add_argument("-p", "--process_button",
@@ -90,16 +88,16 @@ def get_arguments():
     return parser.parse_args()
 
 
-def wgse_main(module):
+def wgse_main(module, interactive):
     """ WGS Extract main program start as independent task. Gives a direct call. """
-    import settings as wgse
     from mainwindow import mainwindow_setup
 
     # Start WGSE subsystem with all the main program settings (settings.py)
     #   Used to be a class; now just module to remove an additional layer of naming
-    wgse.init(gui=True)     # Includes all subsystem init calls including mainwindow_init
+    # print("Starting WGS Extract ...")  # Put in each startup shell script so appears before any errors
+    # wgse.init(interactive)     # Includes all subsystem init calls including mainwindow_init
 
-    if module == '__main__':
+    if module == '__main__' and wgse.gui:
         # Print explanation to command script window, setup main window, let's go
         print(wgse.lang.i18n["ExplainWhyTerminalWinIsOpen"])
         wgse.window = mainwindow_setup()
@@ -108,12 +106,26 @@ def wgse_main(module):
 
 # ***************MAIN PROGRAM*******************
 if __name__ == '__main__':
+    from mainwindow import set_output_path, set_BAM_file
 
-    args = get_arguments()      # Place holder; not implemented yet. Intent is to allow BAM file in command line.
+    if not (1 <= len(sys.argv) <= 2):
+        print(f'Usage: {sys.argv[0]} [ <bam_file_name> ]')
+        print(f'       If output directory is not specified in the settings, it is set to the location of the BAM.')
+        exit()
 
-    # Todo If no args, startup interactive and load tkinter and other modules; otherwise batch mode and process args
+    wgse.init(interactive=True)     # Reads and restores settings BEFORE processing args
 
-    wgse_main(__name__)
+    # args = get_arguments()      # Todo Place holder. Intent is to allow complete batch mode processing (no gui)
+
+    # Restore BAM if specified on the Command Line -- to setup OS File association of WGSExtract to BAM and CRAM files
+    if len(sys.argv) == 2:
+        set_output_path(os.path.dirname(sys.argv[1]))
+        if not set_BAM_file(sys.argv[1]):
+            exit()      # Already reported issue
+
+    # Todo If (command) args, use batch mode; otherwise startup interactive
+
+    wgse_main(__name__, interactive=True)
 
 
 """

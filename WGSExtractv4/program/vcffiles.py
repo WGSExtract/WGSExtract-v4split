@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -178,7 +178,7 @@ class VCFFile:
         try:
             with open(bamhead_oFN, "r") as f:
                 self.Header = f.read()
-        except:
+        except Exception:
             raise VCFContentError('errBAMHeader')
 
         if "SO:coordinate" in self.Header:

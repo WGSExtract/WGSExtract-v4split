@@ -566,7 +566,7 @@ def _button_CombinedKit(parent_window, parallel=False):
     refgen_qFN = wgse.BAM.Refgenome_qFN
 
     # Select reference genome. Add liftover command to modify CombinedKit if GRCh38/HG38
-    refVCFtab_qFN = wgse.reflib.get_reference_vcf_qFN(wgse.BAM.Build, wgse.BAM.SNTypeC, type="Microarray")
+    refVCFtab_qFN = wgse.reflib.get_reference_vcf_qFN(wgse.BAM.Build, wgse.BAM.SNTypeC, ttype="Microarray")
     if not os.path.isfile(nativeOS(unquote(refVCFtab_qFN))):
         wgse_message("error", "errRefLibMissingFileTitle", True,
                      wgse.lang.i18n["errRefLibMissingCombKitTable"].replace("{{FILE}}", refVCFtab_qFN))
@@ -708,7 +708,7 @@ def cancel_autosomal_formats_window():
 
     try:        # May have been destroyed before this call
         selectAutosomalFormatsWindow.destroy()
-    except:
+    except Exception:
         pass
     if __name__ != '__main__':      # for standalone operation
         mainwindow_resume()    # sets up for return to main window
@@ -719,14 +719,17 @@ def cancel_autosomal_formats_window():
 if __name__ == '__main__':
     from mainwindow import set_BAM_file, set_output_path       # Need local import to avoid loop
 
+    if len(sys.argv) != 3:
+        print(f'Usage: microarray outdir bam_file (fully qualified paths)')
+        exit()
+
     """ Microarray start as an independent task (main program) """
-    wgse.init(False)
+    print('Starting WGS Extract Microarray Combined Kit Generator ...')
+    wgse.init(interactive=False)
 
     # Could potentially just get parameters from stored settings JASON file? Or make args optional and call button?
-    if not (wgse.BAM or set_BAM_file(sys.argv[1])):
-        exit()      # Already reported issue in pop-up
-    set_output_path(sys.argv[2])
+    set_output_path(sys.argv[1])
+    if not (wgse.BAM or set_BAM_file(sys.argv[2])):
+        exit()      # Already reported issue
 
-    button_select_autosomal_formats()   # What gets called by WGS Extract mainwindow.py to enter here
-
-    # Simply exit out which closes the iconified mainWindow that was never filled by mainwindow_setup call
+    _button_CombinedKit(None)

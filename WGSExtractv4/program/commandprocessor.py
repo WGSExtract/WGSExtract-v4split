@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -33,9 +33,8 @@ else:
 
 from tkinter import Toplevel, Label
 
-from utilities import DEBUG, wgse_message
+from utilities import DEBUG, wgse_message, time_label
 import settings as wgse
-# from mainwindow import mainwindow_resume     # embedded in button_continueAfterBatchJob to break loop
 
 
 ####################################################################################################################
@@ -61,7 +60,7 @@ def is_command_available(command, opt, internal=True):
 
     try:
         result = subprocess.run([command, opt], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    except:
+    except Exception:
         if not internal:
             wgse_message("warning", 'NoCmdWindowTitle', True,
                          wgse.lang.i18n['NoCmdInstalledErrorMessage'].replace("{{cmd}}", command))
@@ -95,32 +94,36 @@ def simple_command(command_and_opts):
     """
     try:
         result = subprocess.run(command_and_opts, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    except:
+    except Exception:
         return None
     else:
         return result.stdout.decode('utf-8', errors='ignore').strip()   # Windows WSL2 generates errors
 
 
-def time_label(etime):
-    time_exp = (etime / 3600., 'hours')      if etime > 3600 else \
-                (int(etime / 60), 'minutes') if etime > 60 else \
-                (etime, 'seconds')
-    return f"{time_exp[0]:3.1f} {time_exp[1]}" if time_exp[1] == 'hours' else f"{time_exp[0]:3d} {time_exp[1]}"
-
-
 def run_external_program(script_FBS, command):
-    """ Run an external batch program with a time-limit"""
+    """ Run an external batch program with a time-limit from our global table.
+        Start with an array of args / parms for the command so shell GLOB processing is not needed.
+        Will allows be a single command (single line).  Unlike scripts which may be multiple commands.
+    """
 
-    # Due to adding the "Direct" mode to run_bash_script, script may not be last entry in command list
-    command_str = os.path.basename(command[-1] if ".sh" in command[-1] else command[1])  # " ".join(command).strip()
+    # Due to adding the "Direct" mode to run_bash_script, script may not be first entry in command list
+    command_str = " ".join(command).strip()         # Default is all if we cannot find the BASH command
+    for parm in command:                            # Search for the first BASH command script in the args
+        if ".sh" in parm:                           # BASH scripts end in .sh
+            command_str = os.path.basename(parm)
+            break
 
     # Rough std deviation (max) from expected time (x2); more robust for table out-of-date
     maxtime = wgse.expected_time.get(script_FBS, 3600) * 2
 
-    start_time = time.time()
-    start_ctime = time.ctime()
+    # Only in GUI or DEBUG_MODE should we print the start and stop messages to the command screen
+    print_start_stop = wgse.gui or wgse.DEBUG_MODE
 
-    print(f'--- Exec: {command_str}, started @ {start_ctime}')     # REH 14Mar2020 Debug
+    if print_start_stop:
+        start_time = time.time()
+        start_ctime = time.ctime()
+        print(f'--- STARTING: {command_str: <22} at {start_ctime}')
+
     # Blocking subprocess call (by using p.comminucate() )
     try:
         # subprocess.run(command_to_run_and_args, timeout=maxtime*2)
@@ -133,16 +136,17 @@ def run_external_program(script_FBS, command):
         stdout, stderr = p.communicate()
         stop_ctime = time.ctime()
         tlabel = time_label(maxtime)
-        DEBUG(f"--- FAILURE to finish before timeout {tlabel}: {command_str} (@ {stop_ctime})----")
+        DEBUG(f"--- *FAILED*: {command_str: <22} did not finish before timeout {tlabel} (@ {stop_ctime}) ---")
         raise
     except subprocess.CalledProcessError:
         # Todo need to handle different process termination conditions
-        DEBUG(f"--- FAILURE to execute: {command_str} ----")
+        DEBUG(f"--- *FAILED*: {command_str: <22} executed with error ---")
         raise
-    else:
+
+    if print_start_stop:
         stop_ctime = time.ctime()
         tlabel = time_label(round(time.time() - start_time))
-        print(f'--- SUCCESS: {tlabel} to run: {command_str} (finished @ {stop_ctime}')
+        print(f'--- FINISHED: {command_str: <22} at {stop_ctime} ({tlabel} to run)')
 
 
 def show_please_wait_window(reason, parent):
@@ -160,17 +164,6 @@ def show_please_wait_window(reason, parent):
         that have to scan the whole file but not others?  Need to study this further and drop if nonsense.
         Does not seem to work as written; commenting out for now
     """
-
-    # Due to a limitation in the keepawake on Linux, it requires elevated (SUDO) privileges. we can request the sudo
-    # and fork the new job in elevated mode. But ugly as it creates a new command window. And stays on until WGSE is
-    # exited. No way to request a drop elevated. So just ignore and document that the feature does not work on Linux.
-    if wgse.os_plat == "Linux":     # and etime > 3600 and os.getuid() != 0:
-        # wgse.DEBUG_MODE = True  # We turn on Debug Mode so some of the open-ended "rm -rf" are not executed under sudo
-        # elevate(show_console=True)  # Request elevated privilages from the user
-        # set_keepawake()
-        pass
-    else:
-        set_keepawake()
 
     font = wgse.fonts.table if wgse and wgse.fonts else \
         {'14': ("Times New Roman", 14), '28b': ("Arial Black", 28, "Bold")}
@@ -200,9 +193,6 @@ def cancelWait():
 
     # DEBUG("cancelWait; unfortunately not yet implemented!")
     # TODO Setup exception that can be caught by threads executing pleaseWait
-    # noinspection PyUnresolvedReferences
-    if wgse.os_plat != "Linux":
-        unset_keepawake()
     pleaseWaitWindow.destroy()
 
 
@@ -220,10 +210,10 @@ def finishWait():
 
 def run_bash_script(script_title, script_contents, parent=wgse.window, direct=False):
     """
-        Main entry point for commandprocessor module.  Two modes though: Direct or not.  In Direct, the
-        script_contents is a shlex like list of the single, parsed command line.  No need for quotes, etc.
-        In not Direct, we create a BASH script file in Temp from the supplied (multi-line) command content
-        in a string, then run the newly created bash script directly.
+        Main entry point for commandprocessor module.  Two modes: Direct or not.  In Direct, the
+        script_contents is a shlex like list of a single, parsed command line.  No need for quotes, etc.
+        In not Direct, we create a BASH script file in Temp from the supplied (multi-line) command string,
+        then run the newly created bash script.
     """
     if not direct:
         script_oFN = f'{wgse.tempf.oFP}{script_title}.sh'
@@ -232,17 +222,26 @@ def run_bash_script(script_title, script_contents, parent=wgse.window, direct=Fa
             os.remove(script_oFN)
 
         with open(script_oFN, "wb") as f:          # 15 Mar 2020 REH Changed to binary write to keep Unix \n format
-            f.write("#!/usr/bin/env bash -x\n".encode())
+            f.write("#!/usr/bin/env bash\n".encode())   # env with bash -x parameter not supported universally
             f.write(script_contents.encode())
         os.chmod(script_oFN, stat.S_IRWXU | stat.S_IRWXG | stat.S_IRWXO)  # Historic; needed as sourced by BASH now?
 
         # Full path specified so do not need to pre-pend './' for Linux; Windows needs BASH command to start .sh files
         # BASH script file. So no need to parse script content using shlex. We create our own parsed list here
-        command = [wgse.bashx_oFN, "-x", script_oFN]  # if wgse.os_plat == "Windows" else [script_oFN]
+        if wgse.DEBUG_MODE:
+            command = [wgse.bashx_oFN, "-x", script_oFN]    # if wgse.os_plat == "Windows" else [script_oFN]
+        else:
+            command = [wgse.bashx_oFN, script_oFN]          # if wgse.os_plat == "Windows" else [script_oFN]
+
     else:
-        command = script_contents   # Already passed as a list; not a multi-line string like above
+        command = script_contents  # Already passed as a single command list
 
     DEBUG(f'Starting command: {" ".join(command).strip()}')
+
+    # Keepawake on Linux requires elevated (SUDO) privileges. No way to request a drop of elevated.
+    # elevate(show_console=True)  # Request elevated privilages from the user on Linux
+    if wgse.os_plat != "Linux":     # and etime > 3600 and os.getuid() != 0:
+        set_keepawake()
 
     if wgse.window and wgse.dnaImage:       # if windowing system created and setup (for outside, command line calls)
         show_please_wait_window(script_title, parent)
@@ -251,3 +250,6 @@ def run_bash_script(script_title, script_contents, parent=wgse.window, direct=Fa
 
     if wgse.window and wgse.dnaImage:
         finishWait()
+
+    if wgse.os_plat != "Linux":
+        unset_keepawake()

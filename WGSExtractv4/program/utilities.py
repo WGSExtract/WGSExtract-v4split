@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -17,6 +17,13 @@
 import settings as wgse
 
 
+def time_label(etime):
+    time_exp = (etime / 3600., 'hours')      if etime > 3600 else \
+                (int(etime / 60), 'minutes') if etime > 60 else \
+                (etime, 'seconds')
+    return f"{time_exp[0]:3.1f} {time_exp[1]}" if time_exp[1] == 'hours' else f"{time_exp[0]:3d} {time_exp[1]}"
+
+
 def DEBUG(msg):
     """ Old C Macro hack for programmer debug system; but remains as executed code in Python """
     if wgse and wgse.DEBUG_MODE:         # Could use __debug__ but does not save much as calls have if statement then
@@ -24,7 +31,8 @@ def DEBUG(msg):
 
 
 def wgse_message(etype, title, bodyx, body):
-    from tkinter import messagebox
+    """ Global message utility.  But only show in interactive / GUI mode or if DEBUG is on"""
+    from mainwindow import gui_popup
 
     if wgse.lang and wgse.lang.i18n:
         ttitle = wgse.lang.i18n[title]
@@ -35,21 +43,17 @@ def wgse_message(etype, title, bodyx, body):
         tbody = body + ' (no lang yet)'
         ptbody = body
 
-    if etype == "error":
-        print(f'***ERROR: {ptbody}')
-        messagebox.showerror(ttitle, tbody)
-    elif etype == "warning":
-        print(f'---WARN: {ptbody}')
-        messagebox.showwarning(ttitle, tbody)
-    elif etype == "info":
-        print(f'+++INFO: {ptbody}')
-        messagebox.showinfo(ttitle, tbody)
-    elif etype == "yesno":          # returns True (Yes), False (No)
-        return messagebox.askyesno(ttitle, tbody)
-    elif etype == "okcancel":       # returns True (OK), False (Cancel)
-        return messagebox.askokcancel(ttitle, tbody)
-    elif etype == "yesnocancel":    # returns True (Yes), False (No), None (Cancel)
-        return messagebox.askyesnocancel(ttitle, tbody)
+    if wgse.gui or wgse.DEBUG_MODE:
+        if etype == "error":
+            print(f'***ERROR: {ptbody}')
+        elif etype == "warning":
+            print(f'---WARN: {ptbody}')
+        elif etype == "info":
+            print(f'+++INFO: {ptbody}')
+        # Other etypes (yesno, okcancel, yesnocancel) are all questions and only handled by the gui popup in the mainwindow
+
+    if wgse.gui and wgse.window:
+        return gui_popup(etype, ttitle, tbody)      # Some are questions with return of None, True and/or False
 
 
 # Technically, Cygwin BASH will accept both forms.  And in fact, WinPython returns Win10 disk drive letters to
@@ -111,8 +115,11 @@ def is_legal_path(path_to_check):
     Check file path string for illegal characters. Space no longer illegal as have quoted paths everywhere.
     (but with quoted paths is this check even still needed?)
     """
-    import re
-    return re.match(r'^[\w%/\-:~.\s\\]+$', path_to_check)
+#    import re
+#    return re.match(r'^[\w%/\-:~.\s\\]+$', path_to_check)
+#    from pathvalidate import is_valid_filepath
+#    result = is_valid_filepath(nativeOS(path_to_check)) # Not dealing with Cygwin / Windows properly
+    return True
 
 
 def check_exists(file_oFN, error_mesg):
@@ -218,7 +225,7 @@ class TemporaryFiles:
         if not os.path.isdir(self.oFP):  # Maybe resetting to old temp area where pid directory already exists
             try:
                 os.mkdir(self.oFP)  # Create PID-based temporary directory if not there already
-            except:
+            except OSError:
                 if wgse.lang and wgse.lang.i18n:
                     wgse_message("error", 'InvalidTempDirTitle', True,
                              wgse.lang.i18n['errTempDirPath'].replace('{{tempf}}', self.oFP))
@@ -249,7 +256,7 @@ class TemporaryFiles:
                     os.remove(oFN) if not wgse.DEBUG_MODE else ''
                 else:
                     DEBUG(f"Cleanup object is not a file or directory? {oFN} (ignoring)")
-            except:
+            except OSError:
                 pass
         self.list.clear()
 
@@ -276,7 +283,7 @@ class TemporaryFiles:
                     os.remove(oFN) if not wgse.DEBUG_MODE else ''
                 else:
                     DEBUG(f"Cleanup type? {oFN} (ignoring)")
-            except:
+            except OSError:
                 pass
 
 
@@ -333,7 +340,7 @@ class LanguageStrings:
             # Directory with language request strings for get_language pop-up; no reliance on internal _lang{}{}
             for i in range(0, len(avail_langs)):
                 self.request[avail_langs[i]] = self._lang[avail_langs[i]]["RequestLanguage"]
-        except:
+        except Exception:
             print(f"***Error reading from system Language Strings file: {language_oFN}")
             raise ValueError
         self.language_oFN = language_oFN
@@ -368,7 +375,7 @@ class LanguageStrings:
         if self.selectLanguageWindow:
             try:
                 self.selectLanguageWindow.destroy()
-            except:
+            except Exception:
                 pass
             self.selectLanguageWindow = None
 
@@ -432,7 +439,15 @@ class FontTypes:
     OS platform dependent. Must be dynamically called by each routine using fonts to get the latest setting.
     """
 
-    def __init__(self, toplevel=True):
+    """ def __new__(self):
+        try:        # Should never be called if tkinter is not available, but just in case...
+            from tkinter.font import families       # Historical reason for isolated import
+        except ImportError:
+            print(f'FontTypes class create when tkinter does not exist; in GUI mode?\n')
+            return None
+        return super(FontTypes, self).__new__(self) """
+
+    def __init__(self):
         from tkinter.font import families       # Historical reason for isolated import
 
         if wgse.os_plat == "Darwin":

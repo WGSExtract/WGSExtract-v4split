@@ -1,6 +1,6 @@
 # coding: utf8
 # Copyright (C) 2018-2020 City Farmer
-# Copytight (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -248,6 +248,10 @@ def convert_adna():
 #     When called stand-alone as separate program; which is the use currently
 
 if __name__ == '__main__':
+
+    if len(sys.argv) != 5:
+        print(f'usage: aconv vendor_version source target microarray_reference_dir')
+        exit()
 
     # Simple command line argument capture; only an internal script. File paths are quoted in shell and so still here
     target_type_name_all = sys.argv[1]

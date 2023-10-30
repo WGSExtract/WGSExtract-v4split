@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # WGS Extract v4 in-place common install script (all platforms; was Upgrade_UbuntuLinux.sh in v3)
-# Copyright (C) 2021-2022 Randolph Harr
+# Copyright (C) 2021-2023 Randolph Harr
+# Copyright (C) 2023 Aaron Ballagan
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -11,131 +12,150 @@
 # Cleans out old release files from v3 and v2 that are no longer used.
 # Will fill in any missing reference genomes by user request at the end IF a Fresh install
 
-# We purposely pass in some parameters that we could easily figure out; just to keep user from running by accident
-if [[ $# -lt 1 || $# -gt 2 ]] ; then
-  printf "Usage: %s arch [maj.min]\n" "$0"
-  printf "  arch is either arm64 or x86_64.  maj.min are the major & minor OS release values.\n"
-  printf "This should only be called internally from an WGSE OS-specific install script.\n"
-  (return 0 2>/dev/null) && return || exit
-fi
-# echo "Starting $0 $* with $# parameters"
 # echo Using Shell `ps -p $$ | grep -v PID | xargs | cut -d" " -f4`
 
-# Common environment setup for scripts here; sets some variables used later so we declare first so shellcheck knows set
-declare bashx
-declare reflibdir
-declare replace
-declare upgrade
-source scripts/zcommon.sh dummy
+# sourcing zcommon below will likely override these values passed in
+cpu_arch="$1"
+osver="$2"
+linux_type="$3"
 
-# cpuarch=$(uname -m)   # Now passed in as first parameter just so we can require a parameter for this internal script
-cpuarch=$1
-case $OSTYPE in
-  linux*)   cpuarch=$2  ;; # Instead use the Ubuntu major release number for the cpuarch variable
-  darwin* | msys* | cygwin*)  ;;
-esac
+# We purposely pass in some parameters that we could easily figure out; just to keep user from running by accident
+if (( $# != 3 )) ; then
+  printf "Usage: %s arch maj.min linux_type\n" "${BASH_SOURCE[0]##*/}"
+  printf "  arch is either arm64 or x86_64.  maj.min is the major & minor OS release version.\n"
+  printf "  linux_type is micromamba if non-Ubuntu Linux until we deprecate the Ubuntu installer.\n"
+  printf "This should only be called internally from a WGSE OS-specific install script.\n"
+  (return 0 2>/dev/null) && return 1 || exit 1
+fi
 
-echo
-echo '======================================================================================================'
+if ! declare -f _perform_rmx > /dev/null ; then
+  # Common environment setup for scripts here; sets some variables used later so we declare first so shellcheck knows set
+  declare cpu_arch osver replace upgrade reflibdir bashx process_refgenomes
+  declare -i fail success
+  declare -f rmrx rmx mvx cdx  > /dev/null
+  source scripts/zcommon.sh "$wgse_FP"            || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
+fi
+
+# ------------------------------------------- PYTHON PIP CALLS --------------------------------------------
 # Setup Python libraries we need (universal except for way to invoke pip)
 # On MacOS, we are finding some cases where PIP uses the wrong arch; so have to explicitely set to override
-echo "Installing and Upgrading Python libraries on ${OSTYPE}:$1 ... see temp/pip_install.log for details"
 
-opt="--no-warn-script-location"
+echo
+# '======================================================================================================'
+echo "*** Installing or Upgrading the Python 3.x libraries on ${OSTYPE}:$1"
+echo '    ... see the file temp/pip_install.log for details'
 
-cmdlist=( install Pillow pyliftover pyscreenshot openpyxl pandas psutil multiqc wakepy )
+# List of modules / packages / libraries to install and use in Python
+libs=( Pillow pyliftover pyscreenshot openpyxl pandas psutil multiqc wakepy )
 # bio (brings biopython, numpy, requests urllib3), pyfaidx, pysocks, pySam (python v2 only), elevate
+# note: tkinter must be installed at an OS package level and not via PIP here
 
-case "${OSTYPE}:${cpuarch}" in    # MacOS passes arch as first arg; maj/min version as 2nd/3rd; Ubuntu maj as first
-  darwin*:arm64*)           PIP=( arch -arm64  /usr/local/bin/pip3 )
-                              cmdlist+=( tkmacosx "$opt" )  ;;  # MacOS extra package for tkinter colored buttons
-  darwin*:x86_64*)          PIP=( arch -x86_64 /usr/local/bin/pip3 )
-                              cmdlist+=( tkmacosx "$opt" )  ;;
-  linux*:18*)               PIP=( sudo -H python3 -m pip )      # 18.x Ubuntu pip errors out
-                              opt=""  ;;                        # $opt not recognized in 18.x Ubuntu pip
-  linux*:20* | linux*:22*)  PIP=( pip3 )
-                              cmdlist+=(          "$opt" )  ;;
-  msys* | cygwin*)          PIP=( python/python.exe -m pip )    # pip3 in cygwin64 requires python/ and
-                              cmdlist+=(          "$opt" )  ;;  #  python/scripts be on the path
-  *)  printf "*** Error: unknown OS:ARCH combination of %s:%s\n" "$OSTYPE" "$cpuarch"
-      (return 0 2>/dev/null) && return 1 || exit 1 ;;
+# Any command line options needed ; setup pip command for the particular OS / Architecture
+opts=( --no-warn-script-location )
+
+case "${OSTYPE}:${cpu_arch}:${osver}" in    # MacOS passes arch as first arg; maj/min version as 2nd; Ubuntu maj as first
+  darwin*:arm64*)           pip=( arch -arm64  /usr/local/bin/pip3 )
+                              libs+=( tkmacosx )  ;;  # MacOS extra package for tkinter colored buttons
+  darwin*:x86_64*)          pip=( arch -x86_64 /usr/local/bin/pip3 )
+                              libs+=( tkmacosx )  ;;
+  linux*:x86_64:18*)        pip=( sudo -H python3 -m pip )      # 18.x Ubuntu pip errors; cannot use sudox function call
+                              opts=()  ;;                       # no-warn... not recognized in 18.x Ubuntu pip
+  linux*:x86_64:20* | \
+  linux*:x86_64:22*)        pip=( pip3 )  ;;
+  linux*:x86_64:micromamba) pip=( pip3 )        # Make sure to save cache files within micromamba environment directory
+                              # shellcheck disable=SC2206
+                              opts+=( --cache-dir "${wgse_FP}/micromamba/cache/pip" $VERBOSE )  ;;
+  msys*:x86_64* | \
+  cygwin*:x86_64:*)         pip=( python/python.exe -m pip )  ;;  #  pip3 requires python/, python/scripts be on PATH
+  *)  echo "*** Error: unknown OS:ARCH:VER combination of ${OSTYPE}:${cpu_arch}:${osver}"
+      (return 0 2>/dev/null) && return 1 || exit 1  ;;
 esac
 
-[ ! -e temp ] && mkdir temp     # Make sure temp/ folder is there to take pip_install.log; could put in scripts/ ?
+# Make sure temp/ folder and pip_install.log file are there and ready (permission issues on cygwin64 again)
+[ ! -e temp ]  &&  mkdir temp  &&  chmod 777 temp
+piplog="./temp/pip_install.log"  &&  touch "$piplog"  &&  chmod 664 "$piplog"
 
-IFS=" " read -r -a cmd <<< "${PIP[@]}" ; cmd+=(install --upgrade pip "$opt")
-"${cmd[@]}" | tee    temp/pip_install.log | grep -v "Requirement already satisfied\|^Collecting\|Preparing\|Running\|Using legacy\|Using cached"
+# We use GREP to remove the common success strings on the many packages and dependencies.  Slims down the output.
+# Note: BRE as cannot get ERE / PRE in all platforms (most notably MacOS without MacPorts version)
+strip='^Requirement already satisfied\|^Collecting\|Obtaining\|Preparing\|Running\|Downloading\|Installing\|Getting'
+strip+='\|Using legacy\|Using cached\|Building\|Created\|Stored\|Successfully built\|━━━━\|-----'
 
-IFS=" " read -r -a cmd <<< "${PIP[@]}" ; cmd+=( "${cmdlist[@]}" )
-"${cmd[@]}" | tee -a temp/pip_install.log | grep -v "Requirement already satisfied\|^Collecting\|Preparing\|Running\|Using legacy\|Using cached"
-# We use the GREP to remove the common, success strings on the many packages and dependencies.  Slims down output.
+# Start by updating PIP if needed (cannot use single array or string)
+"${pip[@]}" install --upgrade pip "${opts[@]}" | tee -a "$piplog" | grep -v "$strip"
+
+# Now process list of modules / packages / libraries
+"${pip[@]}" install "${libs[@]}"  "${opts[@]}" | tee -a "$piplog" | grep -v "$strip"
 
 # Todo MultiQC has bug with Windows release; cannot run from different disk than files it operates on
 #   so need to patch the python code in the library to get around / enable.
 #   See https://gitter.im/ewels/MultiQC?at=622591f9ddcba117a20d53d4
 
-echo '... finished upgrading Python 3.x libraries'
+echo '    ... finished upgrading the Python 3.x libraries'
 
+
+# ----------------------------------- WGSExtract Package Installs / Upgrades -------------------------------------
 # NOTE: in v4, pulled the Reference Library out to a seperately installed, versioned ZIP. No longer use a full ZIP.
 #  Microarray templates moved into the Reference Library as well. Also moved yLeaf, Haplogrep and FastQC to a
-#  seperate tools ZIP to further conserve downloads.  The reference library and tools tend to be more static. Each
-#  ZIP has its own version json file to control when it gets updated. Finally, the installer itself is given a
-#  version file and special action to restart the installer if it is updated.
+#  seperate tools ZIP to further conserve downloads on updates.  The reference library and tools tend to be more
+#  static. Each ZIP has its own version json file to control when it gets updated. Finally, the installer itself
+#  is given a version file so we can restart the installer if the installer is updated.
 
-echo
-echo '======================================================================================================'
+# '======================================================================================================'
 # Check and Upgrade WGS Extract installer scripts; if needed
-install_or_upgrade installer
+install_or_upgrade installer "false"
+
+# '======================================================================================================'
+# Check and Install or Upgrade WGS Extract Reference Library templates and scripts files; if needed
+install_or_upgrade reflib "false"
+
+# '======================================================================================================'
+# Check and Install or Upgrade WGS Extract local tools (yLeaf, FastQC, jartools/haplogrep, etc); if needed
+install_or_upgrade tools "false"
+
+# '======================================================================================================'
+# Check and Install or Upgrade main WGS Extract program scripts; if needed
+# run_library=false
+install_or_upgrade program "false"
+# $replace && ! $upgrade && run_library=true
+# replace, upgrade and run_library are our special pseudo-boolean types. See note in zcommon.sh
+
+
+rmx latest.json    # Now retained between calls to install_or_upgrade as a common file between packages
+
+
+# -------------------------------- WGSExtract Clean-up from Previous Releases ----------------------------------
 
 echo
-echo '======================================================================================================'
-# Check and Install or Upgrade main WGS Extract program scripts
-run_library=false
-install_or_upgrade program
-$replace && ! $upgrade && run_library=true
-
-echo
-echo '======================================================================================================'
-# Check and Install or Upgrade WGS Extract Reference Library templates and scripts files
-install_or_upgrade reflib
-proc_refgenomes="${WGSEFIN}/scripts/process_refgenomes.sh"  # Moved from reference/genomes/process_reference_genomes.sh
-
-echo
-echo '======================================================================================================'
-# Check and Install or Upgrade WGS Extract local tools (yLeaf, FastQC, jartools/haplogrep, etc)
-install_or_upgrade tools
-
-\rm -f latest.json || true    # Now retained between calls to install_or_upgrade as a common file between packages
-
-echo
-echo '======================================================================================================'
+echo '================================================================================'
 echo 'Cleaning up from any previous releases'
-# Perform v2 to v3/v4 transformation of any Blobs we want to transfer, recreate or download
-# Remove any remnants of the old v2 and v3 install we no longer use
+
+
+# =============================================================================================================
+# WGS Extract v2 to v3 upgrade special operations
 
 # Handle removing old start / install scripts: 2b release and patches
 
 # Avoiding compiled Applescript due to Translocation issues and Apple not allowing distribution outside signed app
-\rm -rf Install_MacOSX.app Start_MacOSX.app Uninstall_MacOSX.app || true
-\rm -f Install_MacOSX.scpt Start_MacOSX.scpt Uninstall_MacOSX.scpt || true
+rmrx Install_MacOSX.app Start_MacOSX.app Uninstall_MacOSX.app
+rmx Install_MacOSX.scpt Start_MacOSX.scpt Uninstall_MacOSX.scpt
 
 # renamed to just MacOS due to BigSur 11 and renamed .sh to .command for easier click-start
-\rm -f Install_MacOSX.sh Start_MacOSX.sh Uninstall_MacOSX.sh || true
+rmx Install_MacOSX.sh Start_MacOSX.sh Uninstall_MacOSX.sh
 
 # Changed all OS specific START files to WGSExtract.xxx and changed from .sh to .command on MacOS
-\rm -f Windows_START.bat MacOS_START.sh Linux_START.sh || true
+rmx Windows_START.bat MacOS_START.sh Linux_START.sh
 
-\rm -f 00README.txt "WGSE Betav3 Release Notes.txt" set_WGSEpath.bat  || true
-\rm -f Upgrade_v2tov3.command Upgrade_v2tov3.sh Upgrade_v2tov3.bat || true
+rmx 00README.txt "WGSE Betav3 Release Notes.txt" set_WGSEpath.bat
+rmx Upgrade_v2tov3.command Upgrade_v2tov3.sh Upgrade_v2tov3.bat
 
-\rm -f WGSExtractv2b_Francais_Patch.zip WGSExtractv2b_MacOSX_Patchv3.zip WGSExtractv2b_MacOSX_Patchv4.zip || true
+rmx WGSExtractv2b_Francais_Patch.zip WGSExtractv2b_MacOSX_Patchv3.zip WGSExtractv2b_MacOSX_Patchv4.zip
 
 # Finished with saving files from the old 2b programs/ folder; we can now remove it
-[ -d programs ] && \rm -rf programs # Removes old Win10 binaries as well
+[ -d programs ] && rmrx programs    # Removes old Win10 binaries as well
 
 # Some old releases delivered corrupted ACLs for temp; so lets try to correct for that
-[ -d temp ] && \rm -rf temp
-mkdir temp
+[ -d temp ] && rmrx temp
+mkdir temp || true
 chmod a+rwx temp
 
 #
@@ -146,93 +166,106 @@ chmod a+rwx temp
 # Move v2 Reference Genomes to new v3 area (the only reference items saved from v2 release)
 # Should be guaranteed reference/genomes in installation. But just in case v4 settings file exists to change it ...
 newlib="${reflibdir}/genomes/"      # As opposed to simply reference/genomes
-if [[ -d reference_genomes && -d "${newlib}" ]]; then
-  echo 'Saving existing reference genomes from v2 release ...'
-  cd reference_genomes || echo '***Internal ERROR: cd reference_genomes'
-  [ -f hg38.fa.gz ] && [ ! -f "${newlib}hg38.fa.gz" ] && echo Moving hg38 && mv -f hg38.fa.gz "${newlib}"
-  [ -f hs37d5.fa.gz ] && [ ! -f "${newlib}hs37d5.fa.gz" ] && echo Moving hs37d5 && mv -f hs37d5.fa.gz "${newlib}"
-  [ -f GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz ] && [ ! -f "${newlib}hs38.fa.gz" ] && echo Moving hs38 && mv -f GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz "${newlib}hs38.fa.gz"
-  [ -f human_g1k_v37.fasta.gz ] && [ ! -f "${newlib}human_g1k_v37.fasta.gz" ] && echo Moving human_g1k_v37 && mv -f human_g1k_v37.fasta.gz "${newlib}"
-  [ -f hg19.fa.gz ] && [ ! -f "${newlib}hg19_wgse.fa.gz" ] && echo Moving hg19_wgse && mv -f hg19.fa.gz "${newlib}hg19_wgse.fa.gz"
-  cd ..
+if [[ -d reference_genomes && -d "$newlib" ]]; then
+  (
+    cdx reference_genomes || echo '***Internal ERROR: cd reference_genomes'
+    echo '*** Saving existing reference genomes from v2 release ...'
+    [ -f hg38.fa.gz ] && [ ! -f "${newlib}hg38.fa.gz" ] && \
+      echo Moving hg38 && mvx hg38.fa.gz "$newlib"
+    [ -f hs37d5.fa.gz ] && [ ! -f "${newlib}hs37d5.fa.gz" ] && \
+      echo Moving hs37d5 && mvx hs37d5.fa.gz "$newlib"
+    [ -f GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz ] && [ ! -f "${newlib}hs38.fa.gz" ] && \
+      echo Moving hs38 && mvx GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz "${newlib}hs38.fa.gz"
+    [ -f human_g1k_v37.fasta.gz ] && [ ! -f "${newlib}human_g1k_v37.fasta.gz" ] && \
+      echo Moving human_g1k_v37 && mvx human_g1k_v37.fasta.gz "$newlib"
+    [ -f hg19.fa.gz ] && [ ! -f "${newlib}hg19_wgse.fa.gz" ] && \
+      echo Moving hg19_wgse && mvx hg19.fa.gz "${newlib}hg19_wgse.fa.gz"
+  )
+  rmrfx reference_genomes
   echo '... saved needed reference files. Removing v2 release reference genomes directory.'
-  \rm -rf reference_genomes
-  cd "${newlib}" || echo '***Internal ERROR: cd reference/genomes'
-  echo 'Processing reference genomes for new reference library format'
-  ${bashx} "${proc_refgenomes}" hg38.fa.gz hs37d5.fa.gz hs38.fa.gz human_g1k_v37.fasta.gz hg19_wgse.fa.gz
-  cd "${WGSEFIN}"
+
+
+  echo '*** Processing reference genomes for new reference library format'
+  (
+  cdx "$newlib" || echo "***Internal ERROR: cd $newlib"
+  "$bashx" "$process_refgenomes" hg38.fa.gz hs37d5.fa.gz hs38.fa.gz human_g1k_v37.fasta.gz hg19_wgse.fa.gz
+  )
   echo
+
 fi
 
 
 # =============================================================================================================
-# WGS Extract v3 to v4 upgrade special operations
+# WGS Extract v3 to v4 upgrade special operations (and mid-v4 changes)
 
-# FastQC is included in the tools package like yLeaf.  Not separately installed here.
-
-# Rename of Reference Genomes between versions v3, v4 Alpha, etc
-cd "${reflibdir}genomes" || echo "*** ERROR: cd ${reflibdir}genomes"
-if [ -f "${reflibdir}genomes/chm13_v2.0.fna.gz" ]; then         # Location could be changed in v3 or v4
-  echo 'Renaming T2T CHM13 reference genome to new standard'
-  mv -f chm13_v2.0.fna.gz chm13v2.0.fa.gz
-  rm -f chm13_v2.0* || true
-  ${bashx} "${proc_refgenomes}" chm13v2.0.fa.gz
-fi
-if [ -f "${reflibdir}genomes/hg19_wgse.fa.gz" ] ; then
-  echo "Deleting hg19_wgse reference genome as in error and outdated"
-  rm -f hg19_wgse* || true
-fi
-cd "${WGSEFIN}" || echo "*** ERROR: cd ${WGSEFIN}"
+# Rename of actual Reference Genomes files between versions v3, v4, etc
+(
+  cdx "${reflibdir}genomes"
+  if [ -f "${reflibdir}genomes/chm13_v2.0.fna.gz" ]; then # Location can be changed by user
+    echo '*** Renaming T2T CHM13 reference genome to new standard'
+    mvx chm13_v2.0.fna.gz chm13v2.0.fa.gz
+    rmx chm13_v2.0*
+    "$bashx" "$process_refgenomes" chm13v2.0.fa.gz
+  fi
+  if [ -f "${reflibdir}genomes/hg19_wgse.fa.gz" ]; then
+    echo "*** Deleting hg19_wgse reference genome as in error and outdated"
+    rmx hg19_wgse*
+  fi
+)
 
 # Cleanup any v3 to v4 file changes
+
+rmx WGSE_Betav3_Release_Notes.txt 00README_WGSEv3.txt     # Was left hanging around in v3 release by accident
+rmx samtools.exe.stackdump                                # Accidently left in an early Alpha v4 release
+# rmx jartools/GenomeAnalysisTK.jar jartools/picard.jar   # Distributed in v3 but never used. Will leave for now.
+rmx Start_* Upgrade_* Install_UbuntuLinux.sh Install_Win10.bat
+rmrx win10tools program/microarray               # Replaced with cygwin64 and reference/microarray; respectively
+rmx WGSE_Betav4_Release_Notes.txt                # Dropped WGSE_ prefix on 27 June 2022 (mid-Alpha 4l)
+rmx zcommon.sh zinstall_common.sh zinstall_stage2windows.sh zxterm.sh          # moved on 27 June 2022 to scripts/
+rmx program/version.json reference/version.json jartools/version.json          # renamed to $package.json
+rmx cygwin64/version.json cygwin64/usr/local/version.json                      # renamed to $package.json
+rmx make_release.txt                                       # Accidently left in v3 top level after install
+rmx WGSExtract.sh Library.sh                               # Old Ubuntu scripts before dual ubuntu / linux
+rmx ./*_Linux.sh scripts/*_Linux.sh                        # Original generic Linux scripts (upper case L)
+
 (
-  cd "${reflibdir}"
-  \rm -f genomes/*.sh || true           # Moved to scripts/ or deleted
-  \rm -f TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed || true  # renamed
-)
-\rm -f WGSE_Betav3_Release_Notes.txt 00README_WGSEv3.txt || true     # Was left hanging around in v3 release by accident
-\rm -f samtools.exe.stackdump || true                    # Accidently left in an early Alpha v4 release
-# \rm -f jartools/GenomeAnalysisTK.jar jartools/picard.jar        # Distributed in v3 but never used. Will leave for now.
-\rm -f Start_* Upgrade_* Install_UbuntuLinux.sh Install_Win10.bat || true
-\rm -rf win10tools program/microarray || true    # Replaced with cygwin64 and reference/microarray; respectively
-\rm -f WGSE_Betav4_Release_Notes.txt || true     # Dropped WGSE_ prefix on 27 June 2022 (mid-Alpha 4l)
-\rm -f zcommon.sh zinstall_common.sh zinstall_stage2windows.sh zxterm.sh || true   # moved on 27 June 2022 to scripts/
-\rm -f program/version.json reference/version.json jartools/version.json || true   # renamed to $package.json
-\rm -f cygwin64/version.json cygwin64/usr/local/version.json || true               # renamed to $package.json
-\rm -f make_release.txt || true                                                     # Accidently left in v3 after install
-(
-  cd scripts
-  \rm -f zprocess_refgenomes.sh zget_and_process_refgenomes.sh zcompare_refgenomes.sh || true # removed added z from name
-  \rm -f get_and_process_refgenomes.sh || true      # Major change to script; became singular (added zlibrary_common.sh)
-  \rm -f make_release.sh make_release.txt || true   # Only needed by developers; not end users
+  cdx scripts
+  rmx zprocess_refgenomes.sh zget_and_process_refgenomes.sh zcompare_refgenomes.sh  # removed added z from name
+  # rmx get_and_process_refgenome.sh        # back to v3 name for script; new will overlay old
+  rmx make_release.sh make_release.txt      # Only needed by developers; not end users
 )
 
+(
+  cdx "$reflibdir"
+  rmx genomes/*.sh           # Moved to scripts/ or deleted
+  rmx TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed  # renamed
+)
+
+
+# -------------------------------- WGSExtract Final Clean-up ----------------------------------
 # We now remove files for OSs that are not installed here; leaving only one OS set of scripts
 case $OSTYPE in
   darwin*)
-    \rm -f Install_ubuntu.sh Library.sh WGSExtract.sh scripts/zxterm_ubuntu.sh Uninstall_ubuntu.sh || true
-    \rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true
-    \rm -f Install_linux.sh Library_Linux.sh Terminal_Linux.sh WGSExtract_Linux.sh || true ;;
-  linux*)
-    \rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true
-    \rm -f Install_windows.bat Library.bat WGSExtract.bat scripts/zinstall_stage2windows.sh Uninstall_windows.bat || true  ;;
-  msys* | cygwin*)
-    \rm -f Install_ubuntu.sh Library.sh WGSExtract.sh scripts/zxterm_ubuntu.sh Uninstall_ubuntu.sh || true
-    \rm -f Install_macos.command Library.command WGSExtract.command Uninstall_macos.command || true
-    \rm -f Install_linux.sh Library_Linux.sh Terminal_Linux.sh WGSExtract_Linux.sh || true ;;
-esac
+    rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
+    rmx ./*_linux.sh scripts/*_linux.sh
+    rmx ./*.bat scripts/zinstall_stage2windows.sh  ;;
 
-# Call Library* to allow user to add reference genomes IF full, new install; not on upgrade or no change
-run_library=false     # As of 4.40, since have get_and_process built into missing_refgenome check; disabling this
-if "$run_library"; then
-  echo
-  echo 'Running the Library manager on a new or upgraded Reference Library.'
-  library_mngr="${WGSEFIN}/scripts/zlibrary_common.sh"
-  if [[ -e "$library_mngr" ]]; then
-    ${bashx} "$library_mngr" dummy
-  else
-    echo '*** ERROR cannot find the Reference Library scripts/zlibrary_common.sh file.'
-  fi
-fi
+  linux*)
+    # Only the linux releases have overlapping extensions and so need unique WGSExtract and Library file names
+    if [[ "$linux_type" == "micromamba" ]]; then
+      rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
+      for file in Library_linux.sh WGSExtract_linux.sh; do mvx $file ${file/_linux} ; done
+    else    # Our historic Ubuntu release (before we had the generic Linux release)
+      rmx ./*_linux.sh scripts/*_linux.sh
+      for file in Library_ubuntu.sh WGSExtract_ubuntu.sh; do mvx $file ${file/_ubuntu} ; done
+    fi
+    rmx ./*.bat scripts/zinstall_stage2windows.sh
+    rmx ./*command ;;
+
+  msys* | cygwin*)
+    rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
+    rmx ./*_linux.sh scripts/*_linux.sh
+    rmx ./*command scripts/*_macos.sh ;;
+esac
 
 # Return to the OS platform specific master installer that called this scrupt for any final word

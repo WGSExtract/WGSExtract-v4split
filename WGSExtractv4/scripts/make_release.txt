@@ -1,83 +1,111 @@
 Steps to make a release:
----------------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
 
 Prep for a new release; get and store cloud share links
-----------------------------------------------------------------------------------------------------------
-For EACH package planned on doing a new release for (installer, program, reflib, tools):
-(1) Check its respective package.json file for the correct NEW version and todays date.  Update as
-    needed; possibly bumping up the version # by one. Remember the version # stored there.
-(2) Duplicate the existing latest ZIP archive file in the cloud drive (OneDrive Pub) for the previous latest version
-    and rename it to the NEW release ZIP archive file name that will be created here shortly (new ver, new date).
-(3) Get the newly created ZIP archive file share URL from the file just duplicated above.
-    In the appropriate package.json, update the URL. Being careful to only take the "key" and paste it
-    into the existing template there. So now there is a new version number, date and URL in the package.json file.
-(4) When doing this for the installer package, only do it for the zip file in track you are testing.  Edit the new URL
-    into the installer.json file. Make_release.sh will only override it when making each track installer ZIP when
-    ALLTRACKS is selected.  Then, it overrides with the generic latest_installer.zip URL on MS Onedrive stored there.
-    So this URL stored in the scripts/installer.json file will make it into the latest_release.json for that track.
+--------------------------------------------------------------------------------
+For EACH package doing a new release for (installer, program, reflib, tools):
+(1) Update the package .json file with the NEW version and todays date or later.
+    Likely bumping up the version # by one. Remember the version # stored there.
 
-FOR THE INSTALLER PACKAGE ONLY (if updated; not if other package updated but installer is not updated)
-  (NOTE: make_release.sh makes a release.json that points to github.  And overrides the installer.json URL with the
-     generic WGSExtract-<track>_latest_installer.zip share URL on MS OneDrive.  This latest_installer.zip URL is
-     then stored in the latest_release.json file created and put in the MS Onedrive folder.  Only when the
-     latest_release.json file is copied to Github AND the new installer.zip for a track is overwritten over the
-     tracks latest_installer.zip that you then make a release available.
+(2) Duplicate the current ZIP archive file for the package in the cloud drive
+    (OneDrive Pub) and rename it to the NEW release ZIP archive file name that
+    will be created here shortly (new ver, new date). Add that file name to the
+    URL field in the .json file by prepending with "https://get.wgse.io/".
+    So now a new version number, date and URL in the package .json file.
 
-     So, to test, make your own local release.json file that points to a local latest_release.json file.  Copy
-     the MS Onedrive latest_release.json file to that test local location. This makes the new installer and
-     new latest_release.json available locally for testing before making available as a release. Only when you do
-     a make_release.sh installer alltracks will the correct latest_release.json files (for each track) be created.
-     If not making a release on a particular track, delete the new installer.zip for that track AND do not copy
-     that tracks latest_release.json file to github -- maybe delete it also for safety)
+(3) Get the newly created ZIP archive Onedrive file share URL from the file just
+    duplicated above.  In the https://get.wgse.io/ .httpaccess config file, add
+    the name for the new file and the share URL there.  Being careful to only
+    take the "key" from the share URL and paste it into an existing template
+    as used by other files there.
 
-(7) Edit dev/make_release.sh for any changes in the dev/ release folder (things to remove; things to keep)
-    If you discover something that the installer needs to handle, edit the scripts/zinstall_common.sh and maybe
-    scripts/zuninstall_common.sh to handle the change (e.g. remove any old files that will not get replaced,
-    renamed, etc in changed scripts)
-(8) Do an incremental backup of the development directory for safety
+(4) When doing this for the installer package, only do it for the zip file in
+    the track you are testing.  Still edit the new URL into the current
+    installer.json file. Make_release.sh will only override that URL when making
+    each track installer ZIP when ALLTRACKS is selected.
+
+  FOR THE INSTALLER PACKAGE ONLY (only if updated; not if other package updated)
+   (NOTE: make_release.sh makes a release.json that points to get.wgse.io. Which
+    overrides the installer.json URL with the generic URL in get.wgse.io of:
+        WGSExtract-<track>_latest_installer.zip .
+    This latest_installer.zip URL is then stored in the latest_release.json file
+    created and put in the MS Onedrive folder. Only when the latest_release.json
+    file is overwritten will that tracks latest_installer.zip on be available.
+
+    So, to test, make your own local release.json file that points to a local
+    latest_release.json file.  Copy the MS Onedrive latest_release.json file
+    to that test local location. This makes the new latest_release.json
+    available for testing whatever pacakge versions it points too. Only whe
+    you do a make_release.sh release will the correct latest_release.json
+    file (for that track) be created. If not making a new installer release
+    on a particular track, delete the new installer.zip for that track but use
+    the new track latest_release.json file)
+
+(5) Edit dev/make_release.sh for any changes in the dev/ release folder (things
+    to remove; things to keep).  If you discover something that the installer
+    needs to handle, edit the common files to handle the change:
+    scripts/zinstall_common.sh and scripts/zuninstall_common.sh
+    (e.g. remove any old files that will not get overwritten, renamed, etc)
+
+(6) Do an incremental backup of the development directory for safety
  
 Loop until satisfied:
-------------------------------------------------------------------------------------------------------------
-(1) Run ./make_release.sh all all (or subset as desired) on a MacOS-only in the dev/ folder
-(2) It will copy any newly created ZIP files that need to be updated to the MS Onedrive Public area (overwriting
-    the just-duplicated-and-renamed files made earlier). You should replace the existing files if
-    everything is done correctly. Thus not changing the already captured share URL's edited into the package.json
-    file(s) that were stored inside the newly created ZIP(s).
+--------------------------------------------------------------------------------
+(1) Run ./make_release.sh alltracks allpacks (or a subset as desired) on a MacOS
+    (only) in the dev/ folder
 
-(3) After unpacking the installer, copy in your local release.json file. Copy the latest_release.json file for the
-    track under test to the location pointed to in the new, local release.json file.
+(2) If, before the release date, it will copy any created ZIP file(s) that need
+    updated to the MS Onedrive Public area. By overwriting the just "duplicated
+    and renamed" placeholder files made earlier, the captured share URL edited
+    into the .htaccess file will not change. If you use "release", it will not
+    only copy the new installer but replace the latest_release files (installer
+    .zip and .json) and thus make the release available to everyone. If after
+    the release date, then nothing will be copied out of the DEV folder.
 
-    Now do your installation and testing using this private release.json to pick up the new packages from a private
-    latest_release.json. Note the local release.json file will get replaced if a new (different track) installer
-    is downloaded and overlaid. So you have to recopy local in that case.
+(3) If you have access to the Onedrive share folder, then as long as the local
+    release.json points to the dated (not latest) latest-release.json file on
+    the server (as redirected on get.wgse.io), then you can simply grab the
+    installer from the get.wgse.io/*installer.zip for the unreleased date and
+    version.
 
-(4) Verify the new packages and URLs work and that the installers do a fresh install AND update install (properly) on
-    EACH PLATFORM (OS, OS Version, CPU Arch)
+    Otherwise, if testing before making available there, unpack the
+    installer and edit release.json to point to a local latest-release.json
+    file. Then edit that local file with whatever URLs (including local
+    file://..... path) that point to your under test packages. This private
+    release.json will not get overwritten in an installer update UNLESS
+    the release-override.json file is in that installer. If so, simply
+    upack the installer and copy in your own release.json file over the
+    one there and remove any release-override.json file.
 
-*** do any regression testing on WGS Extract release itself; loop until satisfied. ***
+(4) Verify the new packages and URLs work and that the installers do a
+    proper fresh AND update install on EACH PLATFORM (OS, CPU Arch)
+
+*** do any regression testing on the WGS Extract program itself; loop
+    until satisfied. ***
 
 Once Satisfied:
 
 Make a release:
------------------------------------------------------------------------------------------------------------
-(1) Run ./make_release.sh again but this time with "installer alltracks". Delete any installer.zip files in tracks
-    you do not plan to make a release of.  Maybe delete the latest_release.json file for the track you will not
-    update as well.
-(2) Make a particular TRACK release by:
-    (a) copying the new installer for that track over its latest_installer.zip for that track,
-    (b) copying its new latest-release-<TRACK>.json file to the github repository for that track.
-(2) Notify TRACK testers of a new release in the Facebook group. Only ever distribute the Bitly short links to the
-    latest_installer.zip file that is static and does not change.  Anyone simply runs their installer to get the
-    new release.  New users get the new installer when they first download from the Bitly link.
+--------------------------------------------------------------------------------
+(1) Run ./make_release.sh but this time with "release" instead of "installer".
+    Delete any installer.zip files you do not plan to make a release of. You
+    have to run the installer .zip creation to get the updated
+    latest-release.json file. Even if not updating the installer.
 
-TBD  Sha256 and md5 checksums on the main release page when installers updated? When other packages updated? Put them
-    in the latest_release.json files with the updated URL's?  Catch 22 as you have to make them to get the signature.
-    Unlike the URL where you can put a dummy copy in to get the unchanging URL.
+(2) Notify TRACK testers of a new release in the Facebook group. Only ever
+    distribute the generic get.wgse.io/latest-installer.zip link that is
+    static and does not change.  Anyone simply runs their installer on an
+    existing installation to get the new release.  New users get the new
+    installer when they first download from the website.
+
+TBD Update sha256 and md5 checksums on the main release page when the installer
+    is updated? Put other package chechsums there also? Make the installer
+    check the cheksums after downloading a package version?
 
 
------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
 Background details on the new release and version control system in v4:
------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
 (Make sure any links in the dev folder are hardlinks to directories. That is, junctions in windows terminology. NTFS
  volumes mounted to MacOS only follow junctions. MacOS bom creation will fail if symbolic. In windows cmd.exe:
  "mklink /j link_name target_path" to make a junction; "dir" to tell you which type of link is used; Windows explorer
@@ -137,13 +165,7 @@ There are six versioned packages (four for everyone; two for just windows):
   latest-release-Dev.json          release      -               One for each track; generated in make_release and
                                                                 uploaded when appropriate to Github.
 
-  make_release.sh / .txt           program (but deleted)        Stores Base URL for online latest-release json
-                                                                    location (github) for each track. Used to create
-                                                                    the release.json file for each track installer.
-                                                                Stores 3 track Installer.json URLs that are edited into
-                                                                    each installer JSON ZIP archive (on release only).
-                                                                    Note: Installer.json must still have a good version
-                                                                    number and date.
+  make_release.sh / .txt           program (but deleted)        Used to create the packages and JSONs.
 
   cygwin64/make_cygwin64.sh         cygwin64                    Stores the URL and version for the new cygwin64
                                                                     release and creates the cygwin64.json file. This
