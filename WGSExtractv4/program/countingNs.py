@@ -45,16 +45,16 @@ seqLN = 0       # Length of Sequence from DICT entry (to determine bucket size)
 seqBPcnt = 0    # Current base-pair count into sequence (for determining bucket boundary)
 
 seqNregs = 0    # Count of N regions in sequence (may be zero)
-seqNcnt = 0     # Count of N values in sequence; will be less than seqBPcnt and possibly zero
+seqNcnt  = 0     # Count of N values in sequence; will be less than seqBPcnt and possibly zero
 seqNmean = 0    # Current running mean length of each N region (Nregs > 0)
-seqNM2 = 0      # For Welford Online Algorithm (one pass std dev calc)
+seqNM2   = 0      # For Welford Online Algorithm (one pass std dev calc)
 smlNregs = 0    # Separately counting and not tallying small N regions (< 10)
 
 # Per Bucket
-buckNcnt = 0    # Count of Ns in open Bucket
+buckNcnt  = 0    # Count of Ns in open Bucket
 buckBPcnt = 0   # Count of bp's in open Bucket
-bucksize = 0    # Size of bucket in base-pairs for current sequence (NUM_BUCKETS buckets per sequence)
-buckets = []    # List of a thousan buckets. Each entry is round of nat log of number of N's in bucket
+bucksize  = 0    # Size of bucket in base-pairs for current sequence (NUM_BUCKETS buckets per sequence)
+buckets   = []    # List of a thousan buckets. Each entry is round of nat log of number of N's in bucket
 
 # Per run of N's
 inNrun = False  # In a run of N's; set when N at end of last line read (open Nrun at line boundary)
@@ -92,7 +92,7 @@ def closeSeq():
               file=sys.stderr, flush=True)
 
     if inNrun:  # Finish open N region at tail of sequence
-        closeNrun()
+        closeNrun(0)
 
     if buckBPcnt:
         closeBucket()       # Always a bucket open; so close the last one still open
@@ -163,7 +163,7 @@ def closeBucket():
     buckBPcnt = 0
 
 
-def closeNrun():
+def closeNrun(trailing):
     """
     Close out (possibly) open Nrun (either end of Nrun or end of Sequence with open Nrun)
     """
@@ -183,7 +183,7 @@ def closeNrun():
         delta2 = Nruncnt - seqNmean
         seqNM2 += delta * delta2
 
-        start = seqBPcnt - Nruncnt
+        start = seqBPcnt - Nruncnt - trailing
         print(f'{seqSN}\t{seqNregs}\t{start:,}\t{Nruncnt:,}', file=rf)
     else:
         smlNregs += 1
@@ -192,7 +192,7 @@ def closeNrun():
     Nruncnt = 0
 
 
-def processNrun(Nrunlen, keep_open):
+def processNrun(Nrunlen, keep_open, trailing):
     """
     Process a run of N's from a sequence line; 1 to line length in size. If keep_open True, then this is not the end
     of a run; just an intermediate.
@@ -204,7 +204,7 @@ def processNrun(Nrunlen, keep_open):
     inNrun = keep_open
 
     if not inNrun:
-        closeNrun()
+        closeNrun(trailing)
 
 
 def processSeq(linebp):
@@ -221,19 +221,19 @@ def processSeq(linebp):
     """
     global inNrun, seqNcnt, seqBPcnt, buckBPcnt
 
-    seqBPcnt += len(linebp)
-    buckBPcnt += len(linebp)
-
     # If in Nrun but first base-pair is not an N, then close out the previous open Nrun
     if inNrun and linebp and linebp[0] != 'N':
-        closeNrun()
+        closeNrun(0)
+
+    seqBPcnt += len(linebp)
+    buckBPcnt += len(linebp)
 
     # Simply quickly finds all runs of N in line.  Does not say where they occur. May butt against the end(s).
     Nruns = re.findall(r'N+', linebp)
 
     while len(Nruns) > 0:
         keep_open = len(Nruns) == 1 and linebp[-1] == 'N'     # If last Nrun and line ends in N then keep open
-        processNrun(len(Nruns[0]), keep_open)
+        processNrun(len(Nruns[0]), keep_open, len(linebp)-len(Nruns[0]))
         del Nruns[0]
 
 

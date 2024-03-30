@@ -10,6 +10,7 @@
 #
 
 #---------- Script called by OS dependent wrapper; Shell independent (POSIX) code till verify BASH --------------------
+[[ ":$PATH:" != *":/usr/bin:"* ]] && PATH="/usr/bin:${PATH}" && export PATH     # Cygwin starts with no environment
 
 cursh="$(ps -p$$ | tail -1 | grep -o 'bash')"   # Get shell from process stats; determine if BASH (best solution)
 
@@ -21,8 +22,6 @@ if (( $# != 1 )) || (return 0 2>/dev/null) || [ "$cursh" != "bash" ]; then
 fi
 
 #---------------------------------- Setup common environment ------------------------------------------------------
-
-[[ ":$PATH:" != *":/usr/bin:"* ]] && PATH="/usr/bin:${PATH}" && export PATH     # Cygwin starts with no environment
 
 if [[ -z $wgse_FP ]] ; then
   # Find the installation directory

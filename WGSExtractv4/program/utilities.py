@@ -40,7 +40,7 @@ def wgse_message(etype, title, bodyx, body):
         ptbody = tbody.replace("\n\n", "\n")
     else:
         ttitle = title
-        tbody = body + ' (no lang yet)'
+        tbody = body + ' (no language set yet)'
         ptbody = body
 
     if wgse.gui or wgse.DEBUG_MODE:
@@ -127,7 +127,8 @@ def check_exists(file_oFN, error_mesg):
 
     exists = os.path.exists(file_oFN)
     if not exists:
-        wgse_message('error', 'errNoFileExists', True, wgse.lang.i18n[error_mesg].replace("{{FILE}}", file_oFN))
+        wgse_message('error', 'errNoFileExists',
+                     True, wgse.lang.i18n[error_mesg].replace("{{FILE}}", file_oFN))
     return exists
 
 

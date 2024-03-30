@@ -479,16 +479,16 @@ def init(interactive=False):
     #
     # OS / current host platform Specific values
     #
-    plat = platform.uname()  # Collection of values: system OS type, OS version, machine type, possibly processor
-    os_plat = plat.system   # Windows, Darwin, Linux, ...
-    os_arch = plat.machine  # arm64, x86_64, AMD64, etc
+    plat = platform.uname()     # Collection of values: system OS type, OS version, machine type, possibly processor
+    os_plat = plat.system       # Windows, Darwin, Linux, ...
+    os_arch = plat.machine      # arm64, x86_64, AMD64, etc
     os_slash, os_batch_FS = ('\\', '.bat') if os_plat == "Windows" else ('/', '.sh')
-    os_pid = os.getpid()  # Will use to create a unique area in the Temp directory for our run
+    os_pid = os.getpid()        # Will use to create a unique area in the Temp directory for our run
 
     os_threads = psutil.cpu_count()  # For parallelizing commands that can use multiple processors
 
     if os_plat == "Darwin" and os_arch == 'arm64':
-        # cpu_count always returns total cores. But Apple M1 has Performance and Efficiency cores. Do not want to
+        # cpu_count always returns total cores. But Apple M* has Performance and Efficiency cores. Do not want to
         #  parallize onto Efficiency cores. (Samtools sends OS into thrashing mode on Efficiency cores)
         perfcpus = simple_command(['sysctl', '-n', 'hw.perflevel0.logicalcpu'])
         if perfcpus and perfcpus.isdigit() and int(perfcpus) < os_threads:
@@ -511,11 +511,11 @@ def init(interactive=False):
 
     # Users home directory for settings (Unix hidden style with dot (.))
     User_oFP = os.path.expanduser("~")
-    if User_oFP[-1] != os_slash:  # In case returns as root (/) or (C:\\)
-        User_oFP += os_slash  # Assure trailing os_slash
-    debugset_oFN  = f'{User_oFP}.wgsedebug'   # No content; just existence of file turns on debugging
-    wslbwaset_oFN = f'{User_oFP}.wgsewslbwa'  # No content; just existence turns on WSL BWA patch on Win10 systems
-    wgseset_oFN   = f'{User_oFP}.wgsextract'  # General settings save / restore
+    if User_oFP[-1] != os_slash:                # In case returns as root (/) or (C:\\)
+        User_oFP += os_slash                    # Assure trailing os_slash
+    debugset_oFN  = f'{User_oFP}.wgsedebug'     # No content; just existence of file turns on debugging
+    wslbwaset_oFN = f'{User_oFP}.wgsewslbwa'    # No content; just existence turns on WSL BWA patch on Win10 systems
+    wgseset_oFN   = f'{User_oFP}.wgsextract'    # General settings save / restore
 
     # Start global debug messages if requested (utilities.py); start after TemporaryFiles so it can clean directory
     if os.path.exists(debugset_oFN) and os.path.isfile(debugset_oFN):
@@ -561,8 +561,8 @@ def init(interactive=False):
     install_FP  = prog_FP.split('program')[0]  # Has trailing os_slash
     install_oFP = prog_oFP.split('program')[0]
 
-    tempfiles_oFN = f'{install_FP}temp/'        # Default installation location
-    reflib_oFN = f'{install_FP}reference/'      # Default installation location
+    tempfiles_FN = f'{install_FP}temp/'        # Default installation location
+    reflib_FN = f'{install_FP}reference/'      # Default installation location
     # Microarray templates now in reflib and set after initializing reference library; in case was moved in settings
 
     load_program_version()  # Create program version string and get user manual URL from json files (needs install_oFP)
@@ -590,8 +590,13 @@ def init(interactive=False):
         # Else we ignore the preinstalled version as not being one of the two we need
         DEBUG(f'Java preinstalled Version: {java17_version}{java8_version}')    # Only one if any will be set
 
+    # Distinguish Windows bioinformatic tool support via existence of our install folders
+    os_wintype = "cygwin64" if os.path.exists(f'{install_oFP}cygwin64') else \
+                 "msys2"    if os.path.exists(f'{install_oFP}msys2'   ) else \
+                 "unknown"
+
     # Set all the OS platform specific path / program names; see file variable naming spec at end; 'x' is executable
-    if os_plat == "Windows":  # .exe extension works in .sh and requried in .bat commands for Windows
+    if os_plat == "Windows" and os_wintype == "cygwin64":
         python3_FP   = f'{install_FP}python/'
         python3x_qFN = f'"{python3_FP}python.exe"'
 
@@ -600,19 +605,19 @@ def init(interactive=False):
         samtools_oFP = f'{install_oFP}cygwin64\\usr\\local\\bin\\'
         samtools_FP  = f'{install_FP}cygwin64/usr/local/bin/'
 
-        bashx_oFN = f'{cygwin64_oFP}bash.exe'       # Exception, native-OS and no quote
-        headx_qFN = f'"{cygwin64_FP}head.exe"'
-        tailx_qFN = f'"{cygwin64_FP}tail.exe"'
-        awkx_qFN  = f'"{cygwin64_FP}gawk.exe"'
-        grepx_qFN = f'"{cygwin64_FP}grep.exe"'
-        sortx_qFN = f'"{cygwin64_FP}sort.exe"'      # Only in hg39tohg19 liftover module
-        catx_qFN  = f'"{cygwin64_FP}cat.exe"'       # Only in hg39tohg19 liftover module
-        zcatx_qFN = f'"{cygwin64_FP}zcat.exe"'
-        wcx_qFN   = f'"{cygwin64_FP}wc.exe"'
-        sedx_qFN  = f'"{cygwin64_FP}sed.exe"'       # Only in microarray
-        zipx_qFN  = f'"{cygwin64_FP}zip.exe"'       # Only in microarray
+        bashx_oFN  = f'{cygwin64_oFP}bash.exe'       # Exception, native-OS and no quote
+        headx_qFN  = f'"{cygwin64_FP}head.exe"'
+        tailx_qFN  = f'"{cygwin64_FP}tail.exe"'
+        awkx_qFN   = f'"{cygwin64_FP}gawk.exe"'
+        grepx_qFN  = f'"{cygwin64_FP}grep.exe"'
+        sortx_qFN  = f'"{cygwin64_FP}sort.exe"'      # Only in hg39tohg19 liftover module
+        catx_qFN   = f'"{cygwin64_FP}cat.exe"'       # Only in hg39tohg19 liftover module
+        zcatx_qFN  = f'"{cygwin64_FP}zcat.exe"'
+        wcx_qFN    = f'"{cygwin64_FP}wc.exe"'
+        sedx_qFN   = f'"{cygwin64_FP}sed.exe"'       # Only in microarray
+        zipx_qFN   = f'"{cygwin64_FP}zip.exe"'       # Only in microarray
         unzipx_qFN = f'"{cygwin64_FP}unzip.exe"'     # Only in microarray
-        mv_qFN    = f'"{cygwin64_FP}mv.exe"'
+        mv_qFN     = f'"{cygwin64_FP}mv.exe"'
 
         samtoolsx_qFN = f'"{samtools_FP}samtools.exe"'
         bcftoolsx_qFN = f'"{samtools_FP}bcftools.exe"'
@@ -628,10 +633,58 @@ def init(interactive=False):
         if not java8x_FN and is_command_available(jre8, "-version", True):
             java8x_FN = jre8
             java8_version = cp_version
+
         jre17 = f'{install_FP}jre17/bin/java'   # If Win10 installer had to install, then local to WGSE
         if not java17x_FN and is_command_available(jre17, "--version", True):
             java17x_FN = jre17
             java17_version = cp_version
+
+    elif os_plat == "Windows" and os_wintype == "msys2":
+        python3_FP   = f'{install_FP}/msys2/ucrt64/bin/'
+        python3x_qFN = f'"{python3_FP}python.exe"'
+
+        msys2_oFP    = f'{install_oFP}msys2\\usr\\bin\\'
+        msys2_FP     = f'{install_FP}msys2/usr/bin/'
+        samtools_oFP = f'{install_oFP}msys2\\ucrt64\\bin\\'
+        samtools_FP  = f'{install_FP}msys2/ucrt64/bin/'
+
+        bashx_oFN  = f'{msys2_oFP}bash.exe'    # Exception, native-OS and no quote
+        headx_qFN  = f'"{msys2_FP}head.exe"'
+        tailx_qFN  = f'"{msys2_FP}tail.exe"'
+        awkx_qFN   = f'"{msys2_FP}gawk.exe"'
+        grepx_qFN  = f'"{msys2_FP}grep.exe"'
+        sortx_qFN  = f'"{msys2_FP}sort.exe"'   # Only in hg39tohg19 liftover module
+        catx_qFN   = f'"{msys2_FP}cat.exe"'    # Only in hg39tohg19 liftover module
+        zcatx_qFN  = f'"{msys2_FP}zcat.exe"'
+        wcx_qFN    = f'"{msys2_FP}wc.exe"'
+        sedx_qFN   = f'"{msys2_FP}sed.exe"'    # Only in microarray
+        zipx_qFN   = f'"{msys2_FP}zip.exe"'    # Only in microarray
+        unzipx_qFN = f'"{msys2_FP}unzip.exe"'  # Only in microarray
+        mv_qFN     = f'"{msys2_FP}mv.exe"'
+
+        samtoolsx_qFN = f'"{samtools_FP}samtools.exe"'
+        bcftoolsx_qFN = f'"{samtools_FP}bcftools.exe"'
+        tabixx_qFN    = f'"{samtools_FP}tabix.exe"'
+        bgzipx_qFN    = f'"{samtools_FP}bgzip.exe"'  # Only in export_unmapped_reads
+        bwax_qFN      = f'"{samtools_FP}bwa.exe"'
+        bwamem2x_qFN  = f'"{samtools_FP}bwamem2.exe"'
+        minimap2x_qFN = f'"{samtools_FP}minimap2.exe"'
+        fastpx_qFN    = f'"{samtools_FP}fastp.exe"'
+        fastqcx_qFN   = f'"{install_FP}FastQC/FastQC.jar"'
+
+        jre8 = f'{install_FP}jre8/bin/java'  # If Win10 installer had to install, then local to WGSE
+        if not java8x_FN and is_command_available(jre8, "-version", True):
+            java8x_FN = jre8
+            java8_version = cp_version
+
+        jre17 = f'{install_FP}jre17/bin/java'  # If Win10 installer had to install, then local to WGSE
+        if not java17x_FN and is_command_available(jre17, "--version", True):
+            java17x_FN = jre17
+            java17_version = cp_version
+
+    elif os_plat == "Windows":
+        DEBUG(f'*** ERROR: Cannot determine windows install type (cygwin64 nor msys2)')
+        exit()
 
     elif os_plat == "Darwin":  # Apple MacOS
         python3_FP    = '/usr/local/bin/'
@@ -640,19 +693,19 @@ def init(interactive=False):
         samtools_oFP  = '/opt/local/bin/'
         samtools_FP   = '/opt/local/bin/'
 
-        bashx_oFN = '/opt/local/bin/bash'       # default MacOS Bash is v3 and too old
-        headx_qFN = '"/usr/bin/head"'
-        tailx_qFN = '"/usr/bin/tail"'
-        awkx_qFN  = '"/usr/bin/awk"'
-        grepx_qFN = '"/usr/bin/grep"'
-        sortx_qFN = '"/usr/bin/sort"'
-        catx_qFN  = '"/bin/cat"'
-        zcatx_qFN = '"/bin/zcat"'
-        wcx_qFN   = '"/bin/wc"'
-        sedx_qFN  = '"sed"'
-        zipx_qFN  = '"zip"'
+        bashx_oFN  = '/opt/local/bin/bash'       # default MacOS Bash is v3 and too old
+        headx_qFN  = '"/usr/bin/head"'
+        tailx_qFN  = '"/usr/bin/tail"'
+        awkx_qFN   = '"/usr/bin/awk"'
+        grepx_qFN  = '"/usr/bin/grep"'
+        sortx_qFN  = '"/usr/bin/sort"'
+        catx_qFN   = '"/bin/cat"'
+        zcatx_qFN  = '"/bin/zcat"'
+        wcx_qFN    = '"/bin/wc"'
+        sedx_qFN   = '"sed"'
+        zipx_qFN   = '"zip"'
         unzipx_qFN = '"unzip"'
-        mv_qFN    = '"mv"'
+        mv_qFN     = '"mv"'
 
         samtoolsx_qFN = f'"{samtools_FP}samtools"'
         bcftoolsx_qFN = f'"{samtools_FP}bcftools"'
@@ -660,8 +713,8 @@ def init(interactive=False):
         bgzipx_qFN    = f'"{samtools_FP}bgzip"'  # Only used in export_unmapped_reads at the current time
         bwax_qFN      = f'"{samtools_FP}bwa"'
         bwamem2x_qFN  = f'"{samtools_FP}bwamem2"'
-        #minimap2x_qFN  = f'"{samtools_FP}minimap2"'
-        #fastpx_qFN   = f'"{samtools_FP}fastp"'         # Make sure to enable in fastp button as well
+        # minimap2x_qFN  = f'"{samtools_FP}minimap2"'
+        # fastpx_qFN   = f'"{samtools_FP}fastp"'         # Make sure to enable in fastp button as well
         fastqcx_qFN = f'"{install_FP}FastQC/FastQC.jar"'
 
         jre8 = f'/Library/Java/JavaVirtualMachines/zulu-8.jre/Contents/Home/bin/java'
@@ -685,19 +738,19 @@ def init(interactive=False):
         samtools_oFP  = ''
         samtools_FP   = ''
 
-        bashx_oFN = '/bin/bash'
-        headx_qFN = '"head"'
-        tailx_qFN = '"tail"'
-        awkx_qFN  = '"awk"'
-        grepx_qFN = '"grep"'
-        sortx_qFN = '"sort"'
-        catx_qFN  = '"cat"'
-        zcatx_qFN = '"zcat"'
+        bashx_oFN  = '/bin/bash'
+        headx_qFN  = '"head"'
+        tailx_qFN  = '"tail"'
+        awkx_qFN   = '"awk"'
+        grepx_qFN  = '"grep"'
+        sortx_qFN  = '"sort"'
+        catx_qFN   = '"cat"'
+        zcatx_qFN  = '"zcat"'
         wcx_qFN    = '"wc"'
-        sedx_qFN  = '"sed"'
-        zipx_qFN  = '"zip"'
+        sedx_qFN   = '"sed"'
+        zipx_qFN   = '"zip"'
         unzipx_qFN = '"unzip"'
-        mv_qFN    = '"mv"'
+        mv_qFN     = '"mv"'
 
         samtoolsx_qFN = '"samtools"'
         bcftoolsx_qFN = '"bcftools"'
@@ -705,14 +758,15 @@ def init(interactive=False):
         bgzipx_qFN    = '"bgzip"'
         bwax_qFN      = '"bwa"'
         bwamem2x_qFN  = '"bwamem2"'
-        minimap2x_qFN  = '"minimap2"'
+        minimap2x_qFN = '"minimap2"'
         fastpx_qFN    = '"fastp"'
-        fastqcx_qFN = f'"{install_FP}FastQC/FastQC.jar"'
+        fastqcx_qFN   = f'"{install_FP}FastQC/FastQC.jar"'
 
         jre8 = f'/usr/lib/jvm/java-8-openjdk-amd64/bin/java'
         if not java8x_FN and is_command_available(jre8, "-version", True):
             java8x_FN = jre8
             java8_version = cp_version
+
         if not java17x_FN:
             import glob
             jvms = glob.glob(f'/usr/lib/jvm/java-[12]?-openjdk-amd64')
@@ -725,6 +779,7 @@ def init(interactive=False):
     if is_command_available(unquote(python3x_qFN), "--version", True):
         python_version = cp_version
         DEBUG(f'Python Version: {python_version}')
+
     if is_command_available(unquote(samtoolsx_qFN), "--version", True):
         samtools_version = cp_version
         DEBUG(f'Samtools Version: {samtools_version}')
@@ -736,6 +791,7 @@ def init(interactive=False):
         DEBUG(f'Java 8 version: {java8_version}')
     else:
         DEBUG(f'*** ERROR: No Java 8 installation found')
+
     if java17x_FN:
         # java17args = f'-Xmx2g --module-path={jartools_FP} -jar'
         java17args = f'-Xmx1500m -jar'        # Not sophisticated enough yet to have modules in jartools
@@ -758,10 +814,10 @@ def init(interactive=False):
     # lang.read_language_setting(langset_oFN)  # Try stored lang setting; otherwise ask user if missing / error
 
     # Start Temporary Files subsystem (utilities.py) with default location
-    tempf = TemporaryFiles(tempfiles_oFN, gui)  # Initiate TemporaryFiles @ default, do clean of directory
+    tempf = TemporaryFiles(tempfiles_FN, gui)  # Initiate TemporaryFiles @ default, do clean of directory
 
     # Start Reference Library subsystem (referencelibrary.py) with default location
-    reflib = ReferenceLibrary(reflib_oFN)  # Initiate ReferenceLibrary @ default location
+    reflib = ReferenceLibrary(reflib_FN)  # Initiate ReferenceLibrary @ default location
 
     # Start Output Directory subsystem (utilities.py) with none (no default).
     outdir = OutputDirectory()      # No default value

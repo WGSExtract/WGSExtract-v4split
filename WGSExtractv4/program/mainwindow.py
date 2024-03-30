@@ -18,6 +18,7 @@
 import os.path      # os.path.isdir, .exists
 import time         # time.ctime() for results window
 import webbrowser   # webbrowser.opennew()
+
 # noinspection PyUnresolvedReferences
 try:
     import multiqc      # multiqc.run() used only on FastQC output when paired FASTQs to merge into single report
@@ -1194,7 +1195,7 @@ def button_align_BAM(inRealign=False):
         # progress = f'"{universalOS(progress, True)}"'   # Change to WSL format
     else:
         bwa = wgse.bwax_qFN
-        rg = '"@RG\\tID:1\\tSM:WGSE\\tLB:lb"'
+        rg = '\"@RG\\tID:1\\tSM:WGSE\\tLB:lb\"'           # Miqui escaped outer double quotes for msys cmd.exe use
 
     bgzip = wgse.bgzipx_qFN
     # python = wgse.python3x_qFN

@@ -17,22 +17,23 @@
 # sourcing zcommon below will likely override these values passed in
 cpu_arch="$1"
 osver="$2"
-linux_type="$3"
 
 # We purposely pass in some parameters that we could easily figure out; just to keep user from running by accident
 if (( $# != 3 )) ; then
-  printf "Usage: %s arch maj.min linux_type\n" "${BASH_SOURCE[0]##*/}"
+  printf "Usage: %s arch maj.min\n" "${BASH_SOURCE[0]##*/}"
   printf "  arch is either arm64 or x86_64.  maj.min is the major & minor OS release version.\n"
-  printf "  linux_type is micromamba if non-Ubuntu Linux until we deprecate the Ubuntu installer.\n"
   printf "This should only be called internally from a WGSE OS-specific install script.\n"
   (return 0 2>/dev/null) && return 1 || exit 1
 fi
+
+[ -d micromamba ] && linux_type="micromamba" || linux_type="ubuntu"
+# Note: not needed with cygwin64/msys2 because the OSTYPE indicates that properly.
 
 if ! declare -f _perform_rmx > /dev/null ; then
   # Common environment setup for scripts here; sets some variables used later so we declare first so shellcheck knows set
   declare cpu_arch osver replace upgrade reflibdir bashx process_refgenomes
   declare -i fail success
-  declare -f rmrx rmx mvx cdx  > /dev/null
+  declare -f rmrx rmx mvx cdx install_or_upgrade > /dev/null
   source scripts/zcommon.sh "$wgse_FP"            || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
 fi
 
@@ -40,57 +41,65 @@ fi
 # Setup Python libraries we need (universal except for way to invoke pip)
 # On MacOS, we are finding some cases where PIP uses the wrong arch; so have to explicitely set to override
 
-echo
-# '======================================================================================================'
-echo "*** Installing or Upgrading the Python 3.x libraries on ${OSTYPE}:$1"
-echo '    ... see the file temp/pip_install.log for details'
+pip_install() {
+  # Setup as a function now so can more easily bypass when not needed
 
-# List of modules / packages / libraries to install and use in Python
-libs=( Pillow pyliftover pyscreenshot openpyxl pandas psutil multiqc wakepy )
-# bio (brings biopython, numpy, requests urllib3), pyfaidx, pysocks, pySam (python v2 only), elevate
-# note: tkinter must be installed at an OS package level and not via PIP here
+  echo
+  # '======================================================================================================'
+  echo "*** Installing or Upgrading the Python 3.x libraries on ${OSTYPE}:$1"
+  echo '    ... see the file temp/pip_install.log for details'
 
-# Any command line options needed ; setup pip command for the particular OS / Architecture
-opts=( --no-warn-script-location )
+  # List of modules / packages / libraries to install and use in Python
+  libs=( Pillow pyliftover pyscreenshot openpyxl pandas psutil multiqc wakepy )
+  # bio (brings biopython, numpy, requests urllib3), pyfaidx, pysocks, pySam (python v2 only), elevate
+  # note: tkinter must be installed at an OS package level and not via PIP here
 
-case "${OSTYPE}:${cpu_arch}:${osver}" in    # MacOS passes arch as first arg; maj/min version as 2nd; Ubuntu maj as first
-  darwin*:arm64*)           pip=( arch -arm64  /usr/local/bin/pip3 )
-                              libs+=( tkmacosx )  ;;  # MacOS extra package for tkinter colored buttons
-  darwin*:x86_64*)          pip=( arch -x86_64 /usr/local/bin/pip3 )
-                              libs+=( tkmacosx )  ;;
-  linux*:x86_64:18*)        pip=( sudo -H python3 -m pip )      # 18.x Ubuntu pip errors; cannot use sudox function call
-                              opts=()  ;;                       # no-warn... not recognized in 18.x Ubuntu pip
-  linux*:x86_64:20* | \
-  linux*:x86_64:22*)        pip=( pip3 )  ;;
-  linux*:x86_64:micromamba) pip=( pip3 )        # Make sure to save cache files within micromamba environment directory
-                              # shellcheck disable=SC2206
-                              opts+=( --cache-dir "${wgse_FP}/micromamba/cache/pip" $VERBOSE )  ;;
-  msys*:x86_64* | \
-  cygwin*:x86_64:*)         pip=( python/python.exe -m pip )  ;;  #  pip3 requires python/, python/scripts be on PATH
-  *)  echo "*** Error: unknown OS:ARCH:VER combination of ${OSTYPE}:${cpu_arch}:${osver}"
-      (return 0 2>/dev/null) && return 1 || exit 1  ;;
-esac
+  # Any command line options needed ; setup pip command for the particular OS / Architecture
+  opts=( --no-warn-script-location )
 
-# Make sure temp/ folder and pip_install.log file are there and ready (permission issues on cygwin64 again)
-[ ! -e temp ]  &&  mkdir temp  &&  chmod 777 temp
-piplog="./temp/pip_install.log"  &&  touch "$piplog"  &&  chmod 664 "$piplog"
+  case "${OSTYPE}:${cpu_arch}:${osver}" in    # MacOS passes arch as first arg; maj/min version as 2nd; Ubuntu maj as first
+    darwin*:arm64*)           pip=( arch -arm64  /usr/local/bin/pip3 )
+                                libs+=( tkmacosx )  ;;  # MacOS extra package for tkinter colored buttons
+    darwin*:x86_64*)          pip=( arch -x86_64 /usr/local/bin/pip3 )
+                                libs+=( tkmacosx )  ;;
+    linux*:x86_64:18*)        pip=( sudo -H python3 -m pip )      # 18.x Ubuntu pip errors; cannot use sudox function call
+                                opts=()  ;;                       # no-warn... not recognized in 18.x Ubuntu pip
+    linux*:x86_64:20* | \
+    linux*:x86_64:22*)        pip=( pip3 )  ;;
+    linux*:x86_64:micromamba) pip=( pip3 )        # Make sure to save cache files within micromamba environment directory
+                                # shellcheck disable=SC2206
+                                opts+=( --cache-dir "${wgse_FP}/micromamba/cache/pip" $VERBOSE )  ;;
+    msys*:x86_64:* )          pip=( msys2/ucrt64/bin/python -m pip ) ;;   # In bioinfo folder; not on main path
+    cygwin*:x86_64:*)         pip=( python/python.exe -m pip )  ;;  #  pip3 requires python/, python/scripts be on PATH
+    *)  echo "*** Error: unknown OS:ARCH:VER combination of ${OSTYPE}:${cpu_arch}:${osver}"
+        (return 0 2>/dev/null) && return 1 || exit 1  ;;
+  esac
 
-# We use GREP to remove the common success strings on the many packages and dependencies.  Slims down the output.
-# Note: BRE as cannot get ERE / PRE in all platforms (most notably MacOS without MacPorts version)
-strip='^Requirement already satisfied\|^Collecting\|Obtaining\|Preparing\|Running\|Downloading\|Installing\|Getting'
-strip+='\|Using legacy\|Using cached\|Building\|Created\|Stored\|Successfully built\|━━━━\|-----'
+  # Make sure temp/ folder and pip_install.log file are there and ready (permission issues on cygwin64 again)
+  [ ! -e temp ]  &&  mkdir temp  &&  chmod 777 temp
+  piplog="./temp/pip_install.log"  &&  touch "$piplog"  &&  chmod 664 "$piplog"
 
-# Start by updating PIP if needed (cannot use single array or string)
-"${pip[@]}" install --upgrade pip "${opts[@]}" | tee -a "$piplog" | grep -v "$strip"
+  # We use GREP to remove the common success strings on the many packages and dependencies.  Slims down the output.
+  # Note: BRE as cannot get ERE / PRE in all platforms (most notably MacOS without MacPorts version)
+  strip='^Requirement already satisfied\|^Collecting\|Obtaining\|Preparing\|Running\|Downloading\|Installing\|Getting'
+  strip+='\|Using legacy\|Using cached\|Building\|Created\|Stored\|Successfully built\|━━━━\|-----'
 
-# Now process list of modules / packages / libraries
-"${pip[@]}" install "${libs[@]}"  "${opts[@]}" | tee -a "$piplog" | grep -v "$strip"
+  # Start by updating PIP if needed (cannot use single array or string)
+  "${pip[@]}" install --upgrade pip "${opts[@]}" | tee -a "$piplog" | grep -v "$strip"
 
-# Todo MultiQC has bug with Windows release; cannot run from different disk than files it operates on
-#   so need to patch the python code in the library to get around / enable.
-#   See https://gitter.im/ewels/MultiQC?at=622591f9ddcba117a20d53d4
+  # Now process list of modules / packages / libraries
+  "${pip[@]}" install "${libs[@]}"  "${opts[@]}" | tee -a "$piplog" | grep -v "$strip"
 
-echo '    ... finished upgrading the Python 3.x libraries'
+  # Todo MultiQC has bug with Windows release; cannot run from different disk than files it operates on
+  #   so need to patch the python code in the library to get around / enable.
+  #   See https://gitter.im/ewels/MultiQC?at=622591f9ddcba117a20d53d4
+
+  echo '    ... finished upgrading the Python 3.x libraries'
+}
+
+if [[ ! $OSTYPE =~ "msys" ]] ; then
+  pip_install "$1"
+fi
 
 
 # ----------------------------------- WGSExtract Package Installs / Upgrades -------------------------------------
@@ -118,7 +127,6 @@ install_or_upgrade tools "false"
 install_or_upgrade program "false"
 # $replace && ! $upgrade && run_library=true
 # replace, upgrade and run_library are our special pseudo-boolean types. See note in zcommon.sh
-
 
 rmx latest.json    # Now retained between calls to install_or_upgrade as a common file between packages
 
@@ -251,7 +259,7 @@ case $OSTYPE in
     rmx ./*.bat scripts/zinstall_stage2windows.sh  ;;
 
   linux*)
-    # Only the linux releases have overlapping extensions and so need unique WGSExtract and Library file names
+    # Only the linux releases have overlapping extensions and so need WGSExtract and Library files renamed
     if [[ "$linux_type" == "micromamba" ]]; then
       rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
       for file in Library_linux.sh WGSExtract_linux.sh; do mvx $file ${file/_linux} ; done
@@ -262,7 +270,15 @@ case $OSTYPE in
     rmx ./*.bat scripts/zinstall_stage2windows.sh
     rmx ./*command ;;
 
-  msys* | cygwin*)
+  msys*)
+    # rmrx cygwin64 python
+    rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
+    rmx ./*_linux.sh scripts/*_linux.sh
+    rmx ./*command scripts/*_macos.sh ;;
+
+  cygwin*)
+    # Leave msys installer in case user wants to switch
+    # rmrx msys2
     rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
     rmx ./*_linux.sh scripts/*_linux.sh
     rmx ./*command scripts/*_macos.sh ;;

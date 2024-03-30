@@ -95,48 +95,52 @@ if [[ -d $reflibdir ]] && $remove_wgse ; then
   fi
 fi
 
-# Todo check if Temp moved and delete it
+# Todo check if Temp moved and delete it from the moved location
 
-echo
-echo '================================================================================'
-echo '(Almost) Finished uninstalling WGS Extract and its programs. '
-echo
-echo 'If you specified a Temp directory outside the WGS Extract  install  folder,  you'
-echo 'will need to remove that folder.  The WGS Extract program folder will not delete'
-echo '(if requested) until you hit a key and close this window. Due to race conditions'
-echo 'there may be a few files and the main folder left. Delete them yourself.'
+if ! $remove_wgse ; then
+  readq 'Press any key to close this window (maybe scroll up to review for errors) ...'
+  exit
+fi
 
-# Actually remove the WGS Extract installation folder and its packages. Also Cygwin64 and Micromamba on those platforms.
-# Windows and Mimcromamba Linux are special because we are trying to delete bash while in a bash script.
-#  So windows drops out to a cmd.exe forked process to do the deletion after we leave here
+# Actually remove the WGS Extract installation folder and its packages. Also Cygwin64 and Micromamba on
+# those platforms.  Windows and Mimcromamba Linux are special because we are trying to delete bash while
+# in a bash script. So windows drops out to a cmd.exe forked process to do the deletion after once we
+# leave here.
 
-# Critical code section; force pre-read as WGS Extract, Bash and this script file will be deleted here
-{
-  if ! $remove_wgse ; then
-    readq 'Press any key to close this window (maybe scroll up to review for errors) ...'
+{   # Critical code section; force pre-read as file may disappear
+  echo
+  echo '================================================================================'
+  echo '(Almost) Finished uninstalling WGS Extract and its programs. '
+  echo
+  echo 'If you specified a Temp directory outside the WGS Extract  install  folder,  you'
+  echo '  will need to remove that folder yourself.  If you asked  to  save  the  genome'
+  echo '  library that is located in the installation folder,  it will  be  moved to the'
+  echo '  folder above the installation.'
+  echo
+  echo 'The WGS Extract program folder will not delete if any application has any  files'
+  echo '  or folders open in it.  For example,  Finder / Explorer where you clicked  the'
+  echo '  Uninstall command script from. Make sure to close any application NOW that may'
+  echo '  have an open file or folder in the installation.'
+  echo
+  echo 'Due to race conditions, a few files may be left. You can safely delete any files'
+  echo '  and the installation folder left after finishing here.'
 
-  else
-    readq 'Press any key to finish deleting (maybe scroll up to review for errors) ...'
+  readq 'Press any key to finish deleting (maybe scroll up to review for any errors) ...'
 
-    echo "Removing the $wgsebase folder ..."
+  cdx "$wgseenclose"     # Move out of the way so we can delete the folder we are running from
+  [[ ! -d "$wgsebase" ]] && { echo "Cannot find the $wgsebase folder to delete" ; exit ; }  # One last check
 
-    cdx "$wgseenclose"     # Move out of the way so we can delete the folder we are running from
-    [[ ! -d "$wgsebase" ]] && { echo "Cannot find the $wgsebase folder to delete" ; exit ; }  # One last check
+  case $OSTYPE in
 
-    case $OSTYPE in
+    darwin* | linux*)
+      nohup rm -rf "$wgsebase" &>/dev/null & ;;   # Cannot use the rmrx function call here
 
-      darwin* | linux*)
-        nohup rm -rf "$wgsebase" &>/dev/null & ;;   # Cannot use the rmrx function call here
+    msys* | cygwin*)
+      wgsebasedos=$(cygpath -w "$wgsebase")   # But is just a folder name; not a path. Why needed?
+      # delcmd="start /b rmdir ""$wgsebasedos"" /s/q"
+      nohup cmd.exe /d /c start /b rmdir "$wgsebasedos" /s/q &>/dev/null  ;;
 
-      msys* | cygwin*)
-        wgsebasedos=$(cygpath -w "$wgsebase")   # But is just a folder name; not a path. Why needed?
-        # delcmd="start /b rmdir ""$wgsebasedos"" /s/q"
-        nohup cmd.exe /d /c start /b rmdir "$wgsebasedos" /s/q &>/dev/null  ;;
+  esac
 
-    esac
-
-  fi
   exit  # Need to force an exit inside the pre-read code section as the file may no longer exist to read further
 }
-
-

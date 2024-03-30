@@ -7,6 +7,12 @@ Releases are shown latest first and back to the initial **Beta v2 release of 18 
 v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was first released in May 2019.
 
 Version 4 release:
+# **30 Mar 2024 (4.44 patch 4 Program. v45 Installer)
+* Proof of Concept MSYS2 implementation for Windows 10/11 systems. To replace Cygwin64 with more easily maintained Windows ports of the bioinformatics tools.  With eventual goal to pull in Windows micromamba to have a universal bioconda installer everywhere. Caused cleanup of Windows .bat files and script/stage2windows.sh to handle alternate Windows environments (cygwin64 or msys2). Updates to settings.py for the alternate paths for the two installations that are both Windows.  New check for which is installed in Python for Windows installations. Added Install_windows_msys2.bat which simply calls the original Install_windows.bat with an "msys2" parameter set.  Other .bat files are universal. Requires updates to make_release.sh for two additional packages in the latest-release.json file.
+
+* Minor (bug) fixes; internal updates
+  * Minor fix to countingNs.py. Had incorrect start location for every run of N's bin due to an additional missing value in the calculation.
+  * Minor fixes for unquoted path variables found in scripts/zcommon.sh and the Windows .bat files
 
 # **30 Oct 2023 (4.44 patch 3 Program, v44 Installer)  (initial target date; not finally released until the following mid-March)
 Minimal new functionality pulled in from the v5 release that has been internally developing and releasing for 12 months. Just fixes, mostly in the installer, for issues that have cropped up over the last 12 months. But because it took 8 months to get just this patch out, this has a lot more tweaking of functionality from v5 (installer, library manager) pulled in than we planned to do for a quick patch. Minor fixes / changes to the Python code to accomodate.

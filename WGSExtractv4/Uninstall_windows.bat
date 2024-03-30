@@ -1,13 +1,9 @@
 @echo off
-REM WGS Extract v4 release
-REM Copyright (c) 2021-22 Randy Harr
+REM WGS Extract Uninstaller (Microsoft Windows)
+REM Copyright (c) 2021-24 Randy Harr
 REM
-REM Windows 10/11 native installer (initial, stage 1)
-REM
-REM Install CygWin64 environment (instead of previous bootstrap only).  Cannot install from CygWin64 installer
-REM  as version will not match pre-compiled bioinformatic binaries. So we comment out that approach until
-REM  we can resolve that issue. Leave most installs till we start BASH environment (stage 2 and beyond). Easier
-REM  there and some in-common with other platforms.
+REM Uninstall a Cygwin64 or Msys2 release of WGS Extract. Both install in the main WGS Extract folder.
+REM  So everything done in the zuninstall_common.sh call.  But we need to find reflib dir via the call first.
 REM
 
 set "jqURL=https://github.com/stedolan/jq/releases/download/jq-1.6/jq-win64.exe"
@@ -18,12 +14,23 @@ REM  Need to be in the installation as CWD could be anywhere
 set "wgse_FP=%~dp0%"
 cd /d "%wgse_FP%"
 
-REM Set local PATH path variable for immediate use; registry and PATH not re-read; cannot use variable in PATH
-if ";%PATH:cygbin=%;" == ";%PATH%;" ( set "PATH=%cygbin%;%PATH%" )
+setlocal enableDelayedExpansion
+if exist "%wgse_FP%\cygwin64" (
+  set "nixbin=%wgse_FP%\cygwin64\bin"
+  if ";%PATH:cygwin=%;" == ";%PATH%;" ( set "PATH=!nixbin!;%PATH%" )
 
-set "reldir=cygwin64"
-set "cygbin=%wgse_FP%\%reldir%\bin
+) else if exist "%wgse_FP%\msys2" (
+  set "nixbin=%wgse_FP%\msys2\usr\bin"
+  if ";%PATH:msys=%;" == ";%PATH%;" ( set "PATH=!nixbin!;%PATH%" )
+
+) else (
+  set "errmesg=Cannot find a Windows base BASH environment for WGS Extract. Installed yet?"
+  goto onError
+
+)
+
 set "curlx=%windir%\SysWOW64\curl.exe -k#LC -"  &  REM Use local windows curl (fairly up to date) -fkL?
+set "bashx=%nixbin%\bash.exe"
 
 echo ======================================================================================================
 echo WGS Extract v4 Uninstaller for Microsoft Windows Systems
@@ -33,40 +40,50 @@ echo   So we simply have to delete the install directory and maybe the relocated
 echo(
 echo(
 
-REM Getting jq.exe now before we get it more permanently with Cygwin later (shipped with module so should exist)
 set "jqx=jq.exe"
-if not exist %jqx% (
-  echo *** Downloading JQ for Windows from %jqURL%
+
+where /q "%jqx%"      & REM will search on path but not current directory
+if ERRORLEVEL 1 if not exist %jqx% (
+  echo *** Downloading JQ for Windows from %jqURL%"
   %curlx% -o %jqx% %jqURL%
+  if not exist %jqx% (set "errmesg=JSON processor JQ failed to download" & goto onError)
 )
-if not exist %jqx% (set "errmesg=JSON processor JQ is required and does not exist" & goto onError)
+
 %jqx% --help >nul
-if not %errorlevel% == 0 (set "errmesg=JSON processor JQ is corrupted" & goto onError)
+if ERRORLEVEL 1  (set "errmesg=JSON processor JQ is not available" & goto onError)
 
 echo ======================================================================================================
 echo Finding Reference Library (in case moved in application settings)
 echo(
-
 set newreflib=
 if exist "%USERPROFILE%\.wgsextract" (
   %jqx% -r .^"reflib.FP^" "%USERPROFILE%\.wgsextract" > temp.txt & set /p newreflib=<temp.txt & del temp.txt
 )
+
 set "reflib=%~dp0%reference"
 if exist "%newreflib%\\" (
   echo Original Reference Library in %reflib% but using new Reference Library of %newreflib%
   set "reflib=%newreflib%
 )
 
-REM Set local PATH path variable for immediate use; registry and PATH not re-read; cannot use variable in PATH
-if ";%PATH:cygbin=%;" == ";%PATH%;" ( set "PATH=%cygbin%;%PATH%" )
-
 REM We need to make sure we use our BASH and not the Win10 supplied one
-%cygbin%\bash.exe scripts\zuninstall_common.sh "%reflib%
+"%bashx%" scripts\zuninstall_common.sh "%reflib%
+
+REM If user chose not to delete the installation, then program.json will still exist and we simply exit.
 if not exist %wgse_FP%program\program.json (
-  if exist %cygbin% (
-    REM Wait a short pause for delete to complete; then try to delete the remaining bash.exe left hanging
-    sleep 2
+  REM Sometimes, due to race condition, BASH keeps the nixbin from being deleted. If so, pause then delete again.
+  if exist %nixbin% (
+    sleep 5
     rmdir %wgse_FP% /s/q
   )
 )
+exit /b
+
+:onError errmesg
+:: Error handler (pseudo function call except using goto; parameter passed in variable errmesg)
+echo(
+echo *** ERROR^: !errmesg!
+echo(
+pause
+exit /b
 

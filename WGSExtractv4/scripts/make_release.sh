@@ -37,7 +37,7 @@ print_usage() {
     echo "  Specify one of the packages to make (\"allpacks\" to make all). If making an"
     echo "  installer, then add a release track (\"alltracks\" to make all)."
     echo "  \"release\" implies \"installer\" and also makes the latest_release JSON and"
-    echo "  ZIP files. The cygwin64 and bioinfo package JSONs are needed."
+    echo "  ZIP files. The cygwin64 and msys2 package JSONs are needed."
   } > /dev/tty
 }
 
@@ -167,8 +167,6 @@ bom_outdated() {    # $1 bom file to check
   # Check if the BOM file is older than the newest file from the local directory that is listed in the BOM
   (( bom_time < dir_time ))
 
-  # [[ -e dev.bom && dev.bom -nt scripts && dev.bom -nt program && dev.bom -nt reference && \
-  #                       dev.bom -nt jartools && dev.bom -nt cygwin64 && dev.bom -nt cygwin64/usr/local ]]
 }
 
 #--------------------------------- Create BOM(s) of needed package(s) -------------------------------------
@@ -191,7 +189,7 @@ if bom_outdated dev.bom ; then
   echo
   echo 'Trimming new BOM listing to just release files (drop python/, cygwin64/, etc)'
   lsbom dev_all.bom | \
-    grep -v "^./yleaf_3\|^./jre\|^./python\|^./cygwin64\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
+    grep -v "^./yleaf_3\|^./jre\|^./python\|^./cygwin64\|^./msys2\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
     | grep -v "^./reference/genomes/\|^./temp/\|.idea\|__pycache__\|DS_Store\|samtools.exe.stackdump" > dev.lst
     # Strip out content of temp/ and reference/genomes/ but leave empty directory name. GATK in jartools now left in.
     # | grep -v "^./jartools/gatk-\|^./jartools/picard\|^./jartools/GenomeAnalysisTK.jar\|^./jartools/DISCVRSeq.jar"\
@@ -292,10 +290,10 @@ update_installer_json() {   # $1 is the release track being worked on, $2 the js
 
 make_latest_release_json() {  # $1 is zipdir install.json (that has an updated track field) ; output to stdout
   # We simply concatenate the individual JSON files into a latest-release JSON file
-  # Assumes a Windows cygwin64 installation with cygwin64 and bioinfo JSONs to copy in also
-  jq -s '.[0] + .[1] + .[2] + .[3] + .[4] + .[5]' \
+  # Assumes a Windows cygwin64 and msys2 installation with JSONs to copy in also
+  jq -s '.[0] + .[1] + .[2] + .[3] + .[4] + .[5] + .[6] + .[7]' \
     "$1" program/program.json reference/reflib.json jartools/tools.json \
-    cygwin64/cygwin64.json cygwin64/usr/local/bioinfo.json
+    cygwin64/cygwin64.json cygwin64/usr/local/bioinfo.json msys2/msys2.json msys2/ucrt64/bioinfo-msys2.json
 
 }
 
@@ -326,7 +324,7 @@ make_zip () {     # parameter $1 is the package name; $2 the release track if in
   package="$1"
   track="$2"
 
-  onedrive_dest="${onedrive_base}/$package"     # onedrive_base set at head of script
+  onedrive_dest="${onedrive_base}${package}"     # onedrive_base set at head of script
 
   [[ "$package" == "installer" ]] && install_pack=true || install_pack=false
 
@@ -337,12 +335,12 @@ make_zip () {     # parameter $1 is the package name; $2 the release track if in
 
   if $install_pack ; then
     archive="WGSExtract-${track}${ver}_$package.zip"
-    json="latest-release-${cdate}.json"                   # Historical; should really be same as archive w/ json suffix
+    json="latest-release-${track}-${cdate}.json"        # Historical; should really be same as archive w/ json suffix
     mesg="$track installer"
 
     if $make_release ; then
       rarchive="WGSExtract-${track}_latest_$package.zip"
-      rjson="latest-release-${package}.json"
+      rjson="latest-release-${track}.json"
     fi
 
   else                                                    # all packages other than the installer

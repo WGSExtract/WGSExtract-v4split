@@ -36,7 +36,9 @@ usage() {
 
 #---------------------------------- Setup common environment ------------------------------------------------------
 
-[[ ":$PATH:" != *":/usr/bin:"* ]] && PATH="/usr/bin:${PATH}" && export PATH     # Cygwin starts with no environment
+[[ ":$PATH:" != *":/usr/bin:"* ]] && PATH="/usr/bin:${PATH}" && export PATH
+[[ ":$PATH:" != *":/ucrt64/bin:"* ]] && PATH="/ucrt64/bin:${PATH}"
+
 # Occassionally, we are finding Windows is setting new files with 060 permissions. Hence more aggressive on setting.
 
 if [[ -z $wgse_FP ]] ; then

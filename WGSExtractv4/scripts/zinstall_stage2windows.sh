@@ -17,7 +17,7 @@
 if (( $# != 1 )) ; then
   printf "Usage: %s { install_dir }\n" "${BASH_SOURCE[0]##*/}"
   printf "  install_dir is the WGSE installation folder.\n"
-  printf "This script should only be called internally from the Windows install script.\n"
+  printf "This script should only be called from the internal Windows install script.\n"
   exit
 fi
 
@@ -28,24 +28,35 @@ export wgse_FP
 cd "$wgse_FP" || true
 
 declare osver cpu_arch wgse_FP bashx
-declare -f cdx mvx rmx rmrx curlz > /dev/null
+declare -f cdx mvx rmx rmrx curlx > /dev/null
 source scripts/zcommon.sh "$wgse_FP"              || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
 
-
-# The Windows Install script intalls cygwin64. Make sure we are only called by that installer.
+# The Windows Install script intalls cygwin64 or msys2. Make sure we are only called by that installer.
 case $OSTYPE in
-  darwin* | linux*)   echo '*** ERROR: This is an installer for MS Windows systems only!' && exit 1  ;;
-  msys* | cygwin*)
+  darwin* | linux*)
+      echo '*** ERROR: This is an installer for MS Windows systems only!' && exit 1  ;;
+
+  msys*)
+    if [ ! -d msys2/ ]; then
+      echo '*** ERROR: Cannot find the Windows Msys2 tools previously installed.' && exit 1
+    fi
+    pack="bioinfo-msys2"   ;;
+
+  cygwin*)
     if [ ! -d cygwin64/ ]; then
       echo '*** ERROR: Cannot find the Windows Cygwin64 tools previously installed.' && exit 1
-    fi  ;;
+    fi
+    pack="bioinfo"          ;;
+
 esac
+
 
 echo
 # ======================================================================================================
-# WinPython standalone Python release  # todo use cygwin64 python release now that it is up to date?
-# Was simply redistributed to everyone in v2; now only install with Win10 users from source release
-if [ ! -d python ]; then
+# WinPython standalone Python release
+# todo cygwin64 release: use cygwin64 python now that it is up to date. PIP libraries from cygwin installer?
+# todo msys2 release: use WinPython and generic pip library installs instead of built-in with msys2 release
+if [[ $OSTYPE =~ "cygwin" ]] && [ ! -d python ]; then
   echo '*** Installing Python 3.10.2 ...'
 
   # https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.9.10.0dot.exe  3.9.10.0
@@ -62,7 +73,7 @@ if [ ! -d python ]; then
 
   fi
 else
-  echo '*** Python already installed.'
+  echo '*** Python already installed.'    # Included in bioinfo-msys2 package; so not yet installed but will be there
 
 fi
 
@@ -76,16 +87,16 @@ echo
 # See if java already on the PATH; if so, determine the version so we can avoid installing it and simply use
 unset jre  jre8  jre17
 
-jre=$( command -v java 2>/dev/null )   # Returns path to command if it exists
+jre=$( command -v java 2>/dev/null )   # Returns path to command if it exists (possible spaces in path)
 
-if [[ -n $jre ]] ; then
+if [[ -n "$jre" ]] ; then
   IFS='.'
   # Check the version: take first line, 3rd grouping, strip double quote and dots to read into array of numerals
-  read -ra ver <<<"$($jre -version 2>&1 >/dev/null | head -1 | cut -d" " -f3 | sed -e 's/"//g')"
+  read -ra ver <<<"$("$jre" -version 2>&1 >/dev/null | head -1 | cut -d" " -f3 | sed -e 's/"//g')"
   if (( ver[0] == 1 && ver[1] == 8 )); then
-    jre8=$jre
+    jre8="$jre"
   elif (( ver[0] >= 11 )); then
-    jre17=$jre
+    jre17="$jre"
   fi
 fi
 
@@ -143,12 +154,12 @@ fi
 # Was simply redestributed in v2 to everyone; in v3 only installed with Win10 users. Was mixed in with /bin
 # in v3, now installed in /usr/local so can be easily replaced
 echo
-install_or_upgrade bioinfo "false"     # leaves the latest.json file for use in later package installs
+install_or_upgrade "$pack" "false"     # leaves the latest.json file for use in later package installs
 
 echo
 echo '================================================================================'
 echo 'Calling the common script to install the Python and WGS Extract packages'
-"$bashx" "${wgse_FP}/scripts/zinstall_common.sh" "$cpu_arch" "$osver" "-"
+"$bashx" "scripts/zinstall_common.sh" "$cpu_arch" "$osver" "-"
 # Propogate the exit code back to the Windows Batch file that called this script
 exit $?
 

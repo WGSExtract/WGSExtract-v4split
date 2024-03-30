@@ -1,148 +1,187 @@
 @echo off
 REM WGS Extract v4 release
-REM Copyright (c) 2021-23 Randy Harr
+REM Copyright (c) 2021-24 Randy Harr
 REM
-REM Windows 10/11 native installer (initial, stage 1)
+REM Windows 10/11 native installer (initial, stage 1, universal package types)
 REM
-REM Install CygWin64 environment (instead of previous bootstrap only).  Cannot install from CygWin64 installer
-REM  as version will not match pre-compiled bioinformatic binaries. So we comment out that approach until
-REM  we can resolve that issue. Leave most installs till we start BASH environment (stage 2 and beyond). Easier
-REM  there and some in-common with other platforms.
+REM Install CygWin64 environment (instead of previous bootstrap only) or Msys2 bootstrap.  Latest versions DLLs
+REM  will not match pre-compiled bioinformatic binary needs. Start BASH environment for stage 2 and beyond. Easier
+REM  in BASH than BAT and have some in-common with other platforms.
 REM
 
+REM Stand-alone Windows 10/11 JQ binary to bootstrap before package install with JQ in it
 set "jqURL=https://github.com/stedolan/jq/releases/download/jq-1.6/jq-win64.exe"
 
-REM Todo Cygwin has Python and Java. Maybe an easier way to install, maintain and use (Unix PATH variable).
+REM Cygwin64 Installer and Repository Mirror (only used on cygwin64 install; set here for visibility)
+set "cygsetup=setup-x86_64.exe"
+set "cygsetupURL=https://www.cygwin.com/%cygsetup%"
+set "mirror=https://cygwin.mirror.constant.com/"              & REM Removed reliance on online mirror ;
+set "mirenc=https%%3a%%2f%%2fcygwin.mirror.constant.com%%2f"  & REM rename to mirror\ after extracting from ZIP
+
+REM Todo Cygwin has Python and Java. Maybe use? Ditto for Msys2 albeit already using its ucrt64 python
 TITLE WGSE Installer
 
 REM  Need to be in the installation as CWD could be anywhere
-set "wgse_FP=%~dp0%"
+set "wgse_FP=%~dp0"
+set "wgse_FP_noslash=%wgse_FP:~0,-1%"
+
 cd /d "%wgse_FP%"
 
-set "zipdir=cygwin64"                &  REM Directory name stored in the toplevel of the ZIP file
-set "reldir=cygwin64"                &  REM Directory name to put the Cygwin64 release into on the local machine
-REM Make sure to change in jqx command below where %reldir% cannot be used
+REM Default (no params) is a Cygwin64 installation. If %1 set to msys2, then do an msys2/ucrt64 installation
+setlocal EnableDelayedExpansion
+if "%~1" == "msys2" (
+  set "pack=msys2"                         &  set "upack=Msys2"
+  set "nixbin=%wgse_FP%!pack!\usr\bin"     &  set "biobin=%wgse_FP%!pack!\ucrt64\bin"
+  if ";%PATH:msys=%;" == ";%PATH%;" ( set "PATH=!nixbin!;%PATH%" )
+
+) else (
+  set "pack=cygwin64"                      &  set "upack=Cygwin64"
+  set "nixbin=%wgse_FP%!pack!\bin"         &  set "biobin=%wgse_FP%!pack!\usr\local\bin"
+  if ";%PATH:cygwin=%;" == ";%PATH%;" ( set "PATH=!nixbin!;%PATH%" )
+  set "cygstartx=!nixbin!\cygstart.exe"
+
+)
+REM Possible PATH variable additions: python, python\scripts, jre8\bin, jre17\bin,
+REM                                   cygwin64\usr\local\bin, msys2\ucrt64\bin
+
+set "zipdir=%pack%"                   &  REM Directory name stored in the toplevel of the ZIP file
+set "reldir=%pack%"                   &  REM Directory name to put the release into on the local machine
+
+set "curlx=%windir%\SysWOW64\curl.exe -k#LC -"  &  REM Use local windows curl (fairly up to date) -fkL?
+set "bashx=%nixbin%\bash.exe"         &  REM Full path to pack bash
+set "jqx=jq.exe"                      &  REM Purposeful file name only; not absolute path
 
 echo ================================================================================
-echo WGS Extract v4 Installer for Microsoft Windows Systems
+echo WGS Extract v4 Installer for Microsoft Windows Systems (%upack% version)
 echo(
-echo   Installing WGS Extract support programs (Python, Java, cygwin64, yLeaf, etc)
+echo   Installing WGS Extract support programs (Python, Java, %upack%, yLeaf, etc)
 echo     in %wgse_FP%
 echo   The Bioinformatic tools will be available (for personal use also)
-echo     in %wgse_FP%%reldir%\usr\local\bin
+echo     in %biobin%
 echo(
 
-REM DEFAULT settings from a release.json local file if the file does not exist
+REM DEFAULT settings in case a release.json local file does not exist
 set "track=Beta"
-REM set "common_url=https://get.wgse.io/"
-set "cygwin64version_url=https://get.wgse.io/latest-release-%track%.json"
+set "latestversion_url=https://get.wgse.io/latest-release-%track%.json"
 
-setlocal enabledelayedexpansion
-set "curlx=%windir%\SysWOW64\curl.exe -k#LC -"  &  REM Use local windows curl (fairly up to date) -fkL?
-
-set "latestZIP=%zipdir%.zip"          &  REM Name to give local ZIP file after the download via cURL
-
-set "cyg_FP=%wgse_FP%%reldir%\"       &  REM Full path to the cygwin release directory (trailing slash)
-set "cygbin=%cyg_FP%bin"              &  REM Full path to CygWin64 bin; once installed (no trailing slash)
-set "bashx=%cygbin%\bash.exe"         &  REM Full path to cygwin64 bash
-
-REM Cygwin64 Installer and Repository Mirror (albeit repository stored in .zip file)
-set "cygsetup=setup-x86_64.exe"
-set "cygsetupURL=https://www.cygwin.com/%cygsetup%"
-set "mirror=https://cygwin.mirror.constant.com/"    & REM Removed reliance on online mirror; use dir mirror now
-set "mirenc=https%%3a%%2f%%2fcygwin.mirror.constant.com%%2f"  & REM Rename to _mirror_ after extracting from ZIP
-
-REM Set local PATH path variable for immediate use; registry and PATH not re-read; cannot use variable in PATH
-if ";%PATH:cygbin=%;" == ";%PATH%;" ( set "PATH=%cygbin%;%PATH%" )
-REM Possible PATH variable additions: python, python\scripts, jre\bin, cygwin64\usr\local\bin
+set "latestZIP=%zipdir%.zip"           &  REM Name to give local ZIP file after the download via cURL
 
 REM See https://stackoverflow.com/questions/16042339/os-name-variable
 :: for /f "usebackq tokens=1,2 delims==|" %%I in (`wmic os get os_name /format:list`) do 2>NUL set "%%I=%%J"
 REM was a parameter passed to zinstall_common.sh; now calculated inside zinstall_stage2windows.sh to pass from there
 
-REM Getting jq.exe now before we get it more permanently with Cygwin later (shipped with module so should exist)
-set "jqx=jq.exe"
-if not exist %jqx% (
+REM ----------------------------------------------------------------------------------
+REM Check that JQ JSON processor is available and working (and download if needed)
+
+where /q "%jqx%"                        & REM will search in PATH but not current directory
+if ERRORLEVEL 1 if not exist %jqx% (
   echo *** Downloading JQ for Windows from %jqURL%"
   %curlx% -o %jqx% %jqURL%
+  if not exist %jqx% (set "errmesg=JSON processor JQ failed to download" & goto onError)
 )
-if not exist %jqx% (set "errmesg=JSON processor JQ is required and does not exist" & goto onError)
+
 %jqx% --help >nul
-if not %ERRORLEVEL% == 0 (set "errmesg=JSON processor JQ is corrupted" & goto onError)
+if ERRORLEVEL 1  (set "errmesg=JSON processor JQ is not available" & goto onError)
 
 if exist release-override.json (
   if exist release.json ( move /y release.json release-overridden.json >nul )
   move /y release-override.json release.json >nul
 )
+
+REM ----------------------------------------------------------------------------------
+REM Get the latest release JSON file pointed to by the release.json file
+
+REM Process release.json file to find latest release JSON URL
 if exist release.json (
   %jqx% -r .^"release^".^"track^"      release.json > temp.txt & set /p            track=<temp.txt  & del temp.txt
   %jqx% -r .^"release^".^"!track!URL^" release.json > temp.txt & set /p latestreleaseURL=<temp.txt  & del temp.txt
+
 ) else (
   set "track=Beta"
-  set "latestreleaseURL=https://get.wgse.io/latest-release-Dev.json"
+  set "latestreleaseURL=https://get.wgse.io/latest-release-%track%.json"
+
 )
 if not defined latestreleaseURL (set "errmesg=local release.json file is corrupt" & goto onError)
 
-REM Get latest release info to compare against and use URL to download new release; if needed
-if exist latest.json (del /q latest.json)     & REM because if exists, curl tries to restart and append if larger
+if exist latest.json (del /q latest.json)     & REM because if exists, curl may try to restart and append to it
+
 echo(
 echo *** Downloading the !track! track latest release JSON file
+
 %curlx% -o latest.json !latestreleaseURL!
 if not exist latest.json (set "errmesg=cannot download the latest release JSON file from !latestreleaseURL!" & goto onError)
-findstr "URL" latest.json >nul
-if not %ERRORLEVEL% == 0 (set "errmesg=corrupted release JSON file downlaoded from !latestreleaseURL!" & goto onError)
 
-REM Cannot use variable in jq command line parameter (%reldir% for cygwin64)
+findstr "URL" latest.json >nul
+if ERRORLEVEL 1 (set "errmesg=corrupted release JSON file downlaoded from !latestreleaseURL!" & goto onError)
+
+REM Cannot use variable %pack% in jq command line parameter; so replicate for each pack type
 echo(
-%jqx% -r .^"cygwin64^".^"version^" latest.json > temp.txt  &  set /p  latestVer=<temp.txt & del temp.txt
-%jqx% -r .^"cygwin64^".^"date^"    latest.json > temp.txt  &  set /p latestDate=<temp.txt & del temp.txt
-%jqx% -r .^"cygwin64^".^"URL^"     latest.json > temp.txt  &  set /p  latestURL=<temp.txt & del temp.txt
+if "%pack%" == "cygwin64" (
+  %jqx% -r .^"cygwin64^".^"version^" latest.json > temp.txt  &  set /p  latestVer=<temp.txt & del temp.txt
+  %jqx% -r .^"cygwin64^".^"date^"    latest.json > temp.txt  &  set /p latestDate=<temp.txt & del temp.txt
+  %jqx% -r .^"cygwin64^".^"URL^"     latest.json > temp.txt  &  set /p  latestURL=<temp.txt & del temp.txt
+
+) else (
+  %jqx% -r .^"msys2^".^"version^" latest.json > temp.txt  &  set /p  latestVer=<temp.txt & del temp.txt
+  %jqx% -r .^"msys2^".^"date^"    latest.json > temp.txt  &  set /p latestDate=<temp.txt & del temp.txt
+  %jqx% -r .^"msys2^".^"URL^"     latest.json > temp.txt  &  set /p  latestURL=<temp.txt & del temp.txt
+
+)
 if not defined latestURL (set "errmesg=latest release JSON file is corrupt" & goto onError)
-echo *** Cygwin64 package latest release is version !latestVer!, date !latestDate!,
-echo           URL !latestURL!
+echo *** %upack% package latest release is version !latestVer!, date !latestDate!, at
+echo         URL !latestURL!
 
 REM leave latest.json around for stage2 and common install scripts later on
 
-REM Check if we need to load the/new CYGWIN64 base package in Windows to bootstrap the rest of the install in BASH
+REM ----------------------------------------------------------------------------------
+REM Check if pack base already installed and the latest available; if not to either, install latest pack
+
 set currentVer=1
 
-if exist %reldir%\ (
+if exist "%reldir%" (
 
-  if exist %reldir%\cygwin64.json (
-    %jqx% -r .^"cygwin64^".^"version^" %reldir%\cygwin64.json > temp.txt & set /p  currentVer=<temp.txt & del temp.txt
-    %jqx% -r .^"cygwin64^".^"date^"    %reldir%\cygwin64.json > temp.txt & set /p currentDate=<temp.txt & del temp.txt
-    %jqx% -r .^"cygwin64^".^"URL^"     %reldir%\cygwin64.json > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
-    if not defined currentURL (set "errmesg=current Cygwin64 JSON version file corrupted" & goto onError)
+  set "currentJSON=%reldir%\%pack%.json"
+  if exist "%currentJSON%" (
+    if "%pack%" == "cygwin64" (
+      %jqx% -r .^"cygwin64^".^"version^" %currentJSON% > temp.txt & set /p  currentVer=<temp.txt & del temp.txt
+      %jqx% -r .^"cygwin64^".^"date^"    %currentJSON% > temp.txt & set /p currentDate=<temp.txt & del temp.txt
+      %jqx% -r .^"cygwin64^".^"URL^"     %currentJSON% > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
+    ) else (
+      %jqx% -r    .^"msys2^".^"version^" %currentJSON% > temp.txt & set /p  currentVer=<temp.txt & del temp.txt
+      %jqx% -r    .^"msys2^".^"date^"    %currentJSON% > temp.txt & set /p currentDate=<temp.txt & del temp.txt
+      %jqx% -r    .^"msys2^".^"URL^"     %currentJSON% > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
+    )
+    if not defined currentURL (set "errmesg=current %pack% JSON file is corrupt" & goto onError)
     if exist "%bashx%" (
       echo(
-      echo *** Cygwin64 package v!currentVer!, date !currentDate! installed
+      echo *** %upack% package v!currentVer!, date !currentDate! installed
     )
 
-REM if !currentVer! GEQ %latestVer% (
-REM  Now allowing multi=part versions like 4.44p3 (major, minor, patch) so need a more complicated compare operation
-    call :verComp !currentVer! %latestVer%
+    REM if !currentVer! GEQ %latestVer% (       REM Now allow multi-part version 4.44p3, so more complicated compare)
+    call :verComp !currentVer! %latestVer%    & REM returns errorlevel -1 for LSS, 0 for EQU, 1 for GTR
     if not %ERRORLEVEL% == -1 (
       if exist "%bashx%" (
         echo(
-        echo *** Cygwin64 package v%latestVer% is up to date ...
-        goto postinstall
+        echo *** %upack% package v%latestVer% is up to date ...
+        goto postinstall                      & REM latest already installed; jump out of installation section
       )
     )
   )
 
-  set "begin_mesg=Replacing the Cygwin64 package environment ..."
-  set "end_mesg=WGSE Cygwin64 package v%latestVer% installed"
+  set "begin_mesg=Replacing the %upack% package environment ..."
+  set "end_mesg=WGSE %upack% package v%latestVer% installed"
   rmdir /s /q %reldir%
 
 ) else (
 
-  set "begin_mesg=Installing a new CygWin64 package v%latestVer% environment ..."
-  set "end_mesg=WGSE Cygwin64 v%latestVer% base newly installed"
+  set "begin_mesg=Installing a new %upack% package v%latestVer% environment ..."
+  set "end_mesg=WGSE %upack% v%latestVer% base newly installed"
 
 )
 echo(
 
-REM Cygwin64 Install / Upgrade routine (just fall into; not called; label is not needed)
+REM ----------------------------------------------------------------------------------
+REM Base %pack% package Install / Upgrade routine (just fall into; not called; label is not needed)
 :install
 echo ================================================================================
 echo %begin_mesg%
@@ -150,21 +189,23 @@ echo %begin_mesg%
 REM note: Package often fails on first download attempt. But is immediately successful on restart. curlx does 5 retries
 REM       internally.  We retry the curlx itself three times before giving up; using a slight delay between each retry
 
-echo(
-echo *** Downloading the Cygwin64 installer %cygsetup%
-if exist "%cygsetup%" (del /q "%cygsetup%")
-%curlx% -o "%cygsetup%" "%cygsetupURL%"
-if not exist "%cygsetup%" (set "errmesg=failed to download the %cygsetup% executable" & goto onError)
+if "%pack%" == "cygwin64" (
+  echo(
+  echo *** Downloading the %upack% installer %cygsetup%
+  if exist "%cygsetup%" (del /q "%cygsetup%")
+  %curlx% -o "%cygsetup%" "%cygsetupURL%"
+  if not exist "%cygsetup%" (set "errmesg=failed to download the %cygsetup% executable" & goto onError)
+)
 
 REM Exclamation in MS Onedrive URL causes issue if delayedexpansion in on; cannot escape exclamation
 echo(
-echo *** Downloading the Cygwin64 v%latestVer% Install Package (WGS Extract specific)
+echo *** Downloading the %upack% v%latestVer% Install Package (WGS Extract specific)
 set "firsttime=y"
 set "secondtime=y"
 
 :tryagain
 
-REM Try to read the cygwin64 package ; un-escapable exclamation in MS Onedrive URL is issue if DelayedExpansion on
+REM Try to read the %pack% package ; un-escapable exclamation in MS Onedrive URL is issue if DelayedExpansion on
 setlocal DisableDelayedExpansion
 for /F "tokens=*" %%g IN ('%curlx% -w "%%{http_code}" -o "%latestZIP%" "%latestURL%"') do (set response=%%g)
 setlocal EnableDelayedExpansion
@@ -235,59 +276,66 @@ if not "%zipdir%" == "%reldir%" (
   if exist "%reldir%" (rmdir /q /s "%reldir%")
   rename "%zipdir%" "%reldir%"
 )
-REM We want to take the http coded mirror directory and simply change it to "mirror"; so no online source checked
-if exist "%mirenc%\" (rename "%mirenc%" mirror)
 
-echo(
-echo *** Starting the Cygwin64 Base Setup -- takes 10 minutes -- see cygwin64\setup.log for a detailed log
-set "wgse_FP_noslash=%wgse_FP:~0,-1%" & REM problem in this particular case
-"%cygsetup%" --root "%reldir%" --site mirror --only-site --quiet-mode --no-shortcuts ^
-  --no-admin --local-package-dir "%wgse_FP_noslash%" --local-install --categories base ^
-  --packages jq,p7zip,unzip,zip,libbz2-devel,libzip-devel,liblzma-devel,libdeflate-devel,zlib-devel,^
+REM ----------------------------------------------------------------------------------
+REM Cygwin64 requires cygsetup to run and create an installation; msys2 simply unzip's into static dir structure
+if "%pack%" == "cygwin64" (
+  if exist "%mirenc%\" (rename "%mirenc%" mirror)     & REM rename mirror so online source not checked for updates
+
+  echo(
+  echo *** Starting the %upack% Base Setup -- takes 10 minutes -- see %reldir%\setup.log for a detailed log
+
+  "%cygsetup%" --root "%reldir%" --site mirror --only-site --quiet-mode --no-shortcuts ^
+    --no-admin --local-package-dir "!wgse_FP_noslash!" --local-install --categories base ^
+    --packages jq,p7zip,unzip,zip,libbz2-devel,libzip-devel,liblzma-devel,libdeflate-devel,zlib-devel,^
 libncurses-devel,libcurl-devel,libssl-devel > "%reldir%\setup.log
-if not exist "%cygbin%\cygstart.exe" (set "errmesg=failed to run Cygsetup" & goto onError)
 
-del /q "%cygsetup%"
-rmdir mirror\ /s/q              & REM Remove the pre-install packages
+  if not exist "%cygstartx%" (set "errmesg=Failure in Cygsetup base installer task" & goto onError)
 
-"%cygbin%\cygstart.exe" /bin/ln.exe -s /cygdrive /mnt
-type %reldir%\etc.skel.bashrc >> %reldir%\etc\skel\.bashrc
+  del /q "%cygsetup%"
+  rmdir mirror\ /s/q              & REM Remove the pre-install packages
 
-rmdir "%reldir%\usr\local" /s/q   & REM Empty directories there; should be missing for bioinfo version check later
+  "%cygstartx%" /bin/ln.exe -s /cygdrive /mnt
+  type %reldir%\etc.skel.bashrc >> %reldir%\etc\skel\.bashrc
+
+  rmdir "%reldir%\usr\local" /s/q   & REM Empty directories there; should be missing for bioinfo version check later
+)
 
 echo(
 echo *** %end_mesg%
-REM  ================================================================================
 
+REM ----------------------------------------------------------------------------------
 :postinstall
-REM jq.exe is installed with the cygwin64 base package so delete our temporary, local copy as no longer needed
+REM jq.exe is installed with the %pack% base package so delete our temporary, local copy as no longer needed
 if exist %jqx% (del /q %jqx%)
 REM echo(
 
-if not exist "%cygbin%" (set "errmesg=Cygwin64 package failed to install" & goto onError)
+if not exist "%nixbin%" (set "errmesg=%pack% package failed to install" & goto onError)
 
 REM Special v44p3 patch to cygwin64 for ACL issues (to avoid new cygwin64 release but fix an issue)
-cygwin64\bin\sed.exe s/inary,posi/inary,noacl,posi/ cygwin64\etc\fstab > cygwin64\etc\fstab.new
-mv cygwin64\etc\fstab.new cygwin64\etc\fstab
+if "%pack%" == "cygwin64" (
+  "%nixbin%\sed.exe" s/inary,posi/inary,noacl,posi/ "%reldir%\etc\fstab" > "%reldir%\etc\fstab.new"
+  mv "%reldir%\etc\fstab.new" "%reldir%\etc\fstab"
+)
 
 REM Now that we have a working BASH, we install the bioinformatic tools, python, etc in the Stage2 BASH script.
-REM We need to make sure we use our newly availableBASH and not the Win10 supplied one
+REM We need to make sure we use our newly available BASH and not the Win10 supplied one
 echo(
 echo ================================================================================
-echo Starting Stage 2 Windows install using the new Cygwin64 BASH environment
+echo Starting Stage 2 Windows install using the new %upack% BASH environment
 echo(
-"%bashx%" "%wgse_FP%\scripts\zinstall_stage2windows.sh" "%wgse_FP%"
+"%bashx%" "%wgse_FP%scripts\zinstall_stage2windows.sh" "%wgse_FP_noslash%"
 
 echo(
-if %ERRORLEVEL% == 0 (
+if %ERRORLEVEL% EQU 0 (
   echo ================================================================================
   echo(
-  echo Congratulations!  You finished installing WGS Extract v5 on MS Windows!
+  echo Congratulations!  You finished installing WGS Extract v4 on MS Windows.
   echo Start WGS Extract by clicking the WGSExtract.bat file. Make a softlink,
   echo rename it, and place it on your desktop to start the program there.
   echo(
 
-) else ( if %ERRORLEVEL% == 10 (
+) else ( if %ERRORLEVEL% EQU 10 (
   REM Restarted the install script due to an upgrade; so exiting silently from this one
   goto :EOF
 
@@ -304,17 +352,19 @@ if %ERRORLEVEL% == 0 (
 pause
 exit /b
 
+REM ----------------------------------------------------------------------------------
 :onError errmesg
 :: Error handler (pseudo function call except using goto; parameter passed in variable errmesg)
 echo(
 echo *** ERROR^: !errmesg!
 echo *** FATAL^: Installer terminating
 echo(
-echo Please scroll back through the command log and look for any other earlier errors.
+echo Please scroll back through the command log and look for any earlier uncaught errors.
 goto end
 
-REM Multi-level version comparison -- see https://stackoverflow.com/a/15809139 for original idea
+REM ----------------------------------------------------------------------------------
 :verComp  version1  version2
+:: Multi-level version comparison -- see https://stackoverflow.com/a/15809139 for original idea
 ::
 :: Compares two version numbers of type 1.2.3 and returns the result in the ERRORLEVEL
 :: note: similar function in scripts/zcommon.sh and program/utilities.py

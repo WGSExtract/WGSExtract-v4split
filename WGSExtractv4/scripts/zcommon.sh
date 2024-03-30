@@ -75,7 +75,12 @@ enable -n alias unalias # Make sure aliases are turned off (even though default)
 # PATH not fully set (yet); override builtin (ancient) BASH for some OSs.
 declare bashx microdir micromambax PATH
 case $OSTYPE in
-  msys* | cygwin*)
+  msys*)
+    declare -rx bashx="/usr/bin/bash.exe"
+    [[ ":$PATH:" != *":/ucrt64/bin:"* ]] && PATH="/ucrt64/bin:/usr/bin:${PATH}"
+    ;;
+
+  cygwin*)
     declare -rx bashx="/bin/bash.exe"
     [[ ":$PATH:" != *":/usr/local/bin:"* ]] && PATH="/usr/local/bin:/bin:${PATH}"
     ;;
@@ -121,7 +126,12 @@ declare -x osver cpu_arch # Shellcheck wants declare before in this instance (an
 cpu_arch=$(uname -m) # Generally, always x86_64. But may be aarm64 for Apple M1/M2's
 
 case $OSTYPE in
-  msys* | cygwin*)
+  msys2*)
+    osver=$(uname -a | cut -d" " -f3)       # 4th element is cpu architecture
+    # IFS="." read -ra osarr <<<"$osver"
+    ;;
+
+  cygwin*)
     # In Cygwin, the main cygwin DLL is the Unix kernel version.  base-cygwin is more a cygwin release version.
     # Presume we do not want a windows version which is useless in Cygwin64
     osver=$(cygcheck -c base-cygwin | grep base-cygwin | tr -s "[:space:]" | cut -d" " -f2)
@@ -158,7 +168,11 @@ export osver cpu_arch
 # note: micromamba puts its python3 and BASH in the PATH variable
 declare -x pythonx owgse_FP   # Bug in shellcheck (needs declare and -x here)
 case $OSTYPE in
-  msys* | cygwin*)
+  msys*)
+    pythonx="${wgse_FP}/msys2/ucrt64/bin/python.exe"
+    owgse_FP=$(cygpath -m "$wgse_FP")
+    ;;
+  cygwin*)
     pythonx="${wgse_FP}/python/python.exe"
     owgse_FP=$(cygpath -m "$wgse_FP")
     ;;
@@ -206,7 +220,7 @@ sudov() {
   # Use as function call in a statement like "sudov ; sudo -H cmd_of_interest ...."
   # Created to catch improper use of sudo in Cygwin64; simply refreshes the cache or creates a valid cache entry
   if [[ $OSTYPE =~ (msys|cygwin) ]]; then
-    echo "*** internal ERROR: sudo not supported in Cygwin64"
+    echo "*** internal ERROR: sudo not supported in Windows"
     return 1
   fi
   sudo -v
@@ -296,7 +310,7 @@ export reflibdir=""
 find_reflibdir() {
   local newreflib tempref
 
-  reflibdir="${wgse_FP}/reference/" # Default location in installation directory
+  reflibdir="${wgse_FP}/reference/" # Default location is in installation directory
 
   if [[ -e "${home}/.wgsextract" ]]; then
     # In case called before jq installed (during WGSE installation; by Library command before full install, etc)
@@ -304,17 +318,19 @@ find_reflibdir() {
       newreflib="null"                                        # If command below fails; then returns "null", not ""
       newreflib=$(jq -r '."reflib.FP"' "${home}/.wgsextract") # Return string from settings (else "null")
 
-      if [[ "$newreflib" != "null" ]]; then # Because jq returns a 4 character string "null" and not ""
+      if [[ "$newreflib" != "null" ]]; then
         case $OSTYPE in
-          msys* | cygwin*) tempref=$(cygpath.exe -u "$newreflib") ;; # Massage Windows version
+          msys* | cygwin*)  tempref=$(cygpath.exe -u "$newreflib") ;; # Massage Windows version
           darwin* | linux*) tempref="$newreflib" ;;
         esac
         # printf "Reference Library was at %s\n but moved to %s in settings.\n" "$reflibdir" "$tempref"
         reflibdir="$tempref" # From settings file -- reference library was moved
       fi
+
     else
       # See https://github.com/stedolan/jq/ for more information.
       echo "*** ERROR (internal): JQ is needed by find_reflibdir but not found."
+
     fi
   fi
 
@@ -674,7 +690,7 @@ export -f change_release_json
 
 declare replace upgrade     # Using as our special boolean type
 install_or_upgrade() {
-  # $1 is package, $2 is verbose messaging
+  # $1 is package, $2 is verbose messaging (true or false)
   local -r zipfile="$1.zip"   # Temporary zip file name after download amd before extract
   local -r verbose="$2"
   local lzipdir=$zipdir destpath="." verdir longname current_json alpha4m_json vmesg checkVer start_mesg end_mesg
@@ -688,14 +704,21 @@ install_or_upgrade() {
     tools)      verdir=jartools/            ;  longname="Local Tools"         ;;
 
     reflib)     find_reflibdir
-                verdir="$reflibdir"         ;  longname="Reference Library"     ;;
+                verdir="$reflibdir"         ;  longname="Reference Library"   ;;
 
     bioinfo)    # Windows stage2 installer only; path local to the cygwin environment
                 lzipdir="local"             ;  destpath=$(cygpath -u cygwin64/usr)    # Override defaults
-                verdir=cygwin64/usr/local/  ;  longname="Bioinformatic Tools" ;;
+                verdir=cygwin64/usr/local/  ;  longname="Bioinformatic Tools (cygwin)" ;;
+
+    bioinfo-msys2)    # Windows stage2 installer only; path local to the msys2 environment
+                lzipdir="ucrt64"            ;  destpath=$(cygpath -u msys2)           # Override defaults
+                verdir=msys2/ucrt64/        ;  longname="Bioinformatic Tools (msys2)" ;;
 
     cygwin64)   # Windows only (not handled here, set as a reminder; See install_windows.bat)
                 verdir=cygwin64/            ;  longname="Cygwin64"            ;;
+
+    msys2)      # Windows only (not handled here, set as a reminder; See install_windows.bat)
+                verdir=msys2/               ;  longname="Msys2"               ;;
 
     *)          echo "ERROR -- unknown package type $1"  ;  return            ;;
   esac
@@ -878,14 +901,10 @@ install_or_upgrade() {
     ;;
 
   reflib)
-    # Used to just copy zipdir which created reference/ . But if user moved reflib, they may have renamed it
-    mkdir -p "$reflibdir"     # Only makes reflibdir if it does not exist yet
-    pushd "${lzipdir}/reference" >/dev/null || true
-    cprx ./* "$reflibdir"
-    popd >/dev/null || true
-
-    # rmx "${reflibdir}genomes/genomes.csv" # now stored in program/ # Want to force new seed_genomes.csv
-    cpx "${reflibdir}00README_genomes.txt" "${reflibdir}genomes/"    # Install new readme in genomes/ subdir
+    # Used to simply copy reference/ created from zipdir. But if user moved reflib, they may have renamed it, so ...
+    mkdir -p "${reflibdir}/genomes"                     # Only makes reflibdir and subdir genomes if it does not exist
+    cprx "${lzipdir}"/reference/* "$reflibdir"          # Copy content because dest may no longer be called reference/
+    mvx "${reflibdir}00README_genomes.txt" "${reflibdir}genomes/"
     ;;
 
   tools)
@@ -894,9 +913,14 @@ install_or_upgrade() {
     chmod a+x FastQC/*.bat FastQC/fastqc
     ;;
 
-  bioinfo) ;;     # Expanded (and removed) zip file directly into cygwin64/usr/local in zinstall_stage2windows.bat
+  bioinfo)              # Expanded zip file content directly into cygwin64/usr/local already; nothing more to do
+    ;;
 
-  cygwin64 | *)   # cygwin64 is handled in the Install_windows.bat file to setup BASH; should not be seen here
+  bioinfo-msys2)        # Expanded zip file content directly into msys2/ucrt64 folder already
+    mvx msys2/ucrt64/ucrt64* msys2      # Move the mintty driver shell into the top-level
+    ;;
+
+  cygwin64 | msys2 | *)   # cygwin64/msys2 is handled in the Install_windows.bat file; should not be seen here
     echo "*** ERROR (internal): Unexpected package type $1 during Install or Upgrade"
     ;;
 
