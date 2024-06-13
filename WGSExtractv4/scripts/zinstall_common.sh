@@ -50,7 +50,7 @@ pip_install() {
   echo '    ... see the file temp/pip_install.log for details'
 
   # List of modules / packages / libraries to install and use in Python
-  libs=( Pillow pyliftover pyscreenshot openpyxl pandas psutil multiqc wakepy )
+  libs=( Pillow pyliftover pyscreenshot openpyxl pandas psutil multiqc "wakepy>=0.8" )
   # bio (brings biopython, numpy, requests urllib3), pyfaidx, pysocks, pySam (python v2 only), elevate
   # note: tkinter must be installed at an OS package level and not via PIP here
 

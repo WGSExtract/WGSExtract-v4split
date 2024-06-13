@@ -25,10 +25,11 @@ import time         # time.time()
 import subprocess   # Popen, run, etc
 import platform
 if platform.uname().system != "Linux":
-    from wakepy import set_keepawake, unset_keepawake   # Ugly, but cannot import on Ubuntu aparently
+    from wakepy import keep   # Ugly, but cannot import on Ubuntu / Linux aparently
 else:
     # from elevate import elevate                       # Only needed for wakepy on Linux
-    # from wakepy import set_keepawake, unset_keepawake
+    # import jeepney                                    # For D-Bus Linux systems
+    # from wakepy import keep
     pass
 
 from tkinter import Toplevel, Label
@@ -40,7 +41,7 @@ import settings as wgse
 ####################################################################################################################
 # Command Execution Subsection
 
-pleaseWaitWindow = None
+pleaseWaitWindow = None         # Purely for tkinter pleaseWaitWindow created then destroyed; loop if put in mainwindow
 
 
 def is_command_available(command, opt, internal=True):
@@ -238,18 +239,16 @@ def run_bash_script(script_title, script_contents, parent=wgse.window, direct=Fa
 
     DEBUG(f'Starting command: {" ".join(command).strip()}')
 
-    # Keepawake on Linux requires elevated (SUDO) privileges. No way to request a drop of elevated.
-    # elevate(show_console=True)  # Request elevated privilages from the user on Linux
-    if wgse.os_plat != "Linux":     # and etime > 3600 and os.getuid() != 0:
-        set_keepawake()
-
     if wgse.window and wgse.dnaImage:       # if windowing system created and setup (for outside, command line calls)
         show_please_wait_window(script_title, parent)
 
-    run_external_program(script_title, command)
+    # Keepawake on Linux requires elevated (SUDO) privileges. No way to request a drop of elevated.
+    # elevate(show_console=True)  # Request elevated privilages from the user on Linux
+    if wgse.os_plat != "Linux":     # and etime > 3600 and os.getuid() != 0:
+        with keep.running():
+            run_external_program(script_title, command)
+    else:
+        run_external_program(script_title, command)
 
     if wgse.window and wgse.dnaImage:
         finishWait()
-
-    if wgse.os_plat != "Linux":
-        unset_keepawake()

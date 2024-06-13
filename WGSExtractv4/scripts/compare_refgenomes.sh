@@ -11,7 +11,7 @@
 
 # Figure out what we have to do in the current directory; or if explicitly set in the parameter list
 shopt -s nullglob
-if (( $# != 2 )); then
+if [ $# -ne 2 ]; then
   echo "Usage: $0 ref_gen_1 ref_gen_2"
   exit
 fi

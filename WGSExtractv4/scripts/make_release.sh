@@ -98,16 +98,16 @@ case $pack in
 esac
 
 if $make_installer ; then
-    case $track in
-      alltracks)
-              make_Dev=true
-              make_Alpha=true
-              make_Beta=true   ;;
-      dev)    make_Dev=true    ;;
-      alpha)  make_Alpha=true  ;;
-      beta)   make_Beta=true   ;;
-      *)      onError "Bad or missing track designator for installer package \"$2\"" $usage  ;;
-    esac
+  case $track in
+    alltracks)
+            make_Dev=true
+            make_Alpha=true
+            make_Beta=true   ;;
+    dev)    make_Dev=true    ;;
+    alpha)  make_Alpha=true  ;;
+    beta)   make_Beta=true   ;;
+    *)      onError "Bad or missing track designator for installer package \"$2\"" $usage  ;;
+  esac
 fi
 
 # If making an installer, we need the jq JSON file parser. Normally in Macports. If not available, grab it from the net
@@ -178,7 +178,7 @@ bom_outdated() {    # $1 bom file to check
 echo
 echo '================================================================================'
 # We leave dev.bom around for multiple runs.  BOM is just a listing of the directory tree.  Not version
-#  stamped (file or dir). Check if any included files have been updated since created. If so, recreate
+#  stamped (file or dir). Check if any included files have been updated since created. If so, recreate BOM
 if bom_outdated dev.bom ; then
   echo
   echo 'Making new BOM listing of directory' "$(basename "$wgse_FP")"
@@ -188,8 +188,8 @@ if bom_outdated dev.bom ; then
 
   echo
   echo 'Trimming new BOM listing to just release files (drop python/, cygwin64/, etc)'
-  lsbom dev_all.bom | \
-    grep -v "^./yleaf_3\|^./jre\|^./python\|^./cygwin64\|^./msys2\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
+  lsbom dev_all.bom \
+    | grep -v "^./yleaf_3\|^./jre\|^./python\|^./cygwin64\|^./msys2\|^./IGV\|^./WGSExtract-\|./latest\|.bom" \
     | grep -v "^./reference/genomes/\|^./temp/\|.idea\|__pycache__\|DS_Store\|samtools.exe.stackdump" > dev.lst
     # Strip out content of temp/ and reference/genomes/ but leave empty directory name. GATK in jartools now left in.
     # | grep -v "^./jartools/gatk-\|^./jartools/picard\|^./jartools/GenomeAnalysisTK.jar\|^./jartools/DISCVRSeq.jar"\
@@ -219,8 +219,10 @@ if "$make_program"; then
   lsbom dev.bom | grep "^./program\|^./open_source_licenses\|^./Betav4_Rel\|^.$" > dev_program.lst
   lsbom dev.bom | grep "^./Library\.\|^./Library_\|^./WGSExtract\.\|^./WGSExtract_\|^./scripts" \
     | grep -v "installer.json\|00README\|make_release\|^./scripts/z" >> dev_program.lst
-  { echo "./reference" ; 
-    lsbom dev.bom | grep "seed_genomes.csv\|hg38ToHg19" ; } >> dev_program.lst # Special for 44p3 (reflib patch)
+  {
+    echo "./reference"
+    lsbom dev.bom | grep "seed_genomes.csv\|hg38ToHg19"
+  } >> dev_program.lst # Special for 44p3 (reflib patch; to remain until update reflib version)
 
   mkbom -s -i dev_program.lst dev_program.bom
   rmx dev_program.lst
@@ -317,7 +319,7 @@ get_package_version() {   # $1 is package name
   export cdate="$currentDate"
 }
 
-make_zip () {     # parameter $1 is the package name; $2 the release track if installer package
+make_zip() {     # parameter $1 is the package name; $2 the release track if installer package
   local -i size nowsec packsec
   local track package ver install_pack archive json rarchive rjson onedrive_dest hash mesg
 
@@ -335,7 +337,7 @@ make_zip () {     # parameter $1 is the package name; $2 the release track if in
 
   if $install_pack ; then
     archive="WGSExtract-${track}${ver}_$package.zip"
-    json="latest-release-${track}-${cdate}.json"        # Historical; should really be same as archive w/ json suffix
+    json="latest-release-${track}-${cdate}.json"          # Historical; should really be same as archive w/ json suffix
     mesg="$track installer"
 
     if $make_release ; then
@@ -343,7 +345,7 @@ make_zip () {     # parameter $1 is the package name; $2 the release track if in
       rjson="latest-release-${track}.json"
     fi
 
-  else                                                    # all packages other than the installer
+  else 							  # any package other than the installer
     archive="WGSExtract-${ver}_$package.zip"
     mesg="package $package"
 
@@ -387,7 +389,7 @@ make_zip () {     # parameter $1 is the package name; $2 the release track if in
   packsec=$(date -j -f "%d%b%Y" "$cdate" +%s)         # adds the current hh:mm:ss to retrieved date seconds
 
   echo
-  # If package success (purely size check) and now is before release date, then copy to cloud server
+  # If package creation success (sanity size check before release date), then copy to cloud server
   if (( 25000 < size  && nowsec <= packsec )); then
 
     # Make sure OneDrive is there and ready for us to copy the files
@@ -403,21 +405,20 @@ make_zip () {     # parameter $1 is the package name; $2 the release track if in
       onedrive_dest+="_$track"      # Installer packages are unique per track (could mix in the same folder)
 
       echo "Copying package $package for track $track to $onedrive_dest"
-
-      echo cpx "$archive" "$onedrive_dest"
-      echo cpx "$json" "$onedrive_dest"
+      cpx "$archive" "$onedrive_dest"
+      cpx "$json" "$onedrive_dest"
 
       # If making a release, copy release files to generic latest to make available to all users
       if $make_release ; then      # Turn off for now; manually verify and copy later
         echo "Copying latest release $package for track $track to $onedrive_dest"
-        echo cpx "$archive" "${onedrive_dest}/$rarchive"
-        echo cpx "$json" "${onedrive_dest}/$rjson"
+        cpx "$archive" "${onedrive_dest}/$rarchive"
+        cpx "$json" "${onedrive_dest}/$rjson"
 
       fi
 
     else
       echo "Copying package $package to $onedrive_dest"
-      echo cpx "$archive" "$onedrive_dest"
+      cpx "$archive" "$onedrive_dest"
 
     fi
   else
@@ -434,7 +435,7 @@ echo '==========================================================================
 echo 'Making ZIP file(s) from created BOM list(s)'
 
 # make_zip full               # no longer created
-if "$make_installer"; then    # Recall that alltracks simply sets all three make_track variables to true
+if "$make_installer" ; then   # Recall that alltracks simply sets all three make_track variables to true
   "$make_Dev"   && echo '' && make_zip installer Dev
   "$make_Alpha" && echo '' && make_zip installer Alpha
   "$make_Beta"  && echo '' && make_zip installer Beta
