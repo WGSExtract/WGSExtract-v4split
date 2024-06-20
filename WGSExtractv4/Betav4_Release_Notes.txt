@@ -7,6 +7,12 @@ Releases are shown latest first and back to the initial **Beta v2 release of 18 
 v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was first released in May 2019.
 
 Version 4 release:
+
+# **20 Jun 2024 (4.44 patch 6 Program)
+* Cleanup to allow unaligned BAMs.  Somehow lost this feature over time. Key is their header is missing all SQ fields.  And certain calculations will fail (determining reference genome, paired end type, etc). Added new "Align" state (in addition to Sort and Index ones) to capture issue and then use that to disable user buttons like "To CRAM", "To WES", "Index", "Sort". Required fixes in other areas to detect if unaligned BAM and thus avoid anomolous calculations (paired-end type, etc). FYI, Unaligned BAMS are used in place of FASTQs in Broad Institutes true Best Practices pipeline. As this is an "off label" use of the SAM file spec, there is no specific definition of how to detect an unaligned BAM.
+
+* Minor (bug) fixes; internal updates
+
 # **13 Jun 2024 (4.44 patch 5 Program, v46 Installer)
 * Minor (bug) fixes; internal updates
   * Rewrote wakepy use in commandprocessor.py due to change in program UI with v0.8 and greater. Forced version requirement in Python PIP installer for wakepy (scripts/zinstall_common.sh).

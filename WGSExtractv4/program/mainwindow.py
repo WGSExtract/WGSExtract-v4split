@@ -216,6 +216,7 @@ def update_action_buttons():
     # Override BAM File area buttons if BAM and Output Directory are set even if Stats is not yet set
     if wgse.BAM and wgse.outdir and wgse.outdir.FP:
         set_BAM_window_settings()
+
     if wgse.outdir and wgse.outdir.FP:       # Primary input buttons only require outdir be set
         bamSelectButton.configure(state="normal")       # For BAM / CRAM file selection; may be set from saved settings
         bamAlignButton.configure(state="normal")        # For FASTQ; can do Align, fastp, and fastqc as soon as output
@@ -316,6 +317,8 @@ def clear_BAM_window_settings():
     bamRealignButton.grid_remove()
     bamUnselectButton.grid_remove()
 
+    bamUnalignButton.configure(state="disabled")
+
 
 def set_BAM_window_settings():
     """
@@ -356,7 +359,6 @@ def set_BAM_window_settings():
 
     bamFsizeLabel.configure(text=wgse.BAM.filestatus_str())     # Now called File Stats as has sort and index status:
 
-    bamIdxstatsButton.configure(state="normal");  bamIdxstatsButton.grid()     # Always show
     bamHeaderButton.configure(state="normal");    bamHeaderButton.grid()       # Always show
 
     # For Sort and Index buttons that serve as status indicators also; disable if already done and not DEBUG mode
@@ -367,30 +369,47 @@ def set_BAM_window_settings():
         bamSortButton.configure(state="disabled" if wgse.BAM.Sorted else "normal",
                                 text=wgse.lang.i18n["Sorted"] if wgse.BAM.Sorted else wgse.lang.i18n["Sort"],
                                 command=button_sort_BAM)
-    bamSortButton.grid()        # Make button visible because BAM File is set now
+
     if wgse.DEBUG_MODE and wgse.BAM.Indexed:   # For developers only
         bamIndexButton.configure(state="normal", text=wgse.lang.i18n["Unindex"], command=_button_unindex_BAM)
     else:
         bamIndexButton.configure(state="disabled" if wgse.BAM.Indexed else "normal",
                                  text=wgse.lang.i18n["Indexed"] if wgse.BAM.Indexed else wgse.lang.i18n["Index"],
                                  command=button_index_BAM)
-    bamIndexButton.grid()       # Make button visible because BAM File is set now
 
     # Additional buttons that are initially invisible and should now be made visible
     if wgse.BAM.file_type == "BAM":
         bamConvertButton.configure(state="normal", text=wgse.lang.i18n["ToCRAM"], command=button_BAM_to_CRAM)
     elif wgse.BAM.file_type == "CRAM":
         bamConvertButton.configure(state="normal", text=wgse.lang.i18n["ToBAM"], command=button_CRAM_to_BAM)
-    bamConvertButton.grid()  # Make button visible
 
     bamWESButton.configure(state="normal", text=wgse.lang.i18n['ToPozBAM' if wgse.BAM.Yonly else 'ToWESBAM'])
-    bamWESButton.grid()
+
+    # Make these buttons visible if an aligned BAM
+    if wgse.BAM.Aligned:
+        bamSortButton.grid()
+        bamIndexButton.grid()
+        bamConvertButton.grid()
+        bamWESButton.grid()
+
+    else:
+        bamSortButton.grid_remove()
+        bamIndexButton.grid_remove()
+        bamConvertButton.grid_remove()
+        bamWESButton.grid_remove()
+
+    bamIdxstatsButton.configure(state="normal" if wgse.BAM.Aligned else "disabled")
+    bamIdxstatsButton.grid()  # Todo Should we make some FASTQ style stats available even if unaligned BAM?
 
     bamRealignButton.configure(state="normal")
     bamRealignButton.grid()     # Make button visible
 
     bamUnselectButton.configure(state="normal")
     bamUnselectButton.grid()     # Make button visible
+
+    # in FASTQ frame
+    bamUnalignButton.configure(state="normal")
+    bamUnalignButton.grid()
 
 
 def button_select_BAM_file():
@@ -448,7 +467,7 @@ def set_BAM_file(BAM_FN):
 
     except BAMContentErrorFile as err:
         # Identical content at this point to normal error as file was added into reason already
-        if err.reason != "RefGen":      # Special to indicate error already reported
+        if err.reason != "RefGen":      # Special to byoass error when already reported
             wgse_message("error", 'InvalidBAMTitle', True,
                           wgse.lang.i18n['errBAMFile'].replace("{{BAMF}}", BAM_FN) + err.reason)
         if wgse.BAM:                    # If set, then delete due to error and restore old value ;
@@ -467,18 +486,19 @@ def set_BAM_file(BAM_FN):
                      wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) + warn.reason)
         # Simply fall through after issuing warning
 
-    else:                               # Setup new BAM without exception; check for other issues to warn about
-        if not (wgse.BAM.Sorted and wgse.BAM.Indexed):
-            # Warn about not collecting stats on initial BAM load if not sorted and/or indexed.
-            wgse_message("warning", 'FrameBAM', True,
-                         wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) +
-                         wgse.lang.i18n['warnBAMNoStatsNoIndex'])
+    else:                                       # Setup new BAM without exception; check for other issues to warn about
+        if wgse.BAM and wgse.BAM.Aligned:
+            if not (wgse.BAM.Sorted and wgse.BAM.Indexed):
+                # Warn about not collecting stats on initial Aligned BAM load if not sorted and/or indexed.
+                wgse_message("warning", 'FrameBAM', True,
+                             wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) +
+                             wgse.lang.i18n['warnBAMNoStatsNoIndex'])
 
-        elif wgse.BAM.file_type == "CRAM" and not wgse.BAM.Stats:  # Do not need to warn about both; one is enough
-            # Warn about need to collect stats on CRAM file; if did not pick up stats from a previous run
-            wgse_message("warning", 'FrameBAM', True,
-                         wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) +
-                         wgse.lang.i18n['warnCRAMNoStats'])
+            elif wgse.BAM.file_type == "CRAM" and not wgse.BAM.Stats:  # Do not need to warn about both; one is enough
+                # Warn about need to collect stats on CRAM file; if did not pick up stats from a previous run
+                wgse_message("warning", 'FrameBAM', True,
+                             wgse.lang.i18n['warnBAMFile'].replace("{{BAMF}}", BAM_FN) +
+                             wgse.lang.i18n['warnCRAMNoStats'])
 
     # If still not set, restore old setting (both may be None)
     if not wgse.BAM:
@@ -1175,8 +1195,19 @@ def button_align_BAM(inRealign=False):
     """
     # Todo should main content be moved to bamfile.py?
     def _align_exit(success=False):
-        wgse.BAM = saveBAM if not success else ""
-        mainwindow_resume() if not inRealign else ""
+
+        if not success:
+            wgse.BAM = saveBAM
+
+        else:
+            wgse.tempf.list.append(outd_rawalign_oFN)
+            wgse.tempf.list.append(outd_sorted_oFN)
+            wgse.BAM.R1fastq_FN = f1_FN  # Note: if in realign, and delete FASTQs, need to clear these
+            wgse.BAM.R2fastq_FN = f2_FN
+
+        if not inRealign:
+            mainwindow_resume()
+
         return success
 
     # CAUTION: Only use wgse.BAM if in reAlign; otherwise may be set but not valid for direct Align button click
@@ -1407,7 +1438,7 @@ def button_align_BAM(inRealign=False):
                 fs_str = str(round(fastq_size / 10 ** 9, 0))
                 wgse_message("error", "errNoMemMacOSTitle", True,
                              wgse.lang.i18n["errNoMemMacOS"].replace("SIZE", fs_str))
-                return _align_exit(success=False)
+                return _align_exit()
 
             commands = (
                 f'{samtools} fixmate -m -O bam -@ {cpus} {outd_rawalign_qFN} - |'
@@ -1492,16 +1523,11 @@ def button_align_BAM(inRealign=False):
     # Todo check if Y-only BAM (effectively no reads on other primary sequences).
     #  If so, subset BAM to just Y now as sequences on other chromosomes have misaligned.
 
-    # Replace selected BAM/CRAM and garbage collect old one; return success of change
-    if not set_BAM_file(newBAM_FN):     # Will set wgse.BAM to newBAM and load
-        return _align_exit()
+    # Replace selected BAM/CRAM and garbage collect old one; return success of change and exit appropriately
+    if set_BAM_file(newBAM_FN):
+        return _align_exit(success=True)
 
-    # If finished successfully, then delete RAW and sorted bam file in output directory
-    wgse.tempf.list.append(outd_rawalign_oFN)
-    wgse.tempf.list.append(outd_sorted_oFN)
-    wgse.BAM.R1fastq_FN = f1_FN     # Note: if in realign, and delete FASTQs, need to clear these
-    wgse.BAM.R2fastq_FN = f2_FN
-    return _align_exit(success=True)
+    return _align_exit()
 
 
 def _name_from_FASTQ(fastq_file):

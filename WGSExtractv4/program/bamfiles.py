@@ -96,6 +96,7 @@ class BAMFile:
 
         self.gender    = None
 
+        self.Aligned   = False
         self.Sorted    = False
         self.Indexed   = False
         self.low_coverage = False
@@ -193,7 +194,7 @@ class BAMFile:
         run_bash_script("GetBAMHeader", commands)
 
         bamhead_oFN = unquote(nativeOS(bamhead_qFN))
-        if not os.path.exists(bamhead_oFN) or os.path.getsize(bamhead_oFN) < 600:  # Command success check
+        if not os.path.exists(bamhead_oFN) or os.path.getsize(bamhead_oFN) < 25:  # Command success check
             raise BAMContentError('errBAMHeader')
         try:
             with open(bamhead_oFN, "r") as f:
@@ -203,15 +204,16 @@ class BAMFile:
 
         if "SO:coordinate" in self.Header:
             self.Sorted = True
-        elif "SO:unsorted" in self.Header:
+        elif "SO:unsorted" in self.Header or "SO:unknown" in self.Header or "SO:queryname" in self.Header:
             self.Sorted = False
         else:
-            DEBUG(f"ERROR: BAM coord sorted state in Header?: {self.Header[0]}")
+            firstline = self.Header.partition('\n')[0]
+            DEBUG(f"ERROR: Unknown BAM sorted state in Header?: {firstline}")
         DEBUG(f"Bam Coord Sorted? {self.Sorted}")
         
         self.Indexed = self.check_for_bam_index()
 
-        self.determine_reference_genome()       # Only need header available to determine reference_genome
+        self.determine_reference_genome()       # Only need header to determine reference_genome or if unaligned BAM
 
     def process_bam_body(self, reentrant=None):
         """
@@ -266,8 +268,8 @@ class BAMFile:
         # Re-entrant code allows two runs of sampling from the BAM; numsamp then lonsamp additional
         numsamp = 20000             # Typically can get away with first numsamp as sample size
         lonsamp = numsamp * 29      # Nanopore long read BAMs need more samples; have more variance
-        nstep = numsamp / 10
-        lstep = lonsamp / 10
+        nstep = numsamp // 10
+        lstep = lonsamp // 10
         if first_time:
             commands = f'{samtools} view {cram_opt} {bamfile} | {head} -{numsamp} > {flagfile_qFN} \n'
             run_bash_script('ButtonBAMStats2', commands)  # not running stats again; so simply do it
@@ -295,7 +297,8 @@ class BAMFile:
                 if wgse.DEBUG_MODE and lencnt % nstep == 0 and (first_time or lencnt % lstep == 0) and lencnt > 0:
                     lenstd = sqrt(lenM2 / (lencnt - 1)) if lencnt > 2 else 0
                     sizstd = sqrt(sizM2 / (sizcnt - 1)) if sizcnt > 2 else 0
-                    # DEBUG(f'@Count: {lencnt} - Read Avg: {lenmean:,.0f}, {lenstd:,.0f};  Insert Avg: {sizmean:,.0f}, {sizstd:,.0f}')
+                    DEBUG(f'@Count: {lencnt} - Read Avg: {lenmean:,.0f}, {lenstd:,.0f};'  
+                          f'Insert Avg: {sizmean:,.0f}, {sizstd:,.0f}')
 
                 # Process FLAG field (2nd col) with 0x1 mask; 1 to indicate paired-end or 0 for single-end reads
                 # Will keep running sum using +1 for each paired read and -1 for each single-end read
@@ -336,18 +339,16 @@ class BAMFile:
         DEBUG(f'Read Length: {lenmean:,.0f}, Insert Size: {sizmean:,.0f}')
 
         # Some things are always determinate in the first, shorter pass
-        if first_time:
+        if first_time:  #  and self.SNCount > 0:
             # Determine read type based on clear majority
-            self.ReadType = "Paired" if readtyp > nstep else \
-                            "Single" if readtyp < -nstep else \
-                            "Unknown"  # Schroedingers paradox
+            self.ReadType = "Paired" if readtyp > nstep else "Single" if readtyp < -nstep else "Unknown"  # Schroedingers paradox
             DEBUG(f'Read Segment Type: {self.ReadType}-end (scale:{readtyp})')
 
             if self.ReadType == "Unknown":
                 # FLAG indicates a near equal mix of paired and single end reads (within 10%)
                 raise BAMContentWarning('warnBAMBadReadType')
 
-            if self.ReadType == "Paired" and sizcnt == 0:
+            if self.ReadType == "Paired" and sizcnt == 0 and self.Aligned:
                 # No insert length because RNEXT never '='; but FLAGS indicate Paired -- inconsistent
                 raise BAMContentErrorFile('errBAMInconsistentReadType', flagfile_oFN)
 
@@ -382,6 +383,9 @@ class BAMFile:
 
         if self.Stats:      # Set by a successful process_samtools_idxstats run so nothing to do
             return          # Already ran idxstats; no need to run again. Just display from stored values.
+
+        if not self.Aligned:    # Cannot calculate stats for an unaligned BAM (except FASTQ style ones, maybe)
+            return
 
         # May be called before output directory is set; so use temporary files area if so (that must be set)
         path = wgse.tempf.FP if not wgse.outdir and wgse.outdir.FP is None else wgse.outdir.FP
@@ -990,9 +994,28 @@ class BAMFile:
                        "Num" if "@SQ\tSN:1\t" in self.Header else \
                        "Acc" if any(x in self.Header for x in accession) else \
                        "Unk"
-        self.SNTypeM = "MT" if "@SQ\tSN:MT" in self.Header or "@SQ\tSN:chrMT" in self.Header else "M"
+
+        self.SNTypeM = "MT" if "@SQ\tSN:MT" in self.Header or "@SQ\tSN:chrMT" in self.Header else \
+                       "M"  if "@SQ\tSN:M" in self.Header or "@SQ\tSN:chrM" in self.Header else \
+                       "Unk"
+
         self.SNCount = self.Header.count('@SQ\tSN:')   # Almost sufficient for an analysis model determination
-        DEBUG(f"SN: {self.SNTypeC}, {self.SNTypeM}; SN#:{self.SNCount}")
+
+        DEBUG(f"SN: {self.SNTypeC}, {self.SNTypeM}; SN Count:{self.SNCount}")
+
+        # If unaligned BAM, simply return and set unknowns. Checks only apply to SAM/BAM; not CRAM. uBAMs used with
+        #  Broad Institute Best Practice in place of FASTQs. Should scan all reads in body to assure they are all
+        #  unmapped; in case these header variations are not indicative. uBAM is not defined anywhere.
+        #  java -Xmx1G -jar picard.jar ReverSam I=input.aligned.bam O=output.unaligned.bam SANITIZE=true
+        if self.SNCount == 0 and not self.Sorted:
+            DEBUG(f"Unaligned BAM: no reference model, etc.")
+            self.Aligned = False
+            self.SNTypeM = "Unk"
+            self.SNTypeM, self.Build, self.RefMito = ("Unk", 0, "Unknown")
+            self.Refgenome = self.RefgenomeNew = "Unaligned"
+            return
+
+        self.Aligned = True
 
         # Possible that header has been shortened if a subset BAM file? So only use chr1, Y and X to check length
         # If only MT or Unmapped (*) in header, then cannot tell RefGenome
@@ -1114,30 +1137,41 @@ class BAMFile:
     def refgenome_str(self):
         """ Create string of ref genome, mito genome, and SN Count of BAM / CRAM for stats """
 
+        if not self.Aligned:
+            result = wgse.lang.i18n["Unaligned"]
+            return result
+
         if self.Refgenome:
             result = self.Refgenome
         else:
             bldstr = f' {str(self.Build)}' if self.Build else ""
             result = wgse.lang.i18n["Unknown"] + bldstr
+
         if self.SNTypeC:
             result += f' ({self.SNTypeC})'
+
         if self.RefMito:
             result += ", " if result else ""
             result += self.RefMito
+
         if self.SNCount:
             result += ", " if result else ""
             result += f'{self.SNCount} {wgse.lang.i18n["SNs"]}'
+
         return result
 
     def filestatus_str(self):
         """ Create string of sorted, indexed and file size status of BAM / CRAM for stats """
         result = ""
-        #if self.Sorted:
-        result += ", " if result else ""
-        result += wgse.lang.i18n["Sorted"] if self.Sorted else wgse.lang.i18n["Unsorted"]
-        #if self.Indexed:
-        result += ", " if result else ""
-        result += wgse.lang.i18n["Indexed"] if self.Indexed else wgse.lang.i18n["Unindexed"]
+        if not self.Aligned:
+            result += wgse.lang.i18n["Unaligned"]
+        else:
+            # if self.Sorted:
+            result += wgse.lang.i18n["Sorted"] if self.Sorted else wgse.lang.i18n["Unsorted"]
+            # if self.Indexed:
+            result += ", " if result else ""
+            result += wgse.lang.i18n["Indexed"] if self.Indexed else wgse.lang.i18n["Unindexed"]
+
         # File size
         result += ", " if result else ""
         result += f'{round(self.file_stats.st_size / (10.0 ** 9), 1)} {wgse.lang.i18n["GBs"]}'
