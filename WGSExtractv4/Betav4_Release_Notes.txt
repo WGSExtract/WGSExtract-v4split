@@ -8,6 +8,12 @@ v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was firs
 
 Version 4 release:
 
+# **24 Jun 2024 (4.44 patch 7 Program, 47 Installer)
+* Minor (bug) fixes; internal updates
+  * Ubuntu 24.04 explicit support added. Is in v5 code but not back ported. One line in zinstall_common.sh but other implications due to newer Python.
+  * Added "export PIP_BREAK_SYSTEM_PACKAGES=1" for PIP install to bypass new python venv setup (for now; not all releases to a higher python version to accept general code changes needed for venv)
+  * Fixed Python 3.12 warnings regarding escapes in strings.  Either combined f-string and raw, or pulled needed escapes for shell commands into separate raw string variable. Some strings with warnings were simply multi-line comments ;( Ubuntu 24.04 has Python 3.12 default.
+
 # **20 Jun 2024 (4.44 patch 6 Program)
 * Cleanup to allow unaligned BAMs.  Somehow lost this feature over time. Key is their header is missing all SQ fields.  And certain calculations will fail (determining reference genome, paired end type, etc). Added new "Align" state (in addition to Sort and Index ones) to capture issue and then use that to disable user buttons like "To CRAM", "To WES", "Index", "Sort". Required fixes in other areas to detect if unaligned BAM and thus avoid anomolous calculations (paired-end type, etc). FYI, Unaligned BAMS are used in place of FASTQs in Broad Institutes true Best Practices pipeline. As this is an "off label" use of the SAM file spec, there is no specific definition of how to detect an unaligned BAM.
 

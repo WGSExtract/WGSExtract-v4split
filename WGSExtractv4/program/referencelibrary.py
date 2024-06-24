@@ -606,7 +606,7 @@ if __name__ == '__main__':
 '''
 '''
     # import pybam    # Written in Python2; having trouble converting
-    # for bam in pybam.read("I:\WGS\RandyYseq\\22731_bwa-mem_hg19_sorted.bam"):
+    # for bam in pybam.read(r"/WGS/RandyYseq/22731_bwa-mem_hg19_sorted.bam"):
     #    print(bam.file_chromosome_lengths)  # quick BAM header without running bash script and samtools view
 
     # PySAM solution -- part of Bioconda; uses cython and htslib library to give Samtools.BCFtools direct access

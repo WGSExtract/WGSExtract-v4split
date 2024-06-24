@@ -158,24 +158,24 @@ if exist "%reldir%" (
     )
 
     REM if !currentVer! GEQ %latestVer% (       REM Now allow multi-part version 4.44p3, so more complicated compare)
-    call :verComp !currentVer! %latestVer%    & REM returns errorlevel -1 for LSS, 0 for EQU, 1 for GTR
+    call :verComp !currentVer! !latestVer!    & REM returns errorlevel -1 for LSS, 0 for EQU, 1 for GTR
     if not %ERRORLEVEL% == -1 (
       if exist "%bashx%" (
         echo(
-        echo *** %upack% package v%latestVer% is up to date ...
+        echo *** %upack% package v!latestVer! is up to date ...
         goto postinstall                      & REM latest already installed; jump out of installation section
       )
     )
   )
 
   set "begin_mesg=Replacing the %upack% package environment ..."
-  set "end_mesg=WGSE %upack% package v%latestVer% installed"
+  set "end_mesg=WGSE %upack% package v!latestVer! upgraded"
   rmdir /s /q %reldir%
 
 ) else (
 
-  set "begin_mesg=Installing a new %upack% package v%latestVer% environment ..."
-  set "end_mesg=WGSE %upack% v%latestVer% base newly installed"
+  set "begin_mesg=Installing a new %upack% package v!latestVer! environment ..."
+  set "end_mesg=WGSE %upack% package v!latestVer! newly installed"
 
 )
 echo(

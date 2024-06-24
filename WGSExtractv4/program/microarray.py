@@ -680,13 +680,17 @@ def _button_CombinedKit(parent_window, parallel=False):
         # Note: liftover_hg38to19 will be Null if not a Build38 BAM so simply puts an empty line when not used
         # Todo more simplication and reduction of intermediate files possible? sed/sort/cat on one line? Avoid more
         #  compression and tabix calls by piping directly?
+        query_pattern = r"'%ID\t%CHROM\t%POS[\t%TGT]\n'"
+        reorder_pattern = (r"'s/chr//; s/\tM\t/\tMT\t/g; s/\///; s/\.\.$/--/; "
+                           r"s/TA$/AT/; s/TC$/CT/; s/TG$/GT/; s/GA$/AG/; s/GC$/CG/; s/CA$/AC/'")
+        tab_pattern = r"$\'\t\'"
+
         commands += (
             f'{tabix} -p vcf {temp_called_vcf}\n'
             f'{bcftools} annotate -Oz -a {refVCFtab_qFN} -c CHROM,POS,ID {temp_called_vcf} > {temp_annotated_vcf}\n'
             f'{tabix} -p vcf {temp_annotated_vcf}\n'
-            f'{bcftools} query -f \'%ID\t%CHROM\t%POS[\t%TGT]\n\' {temp_annotated_vcf} -o {temp_result_tab}\n'
-            f'{sed} \'s/chr//; s/\tM\t/\tMT\t/g; s/\///; s/\.\.$/--/; s/TA$/AT/; s/TC$/CT/; s/TG$/GT/; s/GA$/AG/; '
-            f'    s/GC$/CG/; s/CA$/AC/\' {temp_result_tab} | {sort} -t $\'\t\' -k2,3 -V > {temp_sorted_result_tab}\n'
+            f'{bcftools} query -f {query_pattern} {temp_annotated_vcf} -o {temp_result_tab}\n'
+            f'{sed} {reorder_pattern} {temp_result_tab} | {sort} -t {tab_pattern} -k2,3 -V > {temp_sorted_result_tab}\n'
             f'{cat} {temp_head_qFN} {temp_sorted_result_tab} > "{out_FPB_cmbkit}.txt"\n'
             f'{liftover_tohg19}'
             f'{cmdzip} -j "{out_FPB_cmbkit}.zip" "{out_FPB_cmbkit}.txt"\n'

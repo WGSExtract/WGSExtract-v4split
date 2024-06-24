@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WGS Extract Install Script for Ubuntu Linux
-# Copyright (C) 2020-23 Randolph Harr
+# Copyright (C) 2020-24 Randolph Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -28,7 +28,7 @@ clear
 echo '================================================================================'
 echo 'WGS Extract v4 Installer for Ubuntu LTS'
 echo
-echo 'This installer has only been tested on Ubuntu LTS 18 thru 22. If you are using'
+echo 'This installer has only been tested on Ubuntu LTS 18 thru 24. If you are using'
 echo '  a different version, then you have to adapt this script and others it calls.'
 echo 'For a detailed installation log, see the file temp/install.log'
 echo
@@ -64,6 +64,7 @@ sudox apt -y $aptcmd sed coreutils zip unzip bash grep curl p7zip-full jq &>> te
 sudox apt -y autoremove &>> temp/install.log    # Always seems to outdate some libraries
 echo
 
+# Note: keeping the standard python3 install for the Ubuntu OS version. Just make sure our code can deal with it.
 echo '================================================================================'
 echo "${message} Python3 and its support libraries."
 # shellcheck disable=SC2024

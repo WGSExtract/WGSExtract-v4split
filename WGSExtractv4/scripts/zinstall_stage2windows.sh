@@ -60,6 +60,7 @@ if [[ $OSTYPE =~ "cygwin" ]] && [ ! -d python ]; then
   echo '*** Installing Python 3.10.2 ...'
 
   # https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.9.10.0dot.exe  3.9.10.0
+  # https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.10.2.0dot.exe  3.10.2
   curlx -o Winpython64.exe "https://github.com/winpython/winpython/releases/download/4.6.20220116/Winpython64-3.10.2.0dot.exe"
 
   if [ -e Winpython64.exe ]; then

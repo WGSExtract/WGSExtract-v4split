@@ -54,6 +54,8 @@ pip_install() {
   # bio (brings biopython, numpy, requests urllib3), pyfaidx, pysocks, pySam (python v2 only), elevate
   # note: tkinter must be installed at an OS package level and not via PIP here
 
+  export PIP_BREAK_SYSTEM_PACKAGES=1    # New in Python 3.11+ to allow for local and system environment like MacOS
+
   # Any command line options needed ; setup pip command for the particular OS / Architecture
   opts=( --no-warn-script-location )
 
@@ -65,7 +67,8 @@ pip_install() {
     linux*:x86_64:18*)        pip=( sudo -H python3 -m pip )      # 18.x Ubuntu pip errors; cannot use sudox function call
                                 opts=()  ;;                       # no-warn... not recognized in 18.x Ubuntu pip
     linux*:x86_64:20* | \
-    linux*:x86_64:22*)        pip=( pip3 )  ;;
+    linux*:x86_64:22* | \
+    linux*:x86_64:24*)        pip=( pip3 )  ;;
     linux*:x86_64:micromamba) pip=( pip3 )        # Make sure to save cache files within micromamba environment directory
                                 # shellcheck disable=SC2206
                                 opts+=( --cache-dir "${wgse_FP}/micromamba/cache/pip" $VERBOSE )  ;;
