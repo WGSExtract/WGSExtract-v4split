@@ -234,8 +234,8 @@ seqnam = {
 }
 
 
-# Templates for sequencer ID's used in SN field of BAMs and @seqIDD of FASTQs; see http://bit.ly/2TfoAP2
-# relying on "ordered Dict" (Python 3.7 and later). HWI- prefix appears to be for Solexa original Genome Analyzer series
+# Templates for sequencer ID's used in SN field of BAMs and @seqID of FASTQs; see http://bit.ly/2TfoAP2
+# relying on "ordered Dict" (Python 3.7 and later). HWI- prefix appears to be for Solexa Genome Analyzer series
 # Order similar entries from more specific to more general.
 valid_markdup = ("Illumina", "Solexa", "MGI DNB")
 sequencers = {      # Wanted re.compile for the raw strings but import re not possible as this file is globally imported
@@ -282,14 +282,16 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
     'Illumina MiSeq':            [r"^(M\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
     'MGI DNB T7 (ProPhase)':      [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T7 (ProPhase-bug)':  [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 (ProPhase 2)':    [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 (ProPhase 2)':    [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(E\d{9})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T7 (Dante, 6xxx)':   [r"^(E200006\d{3})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 (BGI)':           [r"^(E[12]\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T7 v1':              [r"^(E1\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 v2':              [r"^(E2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T10 (ProPhase)':     [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
@@ -297,12 +299,12 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
     'MGI DNB T10 (ProPhase-bug)': [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # <NEBULA_ID>_2022_12_10_688579_ProPhase_BP_FP200006640L1C041R06000486480
-    'MGI DNB T10 (ProPhase 2)':   [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(FP2[07]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T10 (ProPhase 2)':   [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(FP2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # NG1MU9RJA2_2023_04_06_093100_ProPhase_BP_FP200009330L1C086R02600469793   (?:/[12])?
-    'MGI DNB T10 (ySeq Riga)':    [r"^(FP270\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T10 v1':             [r"^(FP20\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T10 (BGI)':          [r"^(FP2[07]\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T10 v2':             [r"^(FP27\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB G400':               [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],

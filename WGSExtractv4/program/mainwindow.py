@@ -798,7 +798,7 @@ def result_window_binstats(window, bamtype="WGS"):
     fontb3 = font['12']  # special for date/time/prog_version; by name table entries
 
     # Setup by-Chromosome Frame (main table, left)
-    frame_name = 'FrameBinCov' if bamtype == "WGS" else 'FrameBinCovWES'    # Todo account for POZ vs WES
+    frame_name = 'FrameBinCov' if bamtype == "WGS" else 'FrameBinCovPoz' if wgse.BAM.Yonly else 'FrameBinCovWES'
     byChromFrame = LabelFrame(binstatsWindow, text=wgse.lang.i18n[frame_name], font=fontti)
     byChromFrame.grid(row=0, column=0, padx=5, pady=2)
     byChromFrame.columnconfigure(0, weight=1)

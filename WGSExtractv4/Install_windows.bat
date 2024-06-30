@@ -141,23 +141,24 @@ set currentVer=1
 if exist "%reldir%" (
 
   set "currentJSON=%reldir%\%pack%.json"
-  if exist "%currentJSON%" (
+  if exist "!currentJSON!" (
+
     if "%pack%" == "cygwin64" (
-      %jqx% -r .^"cygwin64^".^"version^" %currentJSON% > temp.txt & set /p  currentVer=<temp.txt & del temp.txt
-      %jqx% -r .^"cygwin64^".^"date^"    %currentJSON% > temp.txt & set /p currentDate=<temp.txt & del temp.txt
-      %jqx% -r .^"cygwin64^".^"URL^"     %currentJSON% > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
+      %jqx% -r .^"cygwin64^".^"version^" !currentJSON! > temp.txt & set /p  currentVer=<temp.txt & del temp.txt
+      %jqx% -r .^"cygwin64^".^"date^"    !currentJSON! > temp.txt & set /p currentDate=<temp.txt & del temp.txt
+      %jqx% -r .^"cygwin64^".^"URL^"     !currentJSON! > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
     ) else (
-      %jqx% -r    .^"msys2^".^"version^" %currentJSON% > temp.txt & set /p  currentVer=<temp.txt & del temp.txt
-      %jqx% -r    .^"msys2^".^"date^"    %currentJSON% > temp.txt & set /p currentDate=<temp.txt & del temp.txt
-      %jqx% -r    .^"msys2^".^"URL^"     %currentJSON% > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
+      %jqx% -r    .^"msys2^".^"version^" !currentJSON! > temp.txt & set /p  currentVer=<temp.txt & del temp.txt
+      %jqx% -r    .^"msys2^".^"date^"    !currentJSON! > temp.txt & set /p currentDate=<temp.txt & del temp.txt
+      %jqx% -r    .^"msys2^".^"URL^"     !currentJSON! > temp.txt & set /p  currentURL=<temp.txt & del temp.txt
     )
+
     if not defined currentURL (set "errmesg=current %pack% JSON file is corrupt" & goto onError)
     if exist "%bashx%" (
       echo(
       echo *** %upack% package v!currentVer!, date !currentDate! installed
     )
 
-    REM if !currentVer! GEQ %latestVer% (       REM Now allow multi-part version 4.44p3, so more complicated compare)
     call :verComp !currentVer! !latestVer!    & REM returns errorlevel -1 for LSS, 0 for EQU, 1 for GTR
     if not %ERRORLEVEL% == -1 (
       if exist "%bashx%" (
@@ -166,6 +167,7 @@ if exist "%reldir%" (
         goto postinstall                      & REM latest already installed; jump out of installation section
       )
     )
+
   )
 
   set "begin_mesg=Replacing the %upack% package environment ..."

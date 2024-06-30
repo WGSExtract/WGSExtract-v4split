@@ -683,7 +683,7 @@ def _button_CombinedKit(parent_window, parallel=False):
         query_pattern = r"'%ID\t%CHROM\t%POS[\t%TGT]\n'"
         reorder_pattern = (r"'s/chr//; s/\tM\t/\tMT\t/g; s/\///; s/\.\.$/--/; "
                            r"s/TA$/AT/; s/TC$/CT/; s/TG$/GT/; s/GA$/AG/; s/GC$/CG/; s/CA$/AC/'")
-        tab_pattern = r"$\'\t\'"
+        tab_pattern = r"$'\t'"
 
         commands += (
             f'{tabix} -p vcf {temp_called_vcf}\n'
