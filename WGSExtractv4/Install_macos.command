@@ -79,13 +79,13 @@ echo '==========================================================================
 
 # If Macports not even installed; simply install
 if [ ! -f "$_localport" ]; then
-  macports_install "2.9.1"
+  macports_install "2.10.1"
 
 # If Macports installed but for the wrong OS; then must uninstall and reinstall
 elif _macports_wrong_OS ; then
   echo "Uninstalling Macports from an earlier MacOS version before installing ..."
   macports_uninstall
-  macports_install "2.9.1"  # Min required for Sonoma
+  macports_install "2.10.1"  # Min required for Sequoia
 
 # Update Macports and any packages as necessary
 else

@@ -75,7 +75,7 @@ export -f macports_uninstall
 macports_install() {
   # todo Macports requires a specific version number and OS name for each MacOS version.  Not known ahead of release.
   #      Need to install the latest release for a given / latest OS version. Read a config file from the server?
-  local ver="$1"   # MacPorts version (latest at time of release; e.g. 2.9.1)
+  local ver="$1"   # MacPorts version (latest at time of release; e.g. 2.10.1)
   local _macportSP="https://github.com/macports/macports-base/releases/download"
   # _macportSP="https://distfiles.macports.org/MacPorts/${_macportSF}"  # requires _macportSF
   local _macportSF
@@ -99,6 +99,7 @@ macports_install() {
     12) _macportSF="MacPorts-${ver}-12-Monterey.pkg"   ;;
     13) _macportSF="MacPorts-${ver}-13-Ventura.pkg"    ;;
     14) _macportSF="MacPorts-${ver}-14-Sonoma.pkg"     ;;
+    15) _macportSF="MacPorts-${ver}-15-Sequoia.pkg"    ;;
     *)  Echo "***ERROR: MacPorts support for MacOS Version: ${_os_vers[0]}.${_os_vers[1]} not yet available in WGS Extract"
         exit 1   ;;
   esac
