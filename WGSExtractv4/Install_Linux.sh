@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC1090
 # WGS Extract Install Script for Linux x86_64 based on Micromamba (Conda/Mamba) bioinformatics tools
-# Copyright (C) 2021-23 Aaron Ballagan
-# Copyright (C) 2023    Randolph Harr
+# Copyright (C) 2021-24 Aaron Ballagan
+# Copyright (C) 2023-24 Randolph Harr
 #
 # Based on the original Install_ubuntu.sh using apt to install bioinformatic tools
 # Copyright (C) 2020-23 Randolph Harr
@@ -12,7 +12,10 @@
 #
 # See https://mamba.readthedocs.io/en/latest/ for more information
 
-micromamba_url="https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-linux-64"
+# Micromamba 2.0.0-0 was released on Sep 25th 2024, which introduced breaking changes
+# The version of the micromamba binary being downloaded is now fixed at 1.5.10-0 to ensure compatibility with this script
+# Todo re-work this script to work with Micromamba 2
+micromamba_url="https://github.com/mamba-org/micromamba-releases/releases/download/1.5.10-0/micromamba-linux-64"
 
 #---------------------------------- Setup common environment ------------------------------------------------------
 export wgse_FP                                # Shellcheck needs (does not affect if already declared)
@@ -76,7 +79,7 @@ fi
 if ldd --version 2>/dev/stdout | head -1 | grep -q 'musl libc' ; then
   error_exit "Found the musl C standard library (as opposed to glibc) on your system." \
              "The micromamba bioinformatics tools require glibc. Consult your Linux" \
-             "distrobution docs for how to run glibc-based programs on your system" \
+             "distribution docs for how to run glibc-based programs on your system" \
              "Enable glibc and then rerun the installer."
 fi
 
@@ -161,7 +164,7 @@ echo_tee "[2/5] Installing Python from Conda Forge into base."
 echo_fnl
 
 # Todo 3.12.* triggers new warnings on some constructs still in use (remove in v5)
-micromamba install $verbosem -y -r "$microdir" -c conda-forge 'python=3.11.*' pip tk 2>&1 | echo_tee
+micromamba install $verbosem -y -r "$microdir" -c conda-forge 'python=3.11.*' pip tk=*=xft_* 2>&1 | echo_tee
 micromamba_abort "Failed to install Python "
 
 echo_tee "--------------------------------------------------------------------------------"
@@ -175,7 +178,7 @@ micromamba_abort "Failed to install JDK8"
 micromamba update -y -a &>/dev/null
 
 micromamba deactivate 2>&1 | echo_tee                            ; micromamba_abort "Failed deactivating sub-base jdk8"
-micromamba activate --prefix "${microdir}/jdk11" 2>&1 | echo_tee ; micromamba_abort "AFailed activating sub-base jdk11"
+micromamba activate --prefix "${microdir}/jdk11" 2>&1 | echo_tee ; micromamba_abort "Failed activating sub-base jdk11"
 micromamba install $verbosem -y -r "${microdir}/jdk11" -c conda-forge 'openjdk=11.0.15' 2>&1 | echo_tee
 micromamba_abort "Failed to install JDK11"
 micromamba update -y -a &>/dev/null

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WGS Extract MacOSX Uninstall Script
-# Copyright (C) 2020-23 Randolph Harr
+# Copyright (C) 2020-24 Randolph Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -41,7 +41,7 @@ echo '===================== Removing Python Installations ======================
 vers=( 3.8 3.9 3.10 3.11 )    # Versions from WGSE v2 through v4
 
 for (( i=0; i< ${#vers[@]}; i++ )) ; do
-  python_uninstall "${vers[$i]}"
+  python_uninstall "${vers[$i]}" ask
 done
 
 echo
@@ -51,42 +51,17 @@ jdkpacks=( "adoptopenjdk-11.jre"   "zulu-17.jre"        "zulu-8.jre" )    # Vers
 jdknames=( "openJDK v11 (WGSE v3)" "Azul v17 (WGSE v4)" "Azul v8 (WGSEv4)" )
 
 for (( i=0; i< ${#jdkpacks[@]}; i++ )) ; do
-  java_uninstall "${jdkpacks[$i]}" "${jdknames[$i]}"
+  java_uninstall "${jdkpacks[$i]}" "${jdknames[$i]}" ask
 done
 
 echo
 
 echo '=================== Removing MacPorts Installation ============================='
-if [ -f "$_localport" ]; then
-  # Find it hard to believe that only MacPorts installs in /opt/local and we should just wipe it out entirely
-  readq 'Do you want to remove Macports and all its programs [y/N]?'
-
-  if [[ $REPLY =~ ^[Yy]$ ]]; then
-    macports_uninstall			# All macports routines moved to zcommon_macos.sh
-
-  else
-    echo ' ... Leaving the MacPorts application installed.'
-
-  fi
-fi
+macports_uninstall ask
 echo
 
 echo '=================== Removing Apple XCode CLI ==================================='
-# if we wipe out the folder; as instructed by Apple to do, then xcode install script errors when trying to reinstall
-echo 'Uninstalling Apple Xcode CLI ...'
-if [ -d /Library/Developer/CommandLineTools ]; then
-  readq 'Do you want to remove Apple Xcode CLI [y/N]?'
-
-  if [[ $REPLY =~ ^[Yy]$ ]]; then
-    echo " ... removing Apple Xcode CLI."
-	  sudo_rmrx  /Library/Developer/CommandLineTools
-	  echo 'Running: mdfind -name "xcode" may help you find more to uninstall'
-
-  else
-    echo ' ... Leaving the Apple Xcode CLI tools installed.'
-
-  fi
-fi
+apple_cli_uninstall ask
 echo
 
 # Our local MacPorts BASH is no longer available ... so use MacOS v3 that is built-in

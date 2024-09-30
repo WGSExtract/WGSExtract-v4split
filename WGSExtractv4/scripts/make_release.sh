@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WGS Extract script to make release ZIP Archives
-# Copyright (C) 2021-23 Randolph Harr
+# Copyright (C) 2021-24 Randolph Harr
 #
 # We create ZIPs using MacOS Ditto from BOM's to create the archives.  Apple only trusts ZIPs made with Ditto.
 #
@@ -22,8 +22,9 @@ jqURL="https://github.com/jqlang/jq/releases/download/jq-1.7/jq-macos-arm64"  # 
 # releaseURLbase="https://raw.githubusercontent.com/WGSExtract/WGSExtract-Dev/master/" # v3, v4
 releaseURLbase="https://get.wgse.io"   # Changed to wgse.io in v4.44 installer
 
-onedrive_smb="smb://randy-pc2/D/"
-onedrive_mnt="/Volumes/D"
+# onedrive_smb="smb://randy-pc2/D/"
+# onedrive_mnt="/Volumes/D"
+onedrive_mnt="/Users/Randy"
 onedrive_base="${onedrive_mnt}/Onedrive/WGSEReleases/WGSEReleasev4split/"
 
 script=$(basename "${BASH_SOURCE[0]}")
@@ -393,13 +394,13 @@ make_zip() {     # parameter $1 is the package name; $2 the release track if ins
   if (( 25000 < size  && nowsec <= packsec )); then
 
     # Make sure OneDrive is there and ready for us to copy the files
-    if df "${onedrive_mnt}$" > /dev/null 2>&1 ; then
-      [[ -d "$onedrive_mnt" ]] || sudox mkdir -p "$onedrive_mnt"
-      sudox mount -t smbfs "$onedrive_smb" "$onedrive_mnt"
+    if df "${onedrive_base}$" > /dev/null 2>&1 ; then
+      # [[ -d "$onedrive_mnt" ]] || sudox mkdir -p "$onedrive_mnt"    # changed to use Onedrive cloud app
+      # sudox mount -t smbfs "$onedrive_smb" "$onedrive_mnt"
       $? && onError "Failed to mount Onedrive filesystem to accept new package" $nousage
     fi
 
-    echo "Installing package $package to Onedrive $onedrive_mnt"
+    echo "Installing package $package to Onedrive $onedrive_base"
 
     if $install_pack; then
       onedrive_dest+="_$track"      # Installer packages are unique per track (could mix in the same folder)

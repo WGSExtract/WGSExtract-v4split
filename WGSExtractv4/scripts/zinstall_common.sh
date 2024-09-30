@@ -265,10 +265,10 @@ case $OSTYPE in
     # Only the linux releases have overlapping extensions and so need WGSExtract and Library files renamed
     if [[ "$linux_type" == "micromamba" ]]; then
       rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
-      for file in Library_linux.sh WGSExtract_linux.sh; do mvx $file ${file/_linux} ; done
+      for file in Library_linux.sh WGSExtract_linux.sh; do [-f $file ] && mvx $file ${file/_linux} ; done
     else    # Our historic Ubuntu release (before we had the generic Linux release)
       rmx ./*_linux.sh scripts/*_linux.sh
-      for file in Library_ubuntu.sh WGSExtract_ubuntu.sh; do mvx $file ${file/_ubuntu} ; done
+      for file in Library_ubuntu.sh WGSExtract_ubuntu.sh; do [-f $file ] && mvx $file ${file/_ubuntu} ; done
     fi
     rmx ./*.bat scripts/zinstall_stage2windows.sh
     rmx ./*command ;;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WGS Extract v4 in-place common scipt startup (MacOS specific)
-# Copyright (C) 2021-2023 Randolph Harr
+# Copyright (C) 2021-2024 Randolph Harr
 #
 # Mainly used for install_macos.command and uninstall_macos.command. Adds functions in common such as macports
 # install and uninstall, python uninstall, etc.
@@ -15,60 +15,170 @@ if (( $# != 1 )) || ! (return 0 2>/dev/null) || [[ ! -d "$wgse_FP" ]]; then
   (return 0 2>/dev/null) && return 1 || exit 1
 fi
 
-#------------------------------------ MacOS MacPorts (un)Install  --------------------------------------------
-#  Needed here as Installer may have to uninstall and then do a fresh install
-
 #VERS=`defaults read loginwindow SystemVersionStampAsString`
-
 _build_vers=$(sw_vers -buildVersion)
 IFS="." read -ra _os_vers <<< "$osver"
 if (( _os_vers[0] > 10 )) ; then
   _vers="${_os_vers[0]}.${_os_vers[1]}"       # New major.minor
+  echo "MacOS Version: ${_vers}+build${_build_vers} on ${cpu_arch}"
 elif (( _os_vers[0] = 10 )) ; then
-  _vers="10.${_os_vers[1]}.${_os_vers[2]}"    # Old 10.najor.minor
+  _vers="10.${_os_vers[1]}.${_os_vers[2]}"    # Old 10.major.minor
+  echo "MacOSX Version: ${_vers}+build${_build_vers} on ${cpu_arch}"
 else
   _vers="unknown"
+  echo "MacOS Version unknown, build${_build_vers} on ${cpu_arch}"
 fi
-echo "MacOSX Version: ${_vers}+build${_build_vers} on ${cpu_arch}"
 echo
 export _os_vers     # Normally local as only used in routine below but treated like global in case not sourced
+
+#------------------- MacOS Command Line Interface (language compilation) tools  (un)Install  ------------------------
+
+_cli_old_version() {
+  # MacPorts requires a minimum xcode CLI version depending on the MacOS version
+  local cli_min minver cli_cur curver
+
+  case ${_os_vers[0]} in
+    10)   # Original MacOSX on x86_64 platform
+      case ${_os_vers[1]} in
+        15) cli_min=11.3   ;;
+        14) cli_min=10.0   ;;
+        13) cli_min=9.0    ;;
+        12) cli_min=8.0    ;;
+         *) Echo "***ERROR: WGS Extract and Macports cannot support older MacOS version 10.${_os_vers[1]}"
+            exit 1   ;;
+      esac   ;;
+
+    # New MacOS versioning
+    11) cli_min=12.2   ;;
+    12) cli_min=13.1   ;;
+    13) cli_min=14.1   ;;
+    14) cli_min=15.0   ;;
+    15) cli_min=16.0   ;;
+    *)  Echo "***ERROR: WGS Extract / MacPorts support for MacOS Version: ${_os_vers[0]}.${_os_vers[1]} is not yet available"
+        exit 1   ;;
+  esac
+  IFS="." read -ra minver <<<"$cli_min"
+
+  cli_cur=$(pkgutil --pkg-info=com.apple.pkg.CLTools_Executables | grep "version" | cut -f2 -d' ')
+  IFS="." read -ra curver <<<"$cli_cur"
+
+  (( curver[0] < minver[0] || curver[1] < minver[1] )) && return 0 || return 1
+}
+
+
+apple_cli_uninstall() {
+  # note: Apple instructs to simply remove the folder to unintall xcode cli tools. Simply removing the folder
+  #       sometimes causes later reinstalls of the tools to fail.  No real workaround.
+  # If $1 == "ask", then query the user whether to remove or not
+  local ask remove
+  [[ $1 == "ask" ]] && ask=true || ask=false
+
+  [ ! -d /Library/Developer/CommandLineTools ]  && return 0
+
+  remove=true
+  if $ask ; then
+    readq 'Do you want to remove Apple Xcode CLI [y/N]?'
+    [[ $REPLY =~ ^[Yy]$ ]] && remove=true || remove=false
+  fi
+
+  if $remove ; then
+    $ask && echo " ... removing Apple Xcode CLI."
+    sudo_rmrx  /Library/Developer/CommandLineTools
+    $ask && echo 'Running: mdfind -name "xcode" may help you find more to uninstall'
+
+  elif $ask ; then
+    echo ' ... Leaving the Apple Xcode CLI tools installed.'
+
+  fi
+}
+export -f apple_cli_uninstall
+
+apple_cli_install() {
+  (( ${_os_vers[0]} > 14 )) && cli_min="^version: 16" || cli_min="^version: 15"
+
+  if xcode-select -p &> /dev/null; then
+    if ! _cli_old_version ; then
+      echo "Apple Xcode CLI tools already installed (minimum version for MacPorts met)"
+      return
+    fi
+
+    echo "Uninstalling an older version of Xcode CLI tools as a newer version is needed."
+    apple_cli_uninstall noask
+  fi
+
+  echo 'Installing Apple Xcode CLI; needed for the MacPorts packages and Python PIP modules'
+  # ${sudox} xcode-select --install.  # only schedules installer; below touch does the same
+  touch /tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress;
+  _prod=$(softwareupdate -l | \
+      grep "\*.*Command Line" | \
+      head -n 1 | awk -F"Command" '{print $2}' | \
+      sed -e 's/^ *//' | \
+      tr -d '\n')
+  softwareupdate -i "Command $_prod" --verbose;		# Do the scheduled install
+
+}
+export -f apple_cli_install
+
+
+#------------------------------------ MacOS MacPorts (un)Install  --------------------------------------------
+#  Needed here as Installer may have to uninstall and then do a fresh install
 
 declare -rx _localport="/opt/local/bin/port"
 
 _macports_wrong_OS() {
-  # If _localport is for the wrong OS; exit code is true (0)
+  # If not installed; then cannot be wrong_OS so return false (1)
+  [ ! -f "$_localport" ] && return 1
+
+  # If _localport is for the wrong OS; exit / return code is true (0)
   "$_localport" info samtools 2>&1 >/dev/null | head -1 | grep -q "Error: Current platform"
 }
 
 macports_uninstall() {
-  if [ ! -f "$_localport" ] ; then
-    return 1
+  # If $1 == "ask", then query the user whether to remove or not
+  local ask remove
+  [[ $1 == "ask" ]] && ask=true || ask=false
+
+  # If not installed, simply return true (0) as successful
+  [ ! -f "$_localport" ] && return 0
+
+  remove=true
+  if $ask ; then
+    readq 'Do you want to remove Macports and all its programs [y/N]?'
+    [[ $REPLY =~ ^[Yy]$ ]] && remove=true || remove=false
   fi
 
-  # See https://guide.macports.org/chunked/installing.macports.uninstalling.html
-  if ! _macports_wrong_OS ; then
-    echo "   Deleting Macports installed packages ..."
-    sudox "$_localport" -fp uninstall installed | grep -v "Cleaning\|Deactivating\|Uninstalling"
-  # else echo "   Attempting to uninstall Macports from an earlier MacOS version ..."
-  fi
+  if $remove ; then
+    # See https://guide.macports.org/chunked/installing.macports.uninstalling.html
 
-  echo "   Deleting MacPorts login credentials ..."
-  sudox dscl . -delete /Users/macports 2> /dev/null
-  sudox dscl . -delete /Groups/macports 2> /dev/null
+    # Can only run "macports uninstall" if MacOS has not been upgraded since macports was installed
+    if ! _macports_wrong_OS ; then
+      echo "   Deleting Macports installed packages ..."
+      sudox "$_localport" -fp uninstall installed | grep -v "Cleaning\|Deactivating\|Uninstalling"
+    fi
 
-  # NOTE: Cannot use our rmrx on /opt/local. So use /opt/local/* with hope MacPorts is the only installation there
-  # MacPorts just has too many common directories to give an explicit list (bin, lib, etc).
-  echo "   Deleting MacPorts installation folders ..."
-  sudo_rmrx /opt/local/* \
-    /Applications/DarwinPorts \
-    /Applications/MacPorts \
-    /Library/LaunchDaemons/org.macports.* \
-    /Library/Receipts/DarwinPorts*.pkg \
-    /Library/Receipts/MacPorts*.pkg \
-    /Library/StartupItems/DarwinPortsStartup \
-    /Library/Tcl/darwinports1.0 \
-    /Library/Tcl/macports1.0 \
-    ~/.macports
+    echo "   Deleting MacPorts login credentials ..."
+    sudox dscl . -delete /Users/macports 2> /dev/null
+    sudox dscl . -delete /Groups/macports 2> /dev/null
+
+    # NOTE: Cannot use our rmrx on /opt/local. So use /opt/local/* with hope MacPorts is the only installation there
+    # MacPorts creates too many directory names to give as an explicit list (bin, lib, etc). But many are common as it is.
+    # MacPorts assumes it was the only thing installed in /opt/local which does not seem kosher.
+    echo "   Deleting MacPorts installation folders ..."
+    sudo_rmrx /opt/local/* \
+      /Applications/DarwinPorts \
+      /Applications/MacPorts \
+      /Library/LaunchDaemons/org.macports.* \
+      /Library/Receipts/DarwinPorts*.pkg \
+      /Library/Receipts/MacPorts*.pkg \
+      /Library/StartupItems/DarwinPortsStartup \
+      /Library/Tcl/darwinports1.0 \
+      /Library/Tcl/macports1.0 \
+      ~/.macports
+
+    elif $ask ; then
+      echo ' ... Leaving the MacPorts application installed.'
+
+    fi
 }
 export -f macports_uninstall
 
@@ -115,13 +225,17 @@ macports_install() {
 }
 export -f macports_install
 
+
+#------------------------------------ MacOS Python (un)Install  --------------------------------------------
+
 _python_rmdeflinks() {
-  # Removes default links for python3 installation. $1 true means to force delete whether target exists or not
-  local file fp
+  # Removes default links for python3 installation. $1 = force means to force delete whether target exists or not
+  local file fp force
+  [[ $1 == "force" ]] && force=true || force=false
 
   for file in idle3 pip3 pydoc3 python3 python3-config python3-intel64 ; do
     fp="/usr/local/bin/$file"
-    [[ -h "$fp" ]] && [[ $1 || ! -e "$fp" ]] && sudo_rmx "$fp"
+    [[ -h "$fp" ]] && [[ $force || ! -e "$fp" ]] && sudo_rmx "$fp"
   done
 }
 
@@ -144,10 +258,10 @@ python_install() {
     if _verComp "$curver" "<" "$newver" ; then
       echo "Default Python v$curver is out of date."
       echo "  Resetting the default from v$curver to v$newver."
-      _python_rmdeflinks true
+      _python_rmdeflinks force
 
-      echo "  We can remove the old v$curver before installing the new one."
-      python_uninstall "${majver}.${minver}"    # Todo Could just remove default links and leave it at that
+      echo "  Removing the old v$curver before installing the new $newver."
+      python_uninstall "${majver}.${minver}" noask   # Todo Could just remove default links and leave it at that
 
     else
       echo "Python v$curver already installed and up-to-date."
@@ -169,33 +283,44 @@ python_install() {
     rmx "$_pythonf"
   fi
 }
-export python_install
+export -f python_install
 
 python_uninstall() {
-  # Allows for one or more versions of python3 to be uninstalled. parameter is majmin like 3.8
+  # Allows for one or more versions of python3 to be uninstalled. $1 is majmin like 3.8. optional $2 is ask / noask
+  local ask remove
+  [[ $2 == "ask" ]] && ask=true || ask=false
 
-  if [ -d "/Library/Frameworks/Python.framework/Versions/$1" ]; then
+  [ ! -d "/Library/Frameworks/Python.framework/Versions/$1" ] && return 0
+
+  remove=true
+  if $ask ; then
     readq "Do you want to remove Python v$1 [y/N]?"
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
-      echo " ... removing Python v$1 libraries and modules ..."
-      sudo_rmrx "/Library/Frameworks/Python.framework/Versions/$1"
-      echo " ... removing Python v$1 application"
-      sudo_rmrx "/Applications/Python $1"
+    [[ $REPLY =~ ^[Yy]$ ]] && remove=true || remove=false
 
-      # Remove version specific symlinks
-      # shellcheck disable=SC2086
-      sudo_rmrx /usr/local/bin/{idle$1,python$1*,pip$1,pydoc$1}
+  fi
 
-      # Remove default symlinks if no longer valid (target is removed)
-      _python_rmdeflinks false
+  if $remove ; then
+    echo " ... removing Python v$1 libraries and modules ..."
+    sudo_rmrx "/Library/Frameworks/Python.framework/Versions/$1"
+    echo " ... removing Python v$1 application"
+    sudo_rmrx "/Applications/Python $1"
 
-    else
-      echo " ... Leaving the Python $1 Application installed."
+    # Remove version specific symlinks
+    # shellcheck disable=SC2086
+    sudo_rmrx /usr/local/bin/{idle$1,python$1*,pip$1,pydoc$1}
 
-    fi
+    # Remove default symlinks if no longer valid (target is removed)
+    _python_rmdeflinks noforce
+
+  elif $ask ; then
+    echo " ... Leaving the Python $1 Application installed."
+
   fi
 }
-export python_uninstall
+export -f python_uninstall
+
+
+#------------------------------------ MacOS Java (un)Install  --------------------------------------------
 
 java_install() {
   # Parameters: dir name, text name, x86 name, arm name
@@ -222,20 +347,28 @@ java_install() {
 
   fi
 }
-export java_install
+export -f java_install
 
 java_uninstall() {
-  # Parameters: dir name, text name
-  if [ -d "/Library/Java/JavaVirtualMachines/$1" ]; then
+  # Parameters: dir name, text name, ask
+  local ask remove
+  [[ $3 == "ask" ]] && ask=true || ask=false
+
+  [ ! -d "/Library/Java/JavaVirtualMachines/$1" ] && return 0
+
+  remove=true
+  if $ask ; then
     readq "Do you want to remove Java JRE $2 [y/N]?"
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
-      echo " ... removing Java JRE $2 ."
-      sudo_rmrx "/Library/Java/JavaVirtualMachines/$1"
+    [[ $REPLY =~ ^[Yy]$ ]] && remove=true || remove=false
+  fi
 
-    else
-      echo " ... Leaving Java JRE $2 installed."
+  if $remove ; then
+    $ask && echo " ... removing Java JRE $2 ."
+    sudo_rmrx "/Library/Java/JavaVirtualMachines/$1"
 
-    fi
+  elif $ask ; then
+    echo " ... Leaving Java JRE $2 installed."
+
   fi
 }
-export java_uninstall
+export -f java_uninstall

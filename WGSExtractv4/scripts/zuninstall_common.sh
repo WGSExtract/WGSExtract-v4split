@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # WGS Extract Uninstall Script for All (common)
-# Copyright (C) 2022-23 Randolph Harr
+# Copyright (C) 2022-24 Randolph Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
 
-# Note: will be in old BASH as exists in MacOS as MacPorts has been deleted by time this is called
+# NOTE: MUST be in old BASH form for MacOS as MacPorts with modern BASH has been deleted by time this is called
 
 # Common environment setup for scripts here; sets some variables used later
 if (( $# != 1 )) ; then

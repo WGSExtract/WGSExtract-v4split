@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # WGS Extract Install Script (Apple MacOS)
 # Copyright (C) 2018-20 Marko Bauer
-# Copyright (C) 2020-23 Randolph Harr
+# Copyright (C) 2020-24 Randolph Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt
@@ -39,20 +39,7 @@ echo
 
 echo '================================================================================'
 # Install Xcode CLI tools first as some Macports and Pythin PIP tool installs need it
-if ! (xcode-select -p &> /dev/null); then
-  echo 'Installing Apple Xcode CLI; needed for the MacPorts packages and Python modules'
-  # ${sudox} xcode-select --install.  # only schedules installer; below touch does the same
-  touch /tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress;
-  _prod=$(softwareupdate -l | \
-      grep "\*.*Command Line" | \
-      head -n 1 | awk -F"Command" '{print $2}' | \
-      sed -e 's/^ *//' | \
-      tr -d '\n')
-  softwareupdate -i "Command $_prod" --verbose;		# Do the scheduled install
-
-else
-  echo 'Apple Xcode CLI tools already installed'
-fi
+apple_cli_install
 echo
 
 echo '================================================================================'
@@ -77,17 +64,17 @@ echo '==========================================================================
 # Now install MacPorts as a way to get additional Unix executables and many of the bioinformatic tools
 # NOTE: See zcommon_macos.sh for MacPorts routines.  Pushed there as also needed in uninstall.
 
-# If Macports not even installed; simply install
+# If Macports installed but for the wrong OS; then must uninstall and reinstall
+if _macports_wrong_OS ; then
+  echo "Uninstalling Macports from an earlier MacOS version ..."
+  macports_uninstall noask
+fi
+
+# If Macports not installed; simply install
 if [ ! -f "$_localport" ]; then
   macports_install "2.10.1"
 
-# If Macports installed but for the wrong OS; then must uninstall and reinstall
-elif _macports_wrong_OS ; then
-  echo "Uninstalling Macports from an earlier MacOS version before installing ..."
-  macports_uninstall
-  macports_install "2.10.1"  # Min required for Sequoia
-
-# Update Macports and any packages as necessary
+# else Update Macports and any packages as necessary
 else
   echo 'Updating Macports and its packages ...'
   sudox "$_localport" selfupdate
@@ -104,12 +91,14 @@ if [ ! -f /opt/local/bin/7zz ]; then
     2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
   sudox ln -s /opt/local/bin/7zz /opt/local/bin/7z    # New 7zip only installs as 7zz
 fi
+
 if [ ! -f /opt/local/bin/samtools ]; then
   echo 'MacPorts is installing the bioinformatic packages (can take 5 - 60 minutes) ...'
   sudox "$_localport" -N install samtools bcftools htslib \
    2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
 fi
 echo 'Finished installing MacPorts base with Unix and bioinformatic packages.'
+echo
 
 # BWA is not in MacPorts! BWA is on homebrew if we decide to switch
 # So grab compiled versions from https://github.com/smikkelsendk/bwa-for-arm/tree/master/bin
