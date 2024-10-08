@@ -210,35 +210,62 @@ def convert_adna():
     global target_file_without_suffix, target_type_name, target_type_suffix
     global target_type_name_all
 
-    # Parameters in are all globals; reset before each call
+    # Parameters are all in globals; reset before each call
     # 4 simultaneous open files; so not using with-as to avoid hideous indentation
     targetfile_oFN = f'{target_file_without_suffix}_{target_type_name}{target_type_suffix}'
     f_targetfile = open(targetfile_oFN, "wb")
+
+    # Write header if this is the first/only target file
     if num_target_files == 1:
         template_head_oFN = f'{templates_oFP}head/{target_type_name}{target_type_suffix}'
         with open(template_head_oFN, "r") as f_template_head:
             head = f_template_head.read()
         f_targetfile.write(head.encode())
 
+    # Initialize for reading called variants
     f_source_file_called = open(source_file_called, "r")
     last_called_line_read = False
     get_next_called_vars()
 
-    template_body_oFN = f'{templates_oFP}body/{target_type_name}{target_type_suffix}'
-    f_template_body = open(template_body_oFN, "r")
-    for template_line in f_template_body:
-        get_template_elements(template_line)    # Side effect: sets global templ_chrom, templ_pos, templ_id
-        while pos1_smaller_than_pos2(called_chrom, called_pos, templ_chrom, templ_pos) and not last_called_line_read:
-            get_next_called_vars()
-        if last_called_line_read or templ_chrom == 0 or templ_pos == 0 or \
-                pos1_bigger_than_pos2(called_chrom, called_pos, templ_chrom, templ_pos):
-            write_line_output_file("00" if "Ancestry" in target_type_name_all else "--")
-            continue
-        elif pos1_equal_to_pos2(called_chrom, called_pos, templ_chrom, templ_pos):
-            write_line_output_file(called_result)
-            continue
+    # Create a dictionary to store ALL variants from WGS
+    called_variants = {}
+    
+    # Read all variants into memory
+    while not last_called_line_read:
+        if called_chrom not in called_variants:
+            called_variants[called_chrom] = {}
+        called_variants[called_chrom][called_pos] = called_result
+        get_next_called_vars()
 
-    f_template_body.close()
+    # Process template file
+    template_body_oFN = f'{templates_oFP}body/{target_type_name}{target_type_suffix}'
+    with open(template_body_oFN, "r") as f_template_body:
+        for template_line in f_template_body:
+            # Get template position
+            get_template_elements(template_line)    # Side effect: sets global templ_chrom, templ_pos, templ_id
+            
+            # Skip invalid template entries
+            if templ_chrom == 0 or templ_pos == 0:
+                write_line_output_file("00" if "Ancestry" in target_type_name_all else "--")
+                continue
+
+            # Look up the variant in our dictionary
+            chrom_variants = called_variants.get(templ_chrom, {})
+            result = chrom_variants.get(templ_pos)
+            
+            if result is not None:
+                # Write the original template line plus the result
+                template_no_newline = template_line.rstrip('\n\r')
+                output = f"{template_no_newline}\t{result}\n"
+                f_targetfile.write(output.encode())
+            else:
+                # Write the original template line plus default value
+                template_no_newline = template_line.rstrip('\n\r')
+                default_value = "00" if "Ancestry" in target_type_name_all else "--"
+                output = f"{template_no_newline}\t{default_value}\n"
+                f_targetfile.write(output.encode())
+
+    # Close files
     f_source_file_called.close()
     f_targetfile.close()
 

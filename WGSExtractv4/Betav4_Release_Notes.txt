@@ -7,6 +7,22 @@ Releases are shown latest first and back to the initial **Beta v2 release of 18 
 v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was first released in May 2019.
 
 Version 4 release:
+# **08 Oct 2024 (51 Installer, 4.44 patch 10 Program)
+* Minor (bug) fixes; internal updates
+  * Fixed typo in last minute edit to zinstall_common.sh that only caused problems with Linux installs (both micromamba and Ubuntu). Was a fix to fix a previous typo that would not leave the WGSExtract.sh and Library.sh files; and still wouldn't.
+  * Fixed introduced error in DEBUG mode font change.  Was dropping change before setting it on redraw after removing the globals a few releases ago.
+  * Added recognition of Novaseq X sequencer
+  * Teemu fixed the microarray generator per company (aconv.py) to be oblivious to out of order coordinates in the template file.  Seems a few have that issue in a few places. Thus improving the resultant generated file.
+
+# **30 Sep 2024 (50 Installer)
+* Fix for Micromamba 2 update that breaks current Linux installer. Fix for TK library that is portable across OSs to allow font sizing.
+* Fix for MacOS v15 Sequoia to check Apple xcode CLI version. Macports on Sequoia requires v16 whereas older OSs have v15.
+
+* Minor (bug) fixes; internal updates
+  * Updated make_release to utilize onedrive app connection to cloud drive; instead of mounting local network storage version (preparing for MacOS stand alone, primary development)
+  * Generalized zcommon_macos.sh install/uninstall routines and added ones for xcode cli. Cleans up the install / uninstall _macos scripts and makes the code more maintainable.
+  * Fixed a nit in the Linux / Ubuntu common installer to only try to rename the file if it exists
+
 # **23 Sep 2024 (4.44 patch 9 Program, 49 Installer)
 * Minor (bug) fixes; internal updates
   * Enable MacOS v15 Sequoia for MacPorts on install. Did not attempt to update the MacPorts nor Python version. Save for v5 release major update still in progress. As it is, need to upgrade Cygwin release to get later htslib/samtools and python to even catchup to msys, ubuntu and macports releases now being used. Note that the change to these release notes causes a change to the program package and thus overall program version given.

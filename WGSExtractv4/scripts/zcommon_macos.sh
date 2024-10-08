@@ -219,7 +219,7 @@ macports_install() {
 
   strip='^--->  Computing\|^--->  Attempting\|^--->  Fetching\|^--->  Verifying\|^--->  Extracting\|^--->  Applying\|'
   strip+='\|^--->  Configuring\|^--->  Building\|^--->  Staging\|^--->  Cleaning\|^--->  Deactivating\|^--->  Activating'
-  # Automatically puts it in _localport area which is /usr/local
+  # Automatically puts it in _localport area which is /opt/local
   sudox installer -package "$_macportSF" -target /  |  grep -v "$strip"
   rmx "$_macportSF"
 }

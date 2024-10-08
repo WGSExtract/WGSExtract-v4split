@@ -251,6 +251,8 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina Novaseq 6000':     [r"^(M_)?(A\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
+    'Illumina Novaseq X':        [r"^(LH\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
+                                  r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina NextSeq 500/550':  [r"^(N[BS]\d{6}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina NextSeq 2000':     [r"^(V\d{5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
@@ -281,40 +283,40 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
     'Illumina MiSeq':            [r"^(M\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'MGI DNB T7 (ProPhase)':      [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 (ProPhase-bug)':  [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 (ProPhase 2)':    [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(E\d{9})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 (Dante, 6xxx)':   [r"^(E200006\d{3})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 v1':              [r"^(E1\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 v2':              [r"^(E2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T10 (ProPhase)':     [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 (ProPhase)':     [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 (ProPhase-bug)': [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 (ProPhase 2)':   [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(E\d{9})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 (Dante, 6xxx)':  [r"^(E200006\d{3})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 v1':             [r"^(E1\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T7 v2':             [r"^(E2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T10 (ProPhase)':    [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # PRO0001117_2022_10_07_688579_ProPhase_BP_FP200006640L1C041R06000486480
     'MGI DNB T10 (ProPhase-bug)': [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # <NEBULA_ID>_2022_12_10_688579_ProPhase_BP_FP200006640L1C041R06000486480
-    'MGI DNB T10 (ProPhase 2)':   [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(FP2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T10 (ProPhase 2)':  [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(FP2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # NG1MU9RJA2_2023_04_06_093100_ProPhase_BP_FP200009330L1C086R02600469793   (?:/[12])?
-    'MGI DNB T10 v1':             [r"^(FP20\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T10 v2':             [r"^(FP27\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB G400':               [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                   r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB G400 FAST':          [r"^([CV]L?100\d{6})(L\d)(C\d{3})(R\d{3})_?(\d{6,8})([/1]?|[/2]?)$",
-                                   r"[CV]L?100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    "MGI DNB G400 (ySeq)":        [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
-                                   r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
-    'PacBio HiFi Revio':          [r"^(m\d{5})_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
-    'Oxford Nanopore':            [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
-    'Unknown':                    [r"^[\S]+$", r"", ""]
+    'MGI DNB T10 v1':            [r"^(FP20\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T10 v2':            [r"^(FP27\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB G400':              [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB G400 FAST':         [r"^([CV]L?100\d{6})(L\d)(C\d{3})(R\d{3})_?(\d{6,8})([/1]?|[/2]?)$",
+                                  r"[CV]L?100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    "MGI DNB G400 (YSEQ)":       [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
+                                  r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
+    'PacBio HiFi Revio':         [r"^(m\d{5}e?)_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
+    'Oxford Nanopore':           [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
+    'Unknown':                   [r"^[\S]+$", r"", ""]
 }
 
 
@@ -349,7 +351,7 @@ os_slash    = None   # type: [str]  # OS Platform file path slash (forward or ba
 os_batch_FS = None   # type: [str]  # OS Platform batch file suffix (.bat or .sh)
 os_threads  = 1                     # OS Platform # of virtual processors; will set later but default is 1 until set
 os_totmem   = 2*10**9               # OS Platform Total available memory for large job use (less 5%)
-os_mem     = "500M"  # type: [str]  # OS Platform amount of memory per thread available (overriden later) (string)
+os_mem      = "500M" # type: [str]  # OS Platform amount of memory per thread available (overriden later) (string)
 os_pid      = 0                     # OS Process ID of this run; just set to 1000 till read to get the type
 
 os_threads_proc = 0                 # To store platform reported settings (with minor corrections)
@@ -447,8 +449,8 @@ def init(interactive=False):
     module / file is imported everywhere and there are conflicts otherwise.
     """
     import os  # os.path, etc
-    import psutil   # cpu_count, virtual_memory().available
-    import locale  # For setting locale for number format (thousands separator, etc)
+    import psutil    # cpu_count, virtual_memory().available
+    import locale    # For setting locale for number format (thousands separator, etc)
     import platform  # platform.system
     # import multiprocessing
 
@@ -674,12 +676,12 @@ def init(interactive=False):
         fastpx_qFN    = f'"{samtools_FP}fastp.exe"'
         fastqcx_qFN   = f'"{install_FP}FastQC/FastQC.jar"'
 
-        jre8 = f'{install_FP}jre8/bin/java'  # If Win10 installer had to install, then local to WGSE
+        jre8 = f'{install_FP}jre8/bin/java'     # If Win10 installer had to install, then local to WGSE
         if not java8x_FN and is_command_available(jre8, "-version", True):
             java8x_FN = jre8
             java8_version = cp_version
 
-        jre17 = f'{install_FP}jre17/bin/java'  # If Win10 installer had to install, then local to WGSE
+        jre17 = f'{install_FP}jre17/bin/java'   # If Win10 installer had to install, then local to WGSE
         if not java17x_FN and is_command_available(jre17, "--version", True):
             java17x_FN = jre17
             java17_version = cp_version
@@ -717,7 +719,7 @@ def init(interactive=False):
         bwamem2x_qFN  = f'"{samtools_FP}bwamem2"'
         # minimap2x_qFN  = f'"{samtools_FP}minimap2"'
         # fastpx_qFN   = f'"{samtools_FP}fastp"'         # Make sure to enable in fastp button as well
-        fastqcx_qFN = f'"{install_FP}FastQC/FastQC.jar"'
+        fastqcx_qFN   = f'"{install_FP}FastQC/FastQC.jar"'
 
         jre8 = f'/Library/Java/JavaVirtualMachines/zulu-8.jre/Contents/Home/bin/java'
         if not java8x_FN and is_command_available(jre8, "-version", True):
@@ -858,7 +860,7 @@ def load_program_version():
 
     global __version__, manual_url
 
-    # Fallback defaultgs
+    # Fallback defaults
     rel_type = "Unk"
     wgse_version = 0
     wgse_date = "1 Jan 1970"

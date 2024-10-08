@@ -86,14 +86,14 @@ echo
 # Filter prolific warnings going to stderr but meant for developers (on MacOS 13 Ventura with new 2.8.0)
 # Then filter out detailed stdout messages except Configuring; want to leave unusual / unexpected messages but ...
 if [ ! -f /opt/local/bin/7zz ]; then
-  echo 'Macports is installing the Unix utilities (can 5 to 60 minutes) ...'
+  echo 'Macports is installing the Unix utilities (can take 5 to 60 minutes) ...'
   sudox "$_localport" -N install bash grep gsed coreutils zip unzip 7zip md5sha1sum jq \
     2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
   sudox ln -s /opt/local/bin/7zz /opt/local/bin/7z    # New 7zip only installs as 7zz
 fi
 
 if [ ! -f /opt/local/bin/samtools ]; then
-  echo 'MacPorts is installing the bioinformatic packages (can take 5 - 60 minutes) ...'
+  echo 'MacPorts is installing the bioinformatic packages (can take 5 to 60 minutes) ...'
   sudox "$_localport" -N install samtools bcftools htslib \
    2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
 fi

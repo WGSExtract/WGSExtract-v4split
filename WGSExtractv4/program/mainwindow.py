@@ -2323,6 +2323,8 @@ def result_window_simple(title, simple_text, file_ext, pts, top=False, wwrap="wo
     """
     Generic simple result window handler.  Provides results given in simple_text and a save and exit button.
     """
+    global simResWindow
+
     font = wgse.fonts.table
 
     # wgse.window.withdraw()        # Maybe hide main window while displaying stats? Turned off for now
@@ -2655,6 +2657,10 @@ def _button_fontsize():
     wresetButton.configure(font=curfont)
 
 
+_fontfaceWindow = None
+_fontface = None
+
+
 def _button_fontface():
     global fontsizeButton, fontfaceButton, fontsetLabel, wresetButton, _fontface, _fontfaceWindow
     from tkinter.font import families
@@ -2877,6 +2883,7 @@ def button_set_language():
         selectLanguageWindow.transient()
     else:
         selectLanguageWindow = Tk()
+
     selectLanguageWindow.title(wgse.lang.i18n["RequestLanguage"] if wgse.lang.language else "Please Select Language")
     selectLanguageWindow.geometry("")
     selectLanguageWindow.protocol("WM_DELETE_WINDOW", lambda win=selectLanguageWindow: button_close(win, False))
