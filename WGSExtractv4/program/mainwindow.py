@@ -23,7 +23,7 @@ import webbrowser   # webbrowser.opennew()
 try:
     import multiqc      # multiqc.run() used only on FastQC output when paired FASTQs to merge into single report
     multiqc_available = True
-except ImportError:
+except (ImportError, TypeError):
     multiqc_available = False
     print("*** WARNING: MultiQC is not available to summarize FASTQC reports.")
 
@@ -33,21 +33,21 @@ try:
     from tkinter import Tk, Toplevel, filedialog, simpledialog, messagebox
     from tkinter import Label, LabelFrame, Text, Scrollbar, StringVar, VERTICAL, HORIZONTAL, LEFT, CENTER, N, S, E, W
     from tkinter.ttk import Notebook, Frame, Style, Combobox
-except ImportError:
+except (ImportError, TypeError):
     print("*** ERROR: WGS Extract is an interactive GUI application that requires tkinter to create windows.")
     print("    Rerun your installer and look for any errors that may be preventing it from installing.")
     exit()
 
 try:
     from tkmacosx import Button
-except ImportError:
+except (ImportError, TypeError):
     from tkinter import Button
 
 from PIL import ImageTk, Image      # , ImageGrab -- not available in Linux (is now, in some)
 # noinspection PyUnresolvedReferences,PyPep8Naming
 try:
     import pyscreenshot as ImageGrab    # Is available in Linux and other platforms (but not all Linux)
-except ImportError:
+except (ImportError, TypeError):
     from PIL import ImageGrab
 
 

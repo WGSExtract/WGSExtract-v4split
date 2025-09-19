@@ -443,7 +443,7 @@ class FontTypes:
     """ def __new__(self):
         try:        # Should never be called if tkinter is not available, but just in case...
             from tkinter.font import families       # Historical reason for isolated import
-        except ImportError:
+        except (ImportError, TypeError):
             print(f'FontTypes class create when tkinter does not exist; in GUI mode?\n')
             return None
         return super(FontTypes, self).__new__(self) """

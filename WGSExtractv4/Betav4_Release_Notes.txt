@@ -7,12 +7,22 @@ Releases are shown latest first and back to the initial **Beta v2 release of 18 
 v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was first released in May 2019.
 
 Version 4 release:
+
+# **19 Sep 2025 (52 Installer, 4.44 patch 11 Program)
+* Minor (bug) fixes; internal updates
+  * Added TypeError to exception checks on module loads. A temporary Python release library error was not getting caught.
+  * Fixed typo in languages.xlsx that prevednted file name from being included in error report on missing AllSNPs file in Microarray CombinedKit processing.
+  * Fixed tools.json URL that was still pointing to old MS Onedrive instead of latest get.wgse.io folder area
+  * Minor tweaks to languages.xlsx to fix relocation of HGP references
+  * Minor tweaks in settings.py for MGI T7 sequencer ID (v1, v2, v2.5 etc)
+  * Extended support for MacOS 26 Tahoe (note: not 16), MacPorts 2.11.5 (from 2.10.x), xcode CLI to 26.0 min (zcommon_macos.sh, Install_macos.command)
+  
 # **08 Oct 2024 (51 Installer, 4.44 patch 10 Program)
 * Minor (bug) fixes; internal updates
   * Fixed typo in last minute edit to zinstall_common.sh that only caused problems with Linux installs (both micromamba and Ubuntu). Was a fix to fix a previous typo that would not leave the WGSExtract.sh and Library.sh files; and still wouldn't.
   * Fixed introduced error in DEBUG mode font change.  Was dropping change before setting it on redraw after removing the globals a few releases ago.
   * Added recognition of Novaseq X sequencer
-  * Teemu fixed the microarray generator per company (aconv.py) to be oblivious to out of order coordinates in the template file.  Seems a few have that issue in a few places. Thus improving the resultant generated file.
+  * Teemu fixed the microarray generator per company (aconv.py) to be oblivious to out of order coordinates in the template file.  Seems a few templates have that issue in a few places. Improves the generated file.
 
 # **30 Sep 2024 (50 Installer)
 * Fix for Micromamba 2 update that breaks current Linux installer. Fix for TK library that is portable across OSs to allow font sizing.

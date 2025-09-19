@@ -22,7 +22,7 @@ import os.path
 from tkinter import Toplevel, Radiobutton, Label, StringVar
 try:
     from tkmacosx import Button
-except ImportError:
+except (ImportError, TypeError):
     from tkinter import Button
 
 from utilities import DEBUG, nativeOS, is_legal_path, unquote, wgse_message

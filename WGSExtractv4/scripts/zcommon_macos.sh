@@ -54,6 +54,7 @@ _cli_old_version() {
     13) cli_min=14.1   ;;
     14) cli_min=15.0   ;;
     15) cli_min=16.0   ;;
+    26) cli_min=26.0   ;;
     *)  Echo "***ERROR: WGS Extract / MacPorts support for MacOS Version: ${_os_vers[0]}.${_os_vers[1]} is not yet available"
         exit 1   ;;
   esac
@@ -210,6 +211,7 @@ macports_install() {
     13) _macportSF="MacPorts-${ver}-13-Ventura.pkg"    ;;
     14) _macportSF="MacPorts-${ver}-14-Sonoma.pkg"     ;;
     15) _macportSF="MacPorts-${ver}-15-Sequoia.pkg"    ;;
+    26) _macportSF="MacPorts-${ver}-26-Tahoe.pkg"      ;;
     *)  Echo "***ERROR: MacPorts support for MacOS Version: ${_os_vers[0]}.${_os_vers[1]} not yet available in WGS Extract"
         exit 1   ;;
   esac

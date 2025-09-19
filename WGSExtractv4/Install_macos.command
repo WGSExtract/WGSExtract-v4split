@@ -72,7 +72,7 @@ fi
 
 # If Macports not installed; simply install
 if [ ! -f "$_localport" ]; then
-  macports_install "2.10.1"
+  macports_install "2.11.5"
 
 # else Update Macports and any packages as necessary
 else

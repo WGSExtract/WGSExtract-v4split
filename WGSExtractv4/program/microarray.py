@@ -10,7 +10,7 @@ import os       # for os.path
 from tkinter import Toplevel, BooleanVar, W, Checkbutton, Label, LabelFrame, Frame
 try:
     from tkmacosx import Button
-except ImportError:
+except (ImportError, TypeError):
     from tkinter import Button
 
 from utilities import nativeOS, DEBUG, unquote, wgse_message
