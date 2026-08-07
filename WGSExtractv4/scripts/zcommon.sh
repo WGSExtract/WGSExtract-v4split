@@ -16,17 +16,19 @@
 
 [[ ":$PATH:" != *":/usr/bin:"* ]] && PATH="/usr/bin:${PATH}" && export PATH     # Cygwin starts with no environment
 
-cursh="$(ps -p$$ | tail -1 | grep -o 'bash')"   # Get shell from process stats; determine if BASH (best solution)
+cursh="$(ps -p$$ | tail -1 | grep -o 'bash')" || cursh="$(ps -p$$ | tail -1 | grep -o 'sh')"   # Get shell from process stats; determine if BASH (best solution)
+[[ -z "$cursh" && -n "$BASH_VERSION" ]] && cursh="bash" # Fallback if ps fails
 
-if (( $# != 1 )) || ! (return 0 2>/dev/null) || [ "$cursh" != "bash" ] ; then
+if (( $# != 1 )) || ! (return 0 2>/dev/null) || [[ ! "$cursh" =~ ^(bash|sh)$ ]] ; then
   printf "Usage: source WGSE_script { install_dir } \n"   # We cannot get a script name in a SHELL independent way
   printf "  WGSE scripts should be sourced and run from a BASH shell.\n"
+  [[ -n "$cursh" ]] && printf "  Current shell detected as: %s\n" "$cursh"
   (return 0 2>/dev/null) && return 1 || exit 1
 fi
 
 # Check for a known OS
 if [[ ! $OSTYPE =~ (msys|cygwin|darwin|linux) ]]; then
-  echo "*** Error: unsupported OSTYPE: $OSTYPE"
+  echo "*** ERROR: unsupported OSTYPE: $OSTYPE"
   (return 0 2>/dev/null) && return 1 || exit 1
 fi
 
@@ -43,7 +45,7 @@ declare wgse_FP                               # Shellcheck needs (does not affec
 if [[ -z $wgse_FP ]] ; then                   # Already set when called from .bat script
   [[ -d $1 ]] && _wgsedir="$1" || _wgsedir=$(dirname "${BASH_SOURCE[0]}")   # Get install directory (possibly via $1)
   _wgseabs=$( cd "$_wgsedir" || true ; pwd -P )   # Resolve any aliases, relative and symlinks (readlink not available)
-  [[ $(basename "$_wgseabs") == "scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs"
+  [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 fi
 
 # Refinement for Cygwin not done elsewhwere
@@ -81,13 +83,32 @@ case $OSTYPE in
     ;;
 
   cygwin*)
-    declare -rx bashx="/bin/bash.exe"
+    trybash="/bin/bash.exe"
+    if ! "$trybash" -c "true" >/dev/null 2>&1; then
+       trybash="/bin/sh.exe"
+    fi
+    declare -rx bashx="$trybash"
     [[ ":$PATH:" != *":/usr/local/bin:"* ]] && PATH="/usr/local/bin:/bin:${PATH}"
     ;;
 
   darwin*)
-    declare -rx bashx="/opt/local/bin/bash"
-    [[ ":$PATH:" != *":/opt/local/bin:"* ]] && PATH="/opt/local/bin:/opt/local/sbin:${PATH}"
+    # Use system bash and include Homebrew paths
+    bashx="/bin/bash"
+    # Add Homebrew paths if they exist
+    if [ -d "/opt/homebrew/bin" ]; then
+      # Apple Silicon Homebrew location
+      [[ ":$PATH:" != *":/opt/homebrew/bin:"* ]] && PATH="/opt/homebrew/bin:/opt/homebrew/sbin:${PATH}"
+      bashx="/opt/homebrew/bin/bash"
+    elif [ -d "/usr/local/Homebrew/bin" ]; then
+      # Intel Homebrew location
+      [[ ":$PATH:" != *":/usr/local/Homebrew/bin:"* ]] && PATH="/usr/local/Homebrew/bin:${PATH}"
+      bashx="/usr/local/Homebrew/bin/bash"
+    elif [ -d "/opt/local/bin" ]; then
+      # MacPorts location
+      bashx="/opt/local/bin/bash"
+      [[ ":$PATH:" != *":/opt/local/bin:"* ]] && PATH="/opt/local/bin:/opt/local/sbin:${PATH}"
+    fi
+    declare -rx bashx
     ;;
 
   linux*)
@@ -153,9 +174,9 @@ case $OSTYPE in
       [ -e /etc/lsb-release ] && IFS='=' read -ra elements <<<"$(grep "ION=\"Ubuntu [12]" /etc/lsb-release)"
       [ ${#elements[@]} -eq 2 ] && IFS=' ' read -ra parts <<<"${elements[1]}"
       [ ${#parts[@]} -gt 1 ] && osver=${parts[1]}
-      if [[ ! ${osver} =~ ^(18|20|22|24) ]]; then
-        echo '***Warning: Currently only support Ubuntu LTS 18 thru 24; setting to 18'
-        osver="18.04.0"
+      if [[ ! ${osver} =~ ^(20|22|24|26) ]]; then
+        echo '***Warning: Currently only support Ubuntu LTS 20 thru 26; setting to 20'
+        osver="20.04.0"
       fi
 
     fi
@@ -177,7 +198,15 @@ case $OSTYPE in
     owgse_FP=$(cygpath -m "$wgse_FP")
     ;;
   darwin*)
-    pythonx="/usr/local/bin/python3"
+    if [ -x "/opt/homebrew/bin/python3.11" ]; then
+        pythonx="/opt/homebrew/bin/python3.11"
+    elif [ -x "/usr/local/Homebrew/bin/python3.11" ]; then
+        pythonx="/usr/local/Homebrew/bin/python3.11"
+    elif [ -x "/usr/local/bin/python3.11" ]; then
+        pythonx="/usr/local/bin/python3"
+    else
+        pythonx="python3"
+    fi
     owgse_FP="$wgse_FP"
     ;;
   linux*)
@@ -206,9 +235,21 @@ sudo_rmrx() { _perform_rmrx "sudo" "$@"; }
 mvx() { \mv -f "$@" || true; }
 sudo_mvx() { sudox mv -f "$@"; }
 cdx() { \cd -P "$1" || true; }               # built-in; but helps ignore the error shellcheck reports
+# Determine working curl command
+CURL_CMD="curl"
+if ! curl --version >/dev/null 2>&1; then
+  # If default curl fails (e.g. missing DLLs in Cygwin), try Windows curl
+  if [ -f "/cygdrive/c/Windows/System32/curl.exe" ]; then
+     CURL_CMD="/cygdrive/c/Windows/System32/curl.exe"
+  elif [ -f "/c/Windows/System32/curl.exe" ]; then
+     CURL_CMD="/c/Windows/System32/curl.exe"
+  fi
+fi
+export CURL_CMD
+
 readq() { echo ; read -n1 -r -p "$@" ; echo ; }  # For 1 char answer from user; $1 query string, optional $2 var to set
 # reada() { read -ra "$@"; }                # For reading into am array variable
-curlx() { curl -k#LC - --retry 5 "$@"; }     # -Z not in curl < v7.66 (Monterey-11 and earlier; Ubuntu 18.04)
+curlx() { "$CURL_CMD" -k#LC - --retry 5 "$@"; }     # -Z not in curl < v7.66 (Monterey-11 and earlier; Ubuntu 18.04)
 # sudov, _perform_rmx and _perform_rmrx defined below; more than a single line
 set +a
 
@@ -220,7 +261,7 @@ sudov() {
   # Use as function call in a statement like "sudov ; sudo -H cmd_of_interest ...."
   # Created to catch improper use of sudo in Cygwin64; simply refreshes the cache or creates a valid cache entry
   if [[ $OSTYPE =~ (msys|cygwin) ]]; then
-    echo "*** internal ERROR: sudo not supported in Windows"
+    echo "*** ERROR (internal): sudo not supported in Windows"
     return 1
   fi
   sudo -v
@@ -394,11 +435,15 @@ get_and_process_refgenome() {
   [ -f "${initf[$1]}"  ] && rmx "${initf[$1]}"
 
   # To get around exclanations embedded in MS Onedrive URLs; no spaces in params so no escaped double quotes needed
+  # echo "DEBUG: Downloading from URL: ${gurl[$1]}"
+  # echo "DEBUG: Destination path: $(pwd)/${initf[$1]}"
+  # echo "DEBUG: Executing command: curlx -o ${initf[$1]} ${gurl[$1]}"
+
   IFS=" " read -ra cmd <<<"curlx -o ${initf[$1]} ${gurl[$1]}"
   "${cmd[@]}"
 
   if _filesizebad "${initf[$1]}" 500000000; then
-    echo "*** Error downloading ${initf[$1]}"
+    echo "*** ERROR downloading ${initf[$1]}"
     [ -f "${initf[$1]}" ] && rmx "${initf[$1]}"
     return
   fi
@@ -407,7 +452,7 @@ get_and_process_refgenome() {
   ${bashx} "$process_refgenomes" "${initf[$1]}"
 
   if _filesizebad "${finalf[$1]}" 500000000; then
-    echo "*** Error processing ${finalf[$1]}"
+    echo "*** ERROR processing ${finalf[$1]}"
     [ -f "${finalf[$1]}" ] && rmx "${finalf[$1]}"
     [ -f "${initf[$1]}"  ] && rmx "${initf[$1]}"
     return
@@ -821,7 +866,12 @@ install_or_upgrade() {
   case $OSTYPE in
     msys* | cygwin*)
       powershell Expand-Archive -LiteralPath "$zipfile" -DestinationPath "$destpath" -Force  ;;
-    darwin*) 7zz x -tzip -y "$zipfile" >/dev/null  ;;
+    darwin*)
+      if command -v 7zz &>/dev/null; then
+          7zz x -tzip -y "$zipfile" >/dev/null
+      else
+          7z x -tzip -y "$zipfile" >/dev/null
+      fi ;;
     linux*)  7z  x -tzip -y "$zipfile" >/dev/null  ;;
   esac
   rmx "$zipfile"

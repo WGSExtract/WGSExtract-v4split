@@ -50,7 +50,7 @@ pip_install() {
   echo '    ... see the file temp/pip_install.log for details'
 
   # List of modules / packages / libraries to install and use in Python
-  libs=( Pillow pyliftover pyscreenshot openpyxl pandas psutil multiqc "wakepy>=0.8" )
+  libs=( Pillow pyliftover pyscreenshot openpyxl pandas psutil "multiqc==1.15" "wakepy>=0.8" )
   # bio (brings biopython, numpy, requests urllib3), pyfaidx, pysocks, pySam (python v2 only), elevate
   # note: tkinter must be installed at an OS package level and not via PIP here
 
@@ -60,16 +60,27 @@ pip_install() {
   opts=( --no-warn-script-location )
 
   case "${OSTYPE}:${cpu_arch}:${osver}" in    # MacOS passes arch as first arg; maj/min version as 2nd; Ubuntu maj as first
-    darwin*:arm64*)           pip=( arch -arm64  /usr/local/bin/pip3 )
-                                libs+=( tkmacosx )  ;;  # MacOS extra package for tkinter colored buttons
-    darwin*:x86_64*)          pip=( arch -x86_64 /usr/local/bin/pip3 )
-                                libs+=( tkmacosx )  ;;
+    darwin*)                  arch_arg=$( [ "${cpu_arch}" = "arm64" ] && echo "-arm64" || echo "-x86_64")
+                              if [ -x "/usr/local/bin/pip3" ] ; then                    # macports location
+                                pip=( arch "${arch_arg}" "/usr/local/bin/pip3")
+                              elif [ -x "/opt/homebrew/bin/pip3.11" ] ; then            # arm64 homebrew location
+                                pip=( "/opt/homebrew/bin/pip3.11" )
+                              elif [ -x "/usr/local/Homebrew/bin/pip3.11" ] ; then      # x86_64 homebrew location
+                                pip=( "/usr/local/Homebrew/bin/pip3.11" )
+                              else
+                                pip=( pip3 )                      # if installed somewhere else; find with PATH
+                              fi
+                              libs+=( tkmacosx )  ;;  # MacOS extra package for tkinter colored buttons
     linux*:x86_64:18*)        pip=( sudo -H python3 -m pip )      # 18.x Ubuntu pip errors; cannot use sudox function call
                                 opts=()  ;;                       # no-warn... not recognized in 18.x Ubuntu pip
-    linux*:x86_64:20* | \
-    linux*:x86_64:22* | \
-    linux*:x86_64:24*)        pip=( pip3 )  ;;
-    linux*:x86_64:micromamba) pip=( pip3 )        # Make sure to save cache files within micromamba environment directory
+    linux*:x86_64:2* |\
+    linux*:aarch64:2* |\
+    linux*:arm64:2* )         pip=( pip3 )  ;;    # All Ubuntu 2x.04 bi-year versions; all archs
+
+    linux*:x86_64:micromamba |\
+    linux*:aarch64:micromamba |\
+    linux*:arm64:micromamba ) pip=( pip3 )
+                                # Make sure to save cache files within micromamba environment directory
                                 # shellcheck disable=SC2206
                                 opts+=( --cache-dir "${wgse_FP}/micromamba/cache/pip" $VERBOSE )  ;;
     msys*:x86_64:* )          pip=( msys2/ucrt64/bin/python -m pip ) ;;   # In bioinfo folder; not on main path
@@ -257,6 +268,7 @@ rmx ./*_Linux.sh scripts/*_Linux.sh                        # Original generic Li
 # We now remove files for OSs that are not installed here; leaving only one OS set of scripts
 case $OSTYPE in
   darwin*)
+    [[ "$mac_type" == "homebrew" ]] && rmx ./*_macos.command || rmx ./*_macos_brew.command
     rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
     rmx ./*_linux.sh scripts/*_linux.sh
     rmx ./*.bat scripts/zinstall_stage2windows.sh  ;;
@@ -275,6 +287,7 @@ case $OSTYPE in
 
   msys*)
     # rmrx cygwin64 python
+    rmx ./install_windows.bat                 # The Cygwin64 installer; common uninstaller
     rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
     rmx ./*_linux.sh scripts/*_linux.sh
     rmx ./*command scripts/*_macos.sh ;;
@@ -282,6 +295,7 @@ case $OSTYPE in
   cygwin*)
     # Leave msys installer in case user wants to switch
     # rmrx msys2
+    rmx ./install_windows-msys.bat            # msys2 installer; common uninstaller
     rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
     rmx ./*_linux.sh scripts/*_linux.sh
     rmx ./*command scripts/*_macos.sh ;;

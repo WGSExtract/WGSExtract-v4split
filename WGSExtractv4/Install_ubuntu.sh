@@ -14,7 +14,7 @@ fastpURL=http://opengene.org/fastp/fastp
 export wgse_FP                                # Shellcheck needs (does not affect if already declared)
 _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script location to determine the install directory
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
-[[ $(basename "$_wgseabs") == "scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in scripts/
+[[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
 cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
@@ -28,8 +28,9 @@ clear
 echo '================================================================================'
 echo 'WGS Extract v4 Installer for Ubuntu LTS'
 echo
-echo 'This installer has only been tested on Ubuntu LTS 18 thru 24. If you are using'
+echo 'This installer has only been tested on Ubuntu LTS 20 thru 26. If you are using'
 echo '  a different version, then you have to adapt this script and others it calls.'
+echo '  Or simply run the install_linux.sh to get a generic conda environment.'
 echo 'For a detailed installation log, see the file temp/install.log'
 echo
 

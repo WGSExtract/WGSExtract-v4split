@@ -358,6 +358,10 @@ def button_select_autosomal_formats():
                         command=cancel_autosomal_formats_window)
     exitButton.grid(column=5, row=0, padx=5, pady=3)
 
+    # Not ready yet
+    for button in [mthfrGenButton, generaButton, meuDNAButton, hov1Button, g1240KButton, g1240hoButton]:
+        button.configure(state="disabled")
+
     # Select Recommended by default and wait for an action button (generate or exit)
     button_select_recommended_autosomal_test()
     selectAutosomalFormatsWindow.update()
@@ -404,15 +408,17 @@ def button_select_every_autosomal_test():
     ldnav2Button.select()
     myheritagev1Button.select()
     myheritagev2Button.select()
-    mthfrGenButton.select()
-    generaButton.select()
-    meuDNAButton.select()
-    g1240KButton.select()
-    hov1Button.select()
-    g1240hoButton.select()
+
+    # mthfrGenButton.select()
+    # generaButton.select()
+    # meuDNAButton.select()
+    # g1240KButton.select()
+    # hov1Button.select()
+    # g1240hoButton.select()
 
     for i in range(len(checkbuttons_results)):
         checkbuttons_results[i] = True
+
     generateSelectedFilesButton.configure(state="normal")
 
 
@@ -439,12 +445,13 @@ def button_deselect_every_autosomal_test():
     ldnav2Button.deselect()
     myheritagev1Button.deselect()
     myheritagev2Button.deselect()
-    mthfrGenButton.deselect()
-    generaButton.deselect()
-    meuDNAButton.deselect()
-    g1240KButton.deselect()
-    hov1Button.deselect()
-    g1240hoButton.deselect()
+
+    # mthfrGenButton.deselect()
+    # generaButton.deselect()
+    # meuDNAButton.deselect()
+    # g1240KButton.deselect()
+    # hov1Button.deselect()
+    # g1240hoButton.deselect()
 
     for i in range(len(checkbuttons_results)):
         checkbuttons_results[i] = False
@@ -502,9 +509,11 @@ def button_generate_selected_autosomal():
     CombinedKitTXT_oFN = nativeOS(f'{out_FPB_cmbkit}.txt')
     CombinedKitZIP_oFN = nativeOS(f'{out_FPB_cmbkit}.zip')
 
+    # Only if CombinedKit available and current ... generate selected buttons
     if os.path.exists(CombinedKitTXT_oFN) and \
         os.path.getmtime(CombinedKitTXT_oFN) > os.path.getmtime(wgse.BAM.file_oFN) and \
         os.path.getsize(CombinedKitTXT_oFN) > minCbnKitSize:
+
         # Now for EACH format selected (other than CombinedKit), add a run of aconv.py (our script)
         #  to take the CombinedKit content and subset it to create the respective format. Note that we
         #  are simply running aconv.py as a stand-alone python program; not importing and calling it.
@@ -522,7 +531,8 @@ def button_generate_selected_autosomal():
                 not (os.path.exists(out_compressed_oFN) and
                      os.path.getmtime(out_compressed_oFN) > os.path.getmtime(CombinedKitTXT_oFN) and
                      os.path.getsize(out_compressed_oFN) > minMicZipsize):
-                # These files only take a minute or two each to create; but if doing all 20, takes awhile. So check
+                # Only takes a minute or two for each; but if doing all 20, takes awhile. So check if already done
+
                 suffix = get_target_type_suffix(kits[i])
                 out_uncompressed_qFN = f'"{out_FPB}_{kits[i]}{suffix}"'
                 out_compressed_qFN = f'"{out_FPB}_{kits[i]}.zip"'

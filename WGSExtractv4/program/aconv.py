@@ -230,40 +230,19 @@ def convert_adna():
     # Create a dictionary to store ALL variants from WGS
     called_variants = {}
     
-    # Read all variants into memory
+    # Read all variants from CombinedKit into memory
     while not last_called_line_read:
         if called_chrom not in called_variants:
             called_variants[called_chrom] = {}
         called_variants[called_chrom][called_pos] = called_result
         get_next_called_vars()
 
-    # Process template file
+    # Process template file and append corresponding result from called_variants to each entry
     template_body_oFN = f'{templates_oFP}body/{target_type_name}{target_type_suffix}'
     with open(template_body_oFN, "r") as f_template_body:
         for template_line in f_template_body:
-            # Get template position
             get_template_elements(template_line)    # Side effect: sets global templ_chrom, templ_pos, templ_id
-            
-            # Skip invalid template entries
-            if templ_chrom == 0 or templ_pos == 0:
-                write_line_output_file("00" if "Ancestry" in target_type_name_all else "--")
-                continue
-
-            # Look up the variant in our dictionary
-            chrom_variants = called_variants.get(templ_chrom, {})
-            result = chrom_variants.get(templ_pos)
-            
-            if result is not None:
-                # Write the original template line plus the result
-                template_no_newline = template_line.rstrip('\n\r')
-                output = f"{template_no_newline}\t{result}\n"
-                f_targetfile.write(output.encode())
-            else:
-                # Write the original template line plus default value
-                template_no_newline = template_line.rstrip('\n\r')
-                default_value = "00" if "Ancestry" in target_type_name_all else "--"
-                output = f"{template_no_newline}\t{default_value}\n"
-                f_targetfile.write(output.encode())
+            write_line_output_file(called_variants.get(templ_chrom, {}).get(templ_pos, "--"))
 
     # Close files
     f_source_file_called.close()

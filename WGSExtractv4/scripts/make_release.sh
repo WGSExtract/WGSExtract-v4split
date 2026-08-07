@@ -56,7 +56,7 @@ nousage=false
 export wgse_FP                                # Shellcheck needs (does not affect if already declared)
 _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script location to determine the install directory
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
-[[ $(basename "$_wgseabs") == "scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in scripts/
+[[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
 cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
@@ -120,9 +120,16 @@ if $make_installer && ! command -v jq &> /dev/null ; then
   fi
 fi
 
-# Assure correct permissions for key files
+# Assure correct permissions for key files and ensure LF line endings for shell scripts
 chmod 0755 ./*.bat ./*.command ./*.sh scripts/*.sh
 chmod 0644 ./*.txt
+
+# Ensure shell scripts have LF line endings (in case they were edited on Windows)
+if command -v sed &> /dev/null; then
+  for f in ./*.sh ./*.command scripts/*.sh; do
+    [ -f "$f" ] && sed -i '' 's/\r$//' "$f" 2>/dev/null || sed -i 's/\r$//' "$f" 2>/dev/null
+  done
+fi
 
 #------------------------------------------------------------------------------------------------------------------
 # We create up to three regular package and three Installer .zip files. One Installer .zip for each release track type.

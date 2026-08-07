@@ -8,6 +8,28 @@ v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was firs
 
 Version 4 release:
 
+# **xx May 2026 (53 Installer, 4.44 patch 12 Program)
+* Added recognition and processing for Genemind SurfSEQ 5000 sequencer
+* Added code to handle install and processing for MacOS 27 Golden Gate using old MacPorts version
+* Added support for Homebrew in place of MacPorts on MacOS
+* Added support for arm64 on Linux / Micromamba install
+* Fixed some CygWin / Msys2 dependencies to work in github YAML environment
+* Cleaned up wgsextract.py to fully enable CLI mode
+* Checked Ubuntu 26.04 correct operation
+* Minor (bug) fixes; internal updates
+  * Simplification in aconv.py result writer
+  * Catch error when no reference model downloaded after get
+  * Catch error when no MacPorts file downloaded
+  * Catch error when no new language selected
+  * Add -v (version) and -a (auto, non-interactive) modes to startup
+  * Clarify runtime exceptions during settings restore
+  * Update script/ entries and top level scripts to handle being run from install_scripts/ and not just scripts/ subdirectory (for Mac's GitHub repo updates)
+  * Added some workarounds for sh.exe impersonating bash.exe in github test environment
+  * Added some UI code for additional microarray targets (meuDNA, genera, mthfr, Reich Lab AADR) but disabled until templates are added
+  * Fixed bug when trying to turn off DEBUG and debug file does not exist (happens if two instances running and do in one then try to do in the other; common state of debug mode via file in home directory).
+  * Forced version in pip install for maultiqc to avoid command argument change in multiqc.run()
+  * Fixed introduced bug several versions ago that did not save language change settings before restore; still need to fix font change one in Debug menu
+
 # **19 Sep 2025 (52 Installer, 4.44 patch 11 Program)
 * Minor (bug) fixes; internal updates
   * Added TypeError to exception checks on module loads. A temporary Python release library error was not getting caught.

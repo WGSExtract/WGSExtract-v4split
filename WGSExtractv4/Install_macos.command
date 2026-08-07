@@ -17,7 +17,7 @@ clear
 export wgse_FP                                # Shellcheck needs (does not affect if already declared)
 _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script location to determine the install directory
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
-[[ $(basename "$_wgseabs") == "scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in scripts/
+[[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
 cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
@@ -89,7 +89,7 @@ if [ ! -f /opt/local/bin/7zz ]; then
   echo 'Macports is installing the Unix utilities (can take 5 to 60 minutes) ...'
   sudox "$_localport" -N install bash grep gsed coreutils zip unzip 7zip md5sha1sum jq \
     2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
-  sudox ln -s /opt/local/bin/7zz /opt/local/bin/7z    # New 7zip only installs as 7zz
+  sudox ln -s /opt/local/bin/7zz /opt/local/bin/7z || true   # New 7zip only installs as 7zz
 fi
 
 if [ ! -f /opt/local/bin/samtools ]; then

@@ -31,6 +31,92 @@ fi
 echo
 export _os_vers     # Normally local as only used in routine below but treated like global in case not sourced
 
+#------------------- MacOS Homebrew (un)Install  ------------------------
+
+# Shared Homebrew package lists
+# Todo pbmm2, a PacBio Minimap2 front-end  https://github.com/PacificBiosciences/pbmm2
+export HOMEBREW_PKGS="bash grep gnu-sed coreutils zip unzip 7zip md5sha1sum jq python@3.11 python-tk@3.11 samtools bcftools htslib bwa minimap2 fastp bowtie2"
+export HOMEBREW_CASKS="zulu@8 zulu@11"
+export HOMEBREW_BIO_PKGS="brewsci/bio/bwa-mem2 brewsci/bio/hisat2"
+
+install_homebrew() {
+  # Check if Homebrew is installed
+  if ! command -v brew &> /dev/null; then
+      if [ -x "/opt/homebrew/bin/brew" ]; then
+          eval "$(/opt/homebrew/bin/brew shellenv)"
+      elif [ -x "/usr/local/bin/brew" ]; then
+          eval "$(/usr/local/bin/brew shellenv)"
+      fi
+  fi
+
+  if ! command -v brew &> /dev/null; then
+      echo "Installing Homebrew..."
+      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+      
+      # Determine where Homebrew was installed
+      if [ -d "/opt/homebrew" ]; then
+          eval "$(/opt/homebrew/bin/brew shellenv)"
+      else
+          eval "$(/usr/local/bin/brew shellenv)"
+      fi
+  fi
+
+  # echo "DEBUG: Homebrew prefix is $(brew --prefix)"
+  # echo "DEBUG: Homebrew bin is $(brew --prefix)/bin"
+
+  echo "Updating Homebrew and packages..."
+  brew update
+
+  echo "Installing required Unix utilities & bioinformatics tools..."
+  brew install $HOMEBREW_PKGS
+  brew install $HOMEBREW_CASKS
+  brew install $HOMEBREW_BIO_PKGS
+
+  echo "Homebrew setup completed successfully!"
+}
+export -f install_homebrew
+
+uninstall_homebrew_packages() {
+  # If $1 == "ask", then query the user whether to remove or not
+  local ask remove
+  [[ $1 == "ask" ]] && ask=true || ask=false
+
+  remove=true
+  if $ask ; then
+    readq 'Do you want to uninstall Homebrew packages? [y/N]'
+    [[ $REPLY =~ ^[Yy]$ ]] && remove=true || remove=false
+  fi
+
+  if $remove ; then
+    $ask && echo " ... uninstalling Homebrew packages."
+    brew uninstall $HOMEBREW_PKGS $HOMEBREW_BIO_PKGS
+  elif $ask ; then
+    echo ' ... Leaving Homebrew packages installed.'
+  fi
+}
+
+export -f uninstall_homebrew_packages
+
+uninstall_homebrew() {
+  # If $1 == "ask", then query the user whether to remove or not
+  local ask remove
+  [[ $1 == "ask" ]] && ask=true || ask=false
+
+  remove=true
+  if $ask ; then
+    readq 'Do you want to uninstall Homebrew? [y/N]'
+    [[ $REPLY =~ ^[Yy]$ ]] && remove=true || remove=false
+  fi
+
+  if $remove ; then
+    $ask && echo " ... uninstalling Homebrew."
+    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/uninstall.sh)"
+  elif $ask ; then
+    echo ' ... Leaving Homebrew installed.'
+  fi
+}
+export -f uninstall_homebrew
+
 #------------------- MacOS Command Line Interface (language compilation) tools  (un)Install  ------------------------
 
 _cli_old_version() {
@@ -134,6 +220,33 @@ _macports_wrong_OS() {
   "$_localport" info samtools 2>&1 >/dev/null | head -1 | grep -q "Error: Current platform"
 }
 
+# Function to uninstall MacPorts packages
+uninstall_macports_packages() {
+  # If not installed, simply return true (0) as successful
+  [ ! -f "$_localport" ] && return 0
+  echo 'Starting MacPorts packages uninstallation...'
+  
+  # Remove 7z symlink if it exists
+  if [ -L /opt/local/bin/7z ]; then
+    echo 'Removing 7z symlink...'
+    sudo rm -f /opt/local/bin/7z
+  fi
+
+  # Uninstall bioinformatic packages
+  if [ -f /opt/local/bin/samtools ]; then
+    echo 'Uninstalling bioinformatic packages...'
+    sudo "$_localport" -N uninstall samtools bcftools htslib
+  fi
+
+  # Uninstall Unix utilities
+  if [ -f /opt/local/bin/7zz ] || [ -f /opt/local/bin/gsed ] || [ -f /opt/local/bin/jq ]; then
+    echo 'Uninstalling Unix utilities...'
+    sudo "$_localport" -N uninstall bash grep gsed coreutils zip unzip 7zip md5sha1sum jq
+  fi
+}
+
+export -f uninstall_macports_packages
+
 macports_uninstall() {
   # If $1 == "ask", then query the user whether to remove or not
   local ask remove
@@ -212,6 +325,7 @@ macports_install() {
     14) _macportSF="MacPorts-${ver}-14-Sonoma.pkg"     ;;
     15) _macportSF="MacPorts-${ver}-15-Sequoia.pkg"    ;;
     26) _macportSF="MacPorts-${ver}-26-Tahoe.pkg"      ;;
+    27) _macportSF="MacPorts-${ver}-27-GoldenGate.pkg" ;;
     *)  Echo "***ERROR: MacPorts support for MacOS Version: ${_os_vers[0]}.${_os_vers[1]} not yet available in WGS Extract"
         exit 1   ;;
   esac
@@ -219,8 +333,11 @@ macports_install() {
   curlx -O "${_macportSP}/v${ver}/${_macportSF}"  # MacOS has issues with MacPorts SSL; so curl -k.
   # See https://github.com/WGSExtract/WGSExtract.github.io/discussions/9#discussioncomment-2923858
 
+  [[ ! -f "$_macportSF" ]] && echo "***ERROR: Failed to download Macports ${_macportSF}" && exit 1
+
   strip='^--->  Computing\|^--->  Attempting\|^--->  Fetching\|^--->  Verifying\|^--->  Extracting\|^--->  Applying\|'
   strip+='\|^--->  Configuring\|^--->  Building\|^--->  Staging\|^--->  Cleaning\|^--->  Deactivating\|^--->  Activating'
+
   # Automatically puts it in _localport area which is /opt/local
   sudox installer -package "$_macportSF" -target /  |  grep -v "$strip"
   rmx "$_macportSF"

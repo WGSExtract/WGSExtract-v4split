@@ -2823,7 +2823,8 @@ def button_debug_mode_toggle():
 
     if wgse.DEBUG_MODE:
         DEBUG("***** DEBUG_MODE off *****")
-        os.remove(wgse.debugset_oFN)
+        if os.path.exists(wgse.debugset_oFN):
+            os.remove(wgse.debugset_oFN)
         wgse.DEBUG_MODE = False
     else:
         wgse.DEBUG_MODE = True

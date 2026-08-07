@@ -359,6 +359,14 @@ class LanguageStrings:
         """
         from mainwindow import button_set_language
 
+        if not wgse.gui and (language is None or language not in self.avail_langs):
+            # In auto / non-interactive mode, default to English if available, or first available
+            # This avoids the popup dialog that would stall the process
+            new_lang = 'English' if 'English' in self.avail_langs else self.avail_langs[0]
+            DEBUG(f"Auto-selecting language: {new_lang}")
+            self.switch_language(new_lang)
+            return
+
         if language not in self.avail_langs:      # If requested language not set or not understand
             button_set_language()           # Ask user for language; calls switch_language() directly
         else:
@@ -388,6 +396,7 @@ class LanguageStrings:
             self.i18n = self._lang[language]    # Set wgse.lang.i18n to selected language dictionary
             self.language = language            # Save current language in class
             DEBUG(f"New Language: {language}")
+            wgse.save_settings()                # Need to save new language setting
 
             if wgse.window and wgse.dnaImage:   # Only reset mainwindow if exists and setup (wgse.dnaImage is set)
                 mainwindow_reset()              # Destroys current window and runs mainwindow_setup() again
@@ -474,6 +483,7 @@ class FontTypes:
 
     def change(self, newface=None, newfacelg=None, newbasept=None):
         from tkinter.font import families       # Historical reason for isolated import
+        # from mainwindow import mainwindow_reset
 
         change = False
         if newface is not None and newface != self.face:
@@ -489,6 +499,9 @@ class FontTypes:
         if change:
             DEBUG(f'Fonts (change): face {self.face}, size {self.basept}')
             self.table = self._newtable()
+            wgse.save_settings()
+            # if wgse.window and wgse.dnaImage:  # Only reset mainwindow if exists and setup (wgse.dnaImage is set)
+            #     mainwindow_reset()
 
     def _newtable(self):
         return {  # Ugly hand-coded window GUI.  This at least gets us a little more generality ...

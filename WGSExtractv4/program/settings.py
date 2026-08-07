@@ -314,6 +314,8 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r"[CV]L?100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     "MGI DNB G400 (YSEQ)":       [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
                                   r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
+    "SURFSeq 5000":              [r"^(AE\d{11}):\d{1}:([0-9A-Z]{21}):L\d{2}:R\d{3}C\d{3}:\d{4}:\d{4})$",
+                                  r"AE(\d{11}:\d{1}:[0-9A-Z]{21}):L\d{2}):R(\d{3}):L(\d{3}):\d{4}:\d{4}", "txy"],
     'PacBio HiFi Revio':         [r"^(m\d{5}e?)_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
     'Oxford Nanopore':           [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
     'Unknown':                   [r"^[\S]+$", r"", ""]
@@ -609,7 +611,10 @@ def init(interactive=False):
         samtools_oFP = f'{install_oFP}cygwin64\\usr\\local\\bin\\'
         samtools_FP  = f'{install_FP}cygwin64/usr/local/bin/'
 
-        bashx_oFN  = f'{cygwin64_oFP}bash.exe'       # Exception, native-OS and no quote
+        bashx_oFN  = f'{cygwin64_oFP}sh.exe'         # sh.exe is bash in cygwin and works while bash.exe fails
+        # Ensure cygwin64/bin is in PATH for DLL resolution
+        if cygwin64_oFP not in os.environ["PATH"]:
+            os.environ["PATH"] = f'{cygwin64_oFP};{os.environ["PATH"]}'
         headx_qFN  = f'"{cygwin64_FP}head.exe"'
         tailx_qFN  = f'"{cygwin64_FP}tail.exe"'
         awkx_qFN   = f'"{cygwin64_FP}gawk.exe"'
@@ -652,6 +657,7 @@ def init(interactive=False):
         samtools_oFP = f'{install_oFP}msys2\\ucrt64\\bin\\'
         samtools_FP  = f'{install_FP}msys2/ucrt64/bin/'
 
+        # Might need the cygwin fix here for dev_launch.py , not tested yet
         bashx_oFN  = f'{msys2_oFP}bash.exe'    # Exception, native-OS and no quote
         headx_qFN  = f'"{msys2_FP}head.exe"'
         tailx_qFN  = f'"{msys2_FP}tail.exe"'
@@ -691,13 +697,56 @@ def init(interactive=False):
         exit()
 
     elif os_plat == "Darwin":  # Apple MacOS
-        python3_FP    = '/usr/local/bin/'
-        python3x_qFN  = f'"{python3_FP}python3"'
+        # Search for key executables in common locations to support both Homebrew and MacPorts
+        # Homebrew can be in /opt/homebrew (Apple Silicon) or /usr/local (Intel)
+        # MacPorts is usually in /opt/local
 
-        samtools_oFP  = '/opt/local/bin/'
-        samtools_FP   = '/opt/local/bin/'
+        # 1. BASH: Default MacOS Bash is v3 and too old for some scripts
+        bash_options = [
+            "/opt/local/bin/bash",      # MacPorts
+            "/opt/homebrew/bin/bash",   # Homebrew (ARM)
+            "/usr/local/bin/bash",      # Homebrew (Intel)
+            "/bin/bash"                 # System Default (last resort)
+        ]
+        bashx_oFN = "/bin/bash"  # Default
+        for b in bash_options:
+            if os.path.exists(b):
+                bashx_oFN = b
+                break
 
-        bashx_oFN  = '/opt/local/bin/bash'       # default MacOS Bash is v3 and too old
+        # 2. SAMTOOLS/BCFTOOLS root
+        # If MacPorts is installed, it often has the tools we need
+        # Otherwise Homebrew (ARM or Intel)
+        tool_roots = ["/opt/local", "/opt/homebrew", "/usr/local"]
+        bash_samtools_root = "/usr/local"  # Default fallback
+        for r in tool_roots:
+            if os.path.exists(f"{r}/bin/samtools"):
+                bash_samtools_root = r
+                break
+        
+        samtools_oFP = f'{bash_samtools_root}/bin/'
+        samtools_FP  = f'{bash_samtools_root}/bin/'
+
+        # 3. PYTHON: Support Homebrew, Custom, or System
+        # Look for python3.11 specifically if using Homebrew, otherwise generic python3
+        python_executable = "python3"
+        python_root = "/usr/bin" # Default
+        python_search = [
+            ("/usr/local/bin", "python3"),
+            ("/opt/homebrew/bin", "python3.11"),
+            ("/opt/homebrew/bin", "python3"),
+            ("/opt/local/bin", "python3"),
+            ("/usr/bin", "python3")
+        ]
+        for p_dir, p_exe in python_search:
+            if os.path.exists(f"{p_dir}/{p_exe}"):
+                python_root = p_dir
+                python_executable = p_exe
+                break
+
+        python3_FP    = f'{python_root}/'
+        python3x_qFN  = f'"{python3_FP}{python_executable}"'
+
         headx_qFN  = '"/usr/bin/head"'
         tailx_qFN  = '"/usr/bin/tail"'
         awkx_qFN   = '"/usr/bin/awk"'
@@ -811,7 +860,7 @@ def init(interactive=False):
     # window not null says mainwindow_init has been run, dnaImage not null says mainwindow_setup has been run
     if gui:   # When not called by independent programs without GUI; setup now in case language not in settings
         window = mainwindow_init()      # pseudo class __init__ call; creates root window and Fonts subsystem
-        fonts = FontTypes()    # Only needed with GUI active
+        fonts = FontTypes()             # Only needed with GUI active
 
     # Start i18n Language subsystem (utilities.py)  (start first so warnings / error messages can be translated)
     lang = LanguageStrings(language_oFN)  # Start language subsystem (utilities.py)
@@ -930,12 +979,12 @@ def load_settings(gui=False):
 
     if not lang:
         DEBUG("*** FATAL ERROR: Language subsystem not available!")
-        raise
+        raise RuntimeError("Language subsystem not available!")
     lang.change_language(settings_to_restore.get('lang.language', lang.language))
 
     if not tempf:
         DEBUG("*** FATAL ERROR: Temporary Files subsystem not available!")
-        raise
+        raise RuntimeError("Temporary Files subsystem not available!")
     tempf.change(settings_to_restore.get('tempf.save_FP', tempf.default_FP))
 
     if not (tempf.oFP and os.path.isdir(tempf.oFP)):
@@ -944,21 +993,21 @@ def load_settings(gui=False):
         tpath = tempf.oFP if tempf.oFP else "invalid"
         wgse_message("error", 'InvalidTempDirTitle', True,
                      lang.i18n['errTempDirPath'].replace('{{tempf}}', tpath))
-        raise
+        raise RuntimeError(f"Invalid Temporary Files Directory: {tpath}")
 
     if not reflib:
         DEBUG("*** FATAL ERROR: Reference Library subsystem not available!")
-        raise
+        raise RuntimeError("Reference Library subsystem not available!")
     reflib.change(settings_to_restore.get('reflib.FP', reflib.FP))
 
     if not outdir:
         DEBUG("*** FATAL ERROR: Output Directory subsystem not available!")
-        raise
+        raise RuntimeError("Output Directory subsystem not available!")
     outdir.change(settings_to_restore.get('outdir.FP', outdir.FP))
 
     if not fonts and gui:
         DEBUG("*** FATAL ERROR: Fonts Subsytem not available!")
-        raise
+        raise RuntimeError("Fonts Subsystem not available!")
     if gui:
         fonts.change(newface=settings_to_restore.get('fonts.face', fonts.face),
                      newbasept=settings_to_restore.get('fonts.basept', fonts.basept))
@@ -1043,7 +1092,7 @@ def save_settings():
     if BAM and BAM.file_FN:
         settings_to_save['BAM.file_FN'] = BAM.file_FN
     # DEBUG_MODE is not a saved setting; as is in a special file checked and read at program startup earlier
-    # DEBUG(f'WGSE JSON Settings to save: {settings_to_save}')
+    DEBUG(f'Settings to save: {settings_to_save}')
 
     # Do not save if no values set; language should always be set though (and newer always set values)
     if settings_to_save:
