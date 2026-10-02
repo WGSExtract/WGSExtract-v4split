@@ -8,7 +8,31 @@ v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was firs
 
 Version 4 release:
 
-# **xx May 2026 (53 Installer, 4.44 patch 12 Program)
+# **02 Oct 2026 (54 Installer, 4.44 patch 13 Program)
+* Added recognition for new MGI MLxxxx sequencer ID (T7+) and completed other minor MGI/CG variations (found in Sequencing dot com files processed by Gene by Gene in Feb 2026 or later)
+* Added code in installer to move the refdir contents when detected it has been moved already via settings
+* Added code in reflib class to move the refdir contents when user setting changes the location to an empty dir
+* Added code to recognize new Sequening dot com reference model (hs38d1t) (Sep 2026)
+* Minor (bug) fixes; internal updates
+  * Error in SURFSeq sequencer regex fixed. Code more robust when encountering sequencer data table coding errors.
+  * Cleanup and normalization of new MacOS install script for Homebrew; fixes for MacPorts/Homebrew differences
+  * Modified to reset bashx to after homebrew / macports install
+  * Update MacPorts version to get new Golden Gate release file to be available
+  * Fixed bug in Apple XCode min version detection for Golden Gate
+  * Missed adding *scripts to setting installation folder in Linux Library* and Uninstall* scripts
+  * Added java2 version check and better version discrimination in commandprocessory
+  * Symplify and cleanup of aconv.py main print (undo AI generated submission a few versions ago)
+  * Error check for debugmode setting file before trying to simply remove it
+  * Removed enable on microarray file targets not yet defined but in UI
+  * Added wgse_FP code into zinstall_common.sh to source zcommon
+  * Added "exit /b" to end of .bat scripts where missing; especially when ends with "pause" command
+  * Fixed installer upgrade code to properly handle all 6 OS / platform types
+  * During final install:
+    * Clean out some ".bad" liftover chain files from reference folder that were included in program patches
+    * Clean out .smbdelete files in scripts/ folder due to? that was in some program patches
+    * Try to clean the .smbdelete file just before creating ZIP archive on MacOS so not included in patch (not sure why now being created)
+
+# **07 Aug 2026 (53 Installer, 4.44 patch 12 Program)
 * Added recognition and processing for Genemind SurfSEQ 5000 sequencer
 * Added code to handle install and processing for MacOS 27 Golden Gate using old MacPorts version
 * Added support for Homebrew in place of MacPorts on MacOS
@@ -19,9 +43,9 @@ Version 4 release:
 * Minor (bug) fixes; internal updates
   * Simplification in aconv.py result writer
   * Catch error when no reference model downloaded after get
-  * Catch error when no MacPorts file downloaded
+  * Catch error when no MacPorts installation file downloaded
   * Catch error when no new language selected
-  * Add -v (version) and -a (auto, non-interactive) modes to startup
+  * Add -v (version) and -a (auto, non-interactive) modes to startup CLI
   * Clarify runtime exceptions during settings restore
   * Update script/ entries and top level scripts to handle being run from install_scripts/ and not just scripts/ subdirectory (for Mac's GitHub repo updates)
   * Added some workarounds for sh.exe impersonating bash.exe in github test environment

@@ -16,7 +16,9 @@ _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks
 
 cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
+[[ -f "${wgse_FP}"/.homebrew ]] && export mac_type="homebrew" || export mac_type="macports"
+
 declare bashx wgse_FP
-source scripts/zcommon.sh "$wgse_FP"          || { echo "ERROR: Cannot source scripts/zzcommon.sh" ; exit 1 ; }
+source scripts/zcommon.sh "$wgse_FP"          || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
 
 "$bashx" scripts/library_common.sh "$wgse_FP"

@@ -14,16 +14,16 @@
 #  installing python and java with the cygwin release.
 
 # Check for required parameter (mainly to verify called internally and not directly)
-if (( $# != 1 )) ; then
-  printf "Usage: %s { install_dir }\n" "${BASH_SOURCE[0]##*/}"
-  printf "  install_dir is the WGSE installation folder.\n"
+if (( $# != 2 )) ; then
+  printf "Usage: %s { install_dir } { cygwin64 | msys2 } \n" "${BASH_SOURCE[0]##*/}"
+  printf "  install_dir is the WGSE installation folder. Then the windows Linux type.\n"
   printf "This script should only be called from the internal Windows install script.\n"
   exit
 fi
 
 #---------------------------------- Setup common environment ------------------------------------------------------
-wgse_FP="$1"          # No need to figure out location; it was passed in from .bat caller
-export wgse_FP
+declare -x wgse_FP="$1"          # No need to figure out location; it was passed in from .bat caller
+declare -x win_type="$2"         # cygwin64 or msys2; can get from OSTYPE also but to be safe ...
 
 cd "$wgse_FP" || true
 

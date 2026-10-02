@@ -215,7 +215,7 @@ if "$make_installer"; then
   echo
   echo 'Making Installer BOM with (un)install* scripts, readme, scripts/z*'
   lsbom dev.bom | grep "^./Install_\|^./Uninstall_\|^./00README\|^./scripts\|^.$" \
-    | grep -v "refgenome\|bwa-kit\|library" > dev_installer.lst   # Things to remove from scripts/: Ref Lib scripts
+    | grep -v "refgenome\|bwa-kit\|library\|.smbdelete" > dev_installer.lst   # Things to remove from scripts/
 
   mkbom -s -i dev_installer.lst dev_installer.bom
   rmx dev_installer.lst
@@ -226,7 +226,7 @@ if "$make_program"; then
   echo 'Making Program BOM with program, open_source; WGSExtract.* and Library.* scripts'
   lsbom dev.bom | grep "^./program\|^./open_source_licenses\|^./Betav4_Rel\|^.$" > dev_program.lst
   lsbom dev.bom | grep "^./Library\.\|^./Library_\|^./WGSExtract\.\|^./WGSExtract_\|^./scripts" \
-    | grep -v "installer.json\|00README\|make_release\|^./scripts/z" >> dev_program.lst
+    | grep -v "installer.json\|00README\|make_release\|^./scripts/z\|.smbdelete" >> dev_program.lst
   {
     echo "./reference"
     lsbom dev.bom | grep "seed_genomes.csv\|hg38ToHg19"
@@ -363,7 +363,7 @@ make_zip() {     # parameter $1 is the package name; $2 the release track if ins
   # Construct the folder of the package release (content of ZIP archive to make) from the BOM
   #  Do using a DITTO ZIP instead of simply copy to create new files / directories with MacOS flags attached to each
   ditto -c -k --bom "dev_$package.bom" . "temp_$package.zip"   		# Create .zip from our release bom
-  ditto -x -k "temp_$package.zip" "$zipdir"              	        # Unzip into $zipdir directory
+  ditto -x -k "temp_$package.zip" "$zipdir"              	                            # Unzip into $zipdir directory
 
   # When installer, rewrite track in created release.json and existing installer.json
   if $install_pack; then

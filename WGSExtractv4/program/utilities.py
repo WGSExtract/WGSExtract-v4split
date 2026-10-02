@@ -41,8 +41,9 @@ def wgse_message(etype, title, bodyx, body):
     else:
         ttitle = title
         tbody = body + ' (no language set yet)'
-        ptbody = body
+        ptbody = tbody
 
+    # Put out command window message
     if wgse.gui or wgse.DEBUG_MODE:
         if etype == "error":
             print(f'***ERROR: {ptbody}')
@@ -50,8 +51,9 @@ def wgse_message(etype, title, bodyx, body):
             print(f'---WARN: {ptbody}')
         elif etype == "info":
             print(f'+++INFO: {ptbody}')
-        # Other etypes (yesno, okcancel, yesnocancel) are all questions and only handled by the gui popup in the mainwindow
+        # Other etypes (yesno, okcancel, yesnocancel) are questions that are handled exclusively by the gui popup
 
+    # Put out GUI pop-up if possible
     if wgse.gui and wgse.window:
         return gui_popup(etype, ttitle, tbody)      # Some are questions with return of None, True and/or False
 

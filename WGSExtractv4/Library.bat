@@ -25,3 +25,4 @@ if exist cygwin64 (
 )
 
 pause
+exit /b

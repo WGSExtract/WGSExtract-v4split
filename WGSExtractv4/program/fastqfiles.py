@@ -89,7 +89,10 @@ def determine_sequencer(seqid):
     for key, val in wgse.sequencers.items():
         # Should be stored compiled but the dictionary is defined in settings without acess to re module
         # DEBUG(f'Sequencer Key to try: {key}')
-        if re.compile(val[0]).match(seqid):
-            if key != "Unknown":
-                return key
+        try:
+            if re.compile(val[0]).match(seqid):
+                if key != "Unknown":
+                    return key
+        except Exception:   # Todo should qualify down to parse error from sequencers() dictionary regex entry
+            continue
     return seqid[0:23]+"..." if len(seqid) > 25 else seqid[0:25]  # Return what we see. Let user decide what it might be

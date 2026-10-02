@@ -32,7 +32,7 @@ cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
 source scripts/zxterm_linux.sh "$wgse_FP"    || { echo "ERROR: Cannot source scripts/zxterm_linux.sh" ; exit 1 ; }
 
-export linux_type="micromamba"                   # Only place we set before zcommon.sh; to indicate micromamba linux
+declare -rx linux_type="micromamba"           # Only place we set before zcommon.sh; to indicate micromamba linux
 
 declare -f rmrx readq curlx >/dev/null
 declare microdir micromambax cpu_arch osver

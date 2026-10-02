@@ -56,7 +56,7 @@ echo ===========================================================================
 echo Finding Reference Library (in case moved in application settings)
 echo(
 set newreflib=
-if exist "%USERPROFILE%\.wgsextract" (
+if exist "%USERPROFILE%\.wgsextract" if not exist "%USERPROFILE%\.wgsextract\" (
   %jqx% -r .^"reflib.FP^" "%USERPROFILE%\.wgsextract" > temp.txt & set /p newreflib=<temp.txt & del temp.txt
 )
 

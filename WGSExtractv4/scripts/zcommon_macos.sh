@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # WGS Extract v4 in-place common scipt startup (MacOS specific)
-# Copyright (C) 2021-2024 Randolph Harr
+# Copyright (C) 2021-2026 Randolph Harr
+# Copyright (c) 2025-2026 Mahyar McDonald
 #
-# Mainly used for install_macos.command and uninstall_macos.command. Adds functions in common such as macports
-# install and uninstall, python uninstall, etc.
+# Mainly used for install_macos{_brew}.command and uninstall_macos{_brew}.command. Adds functions in common such as
+# macports / homebrew install and uninstall, python uninstall, etc.
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
 #
 
-if (( $# != 1 )) || ! (return 0 2>/dev/null) || [[ ! -d "$wgse_FP" ]]; then
+export osver cpu_arch mac_type home wgse_FP    # Set in zcommon before sourcing this file
+
+if (( $# != 1 )) || ! (return 0 2>/dev/null) || [[ -z "${osver+x}" ]]; then
   printf "Usage: source %s { install_dir } \n" "${BASH_SOURCE[0]##*/}"   # basename may not be available
   printf "  This script should only be sourced from internal scripts after zcommon.sh.\n"
   (return 0 2>/dev/null) && return 1 || exit 1
@@ -18,61 +21,89 @@ fi
 #VERS=`defaults read loginwindow SystemVersionStampAsString`
 _build_vers=$(sw_vers -buildVersion)
 IFS="." read -ra _os_vers <<< "$osver"
+export _os_vers     # Normally local as only used in routine below but treated like global in case not sourced
+
 if (( _os_vers[0] > 10 )) ; then
   _vers="${_os_vers[0]}.${_os_vers[1]}"       # New major.minor
-  echo "MacOS Version: ${_vers}+build${_build_vers} on ${cpu_arch}"
+
 elif (( _os_vers[0] = 10 )) ; then
   _vers="10.${_os_vers[1]}.${_os_vers[2]}"    # Old 10.major.minor
-  echo "MacOSX Version: ${_vers}+build${_build_vers} on ${cpu_arch}"
+
 else
   _vers="unknown"
-  echo "MacOS Version unknown, build${_build_vers} on ${cpu_arch}"
+
 fi
-echo
-export _os_vers     # Normally local as only used in routine below but treated like global in case not sourced
+# echo "MacOSX Version: ${_vers}+build${_build_vers} on ${cpu_arch}"
+# echo
+
+
+print_header() {
+  echo "$1"
+  echo '================================================================================'
+}
 
 #------------------- MacOS Homebrew (un)Install  ------------------------
 
-# Shared Homebrew package lists
+# Homebrew cloud installer / uninstaller scripts
+declare -rx HOMEBREW_INSTALLER_URL="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
+declare -rx HOMEBREW_UNINSTALLER_URL="https://raw.githubusercontent.com/Homebrew/install/HEAD/uninstall.sh"
+
+# Homebrew package lists (not architecture dependent)
+declare -rx HOMEBREW_UNIX="bash grep gnu-sed coreutils zip unzip 7zip md5sha1sum jq python@3.11 python-tk@3.11"
+declare -rx HOMEBREW_CASKS="zulu@8 zulu@11"
+declare -rx HOMEBREW_BIO="samtools bcftools htslib bwa minimap2 fastp bowtie2"
+declare -rx HOMEBREW_BREWSCI="brewsci/bio/bwa-mem2 brewsci/bio/hisat2"
 # Todo pbmm2, a PacBio Minimap2 front-end  https://github.com/PacificBiosciences/pbmm2
-export HOMEBREW_PKGS="bash grep gnu-sed coreutils zip unzip 7zip md5sha1sum jq python@3.11 python-tk@3.11 samtools bcftools htslib bwa minimap2 fastp bowtie2"
-export HOMEBREW_CASKS="zulu@8 zulu@11"
-export HOMEBREW_BIO_PKGS="brewsci/bio/bwa-mem2 brewsci/bio/hisat2"
+
+# Order to install or uninstall; reverse for uninstall
+read -r -a HOMEBREW_PACKS <<< "$HOMEBREW_UNIX $HOMEBREW_CASKS $HOMEBREW_BIO $HOMEBREW_BREWSCI"
+read -r -a HOMEBREW_UNINSTALL_PACKS <<< "$HOMEBREW_BREWSCI $HOMEBREW_BIO $HOMEBREW_CASKS $HOMEBREW_UNIX"
+
+# Simplify Homebrew visible output during install from WGSE by filtering out certain lines
+declare -x filter_out="^✔︎ Bottle\|^  Bottle\|^  Cask\|^✔︎ Cask\|^==> Pouring\|^🍺 \|^Installer\|^remote:"
+filter_out+="\|^/opt\|^/usr/local\|^/Users\|^==> Installing\|^Processing\|^Installing\|^installer\|^  changing"
+filter_out+="\|^==> Downloading http\|^==> Homebrew\|^- Run\|^- Further\|^    echo\|^==> Next\|^    http"
+filter_out+="\|^  http\|^    eval\|^Read\|^No ana\|^Looking\|^  Creat"
+
+brewx=""
+[[ $cpu_arch == "arm64"  ]] && brewx="/opt/homebrew/bin/brew"
+[[ $cpu_arch == "x86_64" ]] && brewx="/usr/local/bin/brew"
 
 install_homebrew() {
-  # Check if Homebrew is installed
-  if ! command -v brew &> /dev/null; then
-      if [ -x "/opt/homebrew/bin/brew" ]; then
-          eval "$(/opt/homebrew/bin/brew shellenv)"
-      elif [ -x "/usr/local/bin/brew" ]; then
-          eval "$(/usr/local/bin/brew shellenv)"
-      fi
+
+  # Check if Homebrew is already installed; and install if not
+  if [[ ! -x "$brewx" ]]; then
+      print_header "Installing Homebrew..."
+      /bin/bash -c "$(curl -fsSL "${HOMEBREW_INSTALLER_URL}")" 2>&1 | grep -v "$filter_out"
+      echo
+
   fi
 
-  if ! command -v brew &> /dev/null; then
-      echo "Installing Homebrew..."
-      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-      
-      # Determine where Homebrew was installed
-      if [ -d "/opt/homebrew" ]; then
-          eval "$(/opt/homebrew/bin/brew shellenv)"
-      else
-          eval "$(/usr/local/bin/brew shellenv)"
-      fi
+  # Initialize Homebrew (location architecture dependent); adds "brew" to path
+  if ! command -v brew &> /dev/null;  then
+      # Setup environment / path (CPU architecture dependent)
+      eval "$(${brewx} shellenv)"
+      echo
+
   fi
 
-  # echo "DEBUG: Homebrew prefix is $(brew --prefix)"
-  # echo "DEBUG: Homebrew bin is $(brew --prefix)/bin"
+  # If brew and related commands still not available on the PATH, then exit out ...
+  if ! command -v brew &> /dev/null;  then
+    echo "*** ERROR: Homebrew command not available. Exiting."
+    exit 1
+
+  fi
 
   echo "Updating Homebrew and packages..."
-  brew update
+  yes | brew update -qq  2>&1 | grep -v "$filter_out"
+  echo
 
   echo "Installing required Unix utilities & bioinformatics tools..."
-  brew install $HOMEBREW_PKGS
-  brew install $HOMEBREW_CASKS
-  brew install $HOMEBREW_BIO_PKGS
+  brew install -qq -y "${HOMEBREW_PACKS[@]}"  2>&1 | grep -v "$filter_out"
+  echo
 
   echo "Homebrew setup completed successfully!"
+  echo
 }
 export -f install_homebrew
 
@@ -83,18 +114,20 @@ uninstall_homebrew_packages() {
 
   remove=true
   if $ask ; then
-    readq 'Do you want to uninstall Homebrew packages? [y/N]'
+    readq 'Do you want to uninstall WGSE-added Homebrew packages? [y/N]'
     [[ $REPLY =~ ^[Yy]$ ]] && remove=true || remove=false
   fi
 
   if $remove ; then
     $ask && echo " ... uninstalling Homebrew packages."
-    brew uninstall $HOMEBREW_PKGS $HOMEBREW_BIO_PKGS
+    yes | brew uninstall -qq --force "${HOMEBREW_UNINSTALL_PACKS[@]}" 2>&1 | grep -v "$filter_out"
+    echo
+
   elif $ask ; then
     echo ' ... Leaving Homebrew packages installed.'
+
   fi
 }
-
 export -f uninstall_homebrew_packages
 
 uninstall_homebrew() {
@@ -110,9 +143,22 @@ uninstall_homebrew() {
 
   if $remove ; then
     $ask && echo " ... uninstalling Homebrew."
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/uninstall.sh)"
+    /bin/bash -c "$(curl -fsSL "${HOMEBREW_UNINSTALLER_URL}")"  # 2>&1 | grep "$filter_out"
+    echo
+
+    if [[ $cpu_arch == "arm64" ]]; then
+      echo " ... removing /opt/homebrew itself. Password required."
+      sudo_rmrx /opt/homebrew
+
+    else
+      echo " ... removing /opt/local itself. Password required."
+    fi
+    rmrx "${home}"/.homebrew
+    rmx "${wgse_FP}/.homebrew"
+
   elif $ask ; then
     echo ' ... Leaving Homebrew installed.'
+
   fi
 }
 export -f uninstall_homebrew
@@ -121,7 +167,7 @@ export -f uninstall_homebrew
 
 _cli_old_version() {
   # MacPorts requires a minimum xcode CLI version depending on the MacOS version
-  local cli_min minver cli_cur curver
+  local cli_min minverarr cli_cur curverarr
 
   case ${_os_vers[0]} in
     10)   # Original MacOSX on x86_64 platform
@@ -141,17 +187,17 @@ _cli_old_version() {
     14) cli_min=15.0   ;;
     15) cli_min=16.0   ;;
     26) cli_min=26.0   ;;
+    27) cli_min=27.0   ;;
     *)  Echo "***ERROR: WGS Extract / MacPorts support for MacOS Version: ${_os_vers[0]}.${_os_vers[1]} is not yet available"
         exit 1   ;;
   esac
-  IFS="." read -ra minver <<<"$cli_min"
+  IFS="." read -ra minverarr <<<"$cli_min"
 
   cli_cur=$(pkgutil --pkg-info=com.apple.pkg.CLTools_Executables | grep "version" | cut -f2 -d' ')
-  IFS="." read -ra curver <<<"$cli_cur"
+  IFS="." read -ra curverarr <<<"$cli_cur"
 
-  (( curver[0] < minver[0] || curver[1] < minver[1] )) && return 0 || return 1
+  (( curverarr[0] < minverarr[0] || curverarr[1] < minverarr[1] )) && return 0 || return 1
 }
-
 
 apple_cli_uninstall() {
   # note: Apple instructs to simply remove the folder to unintall xcode cli tools. Simply removing the folder
@@ -181,7 +227,8 @@ apple_cli_uninstall() {
 export -f apple_cli_uninstall
 
 apple_cli_install() {
-  (( ${_os_vers[0]} > 14 )) && cli_min="^version: 16" || cli_min="^version: 15"
+  local _prod
+  # (( _os_vers[0] > 14 )) && cli_min="^version: 16" || cli_min="^version: 15"
 
   if xcode-select -p &> /dev/null; then
     if ! _cli_old_version ; then
@@ -229,7 +276,7 @@ uninstall_macports_packages() {
   # Remove 7z symlink if it exists
   if [ -L /opt/local/bin/7z ]; then
     echo 'Removing 7z symlink...'
-    sudo rm -f /opt/local/bin/7z
+    sudo unlink /opt/local/bin/7z
   fi
 
   # Uninstall bioinformatic packages
@@ -244,7 +291,6 @@ uninstall_macports_packages() {
     sudo "$_localport" -N uninstall bash grep gsed coreutils zip unzip 7zip md5sha1sum jq
   fi
 }
-
 export -f uninstall_macports_packages
 
 macports_uninstall() {
@@ -346,6 +392,7 @@ export -f macports_install
 
 
 #------------------------------------ MacOS Python (un)Install  --------------------------------------------
+# Currently only used with MacPorts as using Homebrew Python install there
 
 _python_rmdeflinks() {
   # Removes default links for python3 installation. $1 = force means to force delete whether target exists or not

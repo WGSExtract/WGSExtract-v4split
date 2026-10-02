@@ -326,7 +326,7 @@ echo(
 echo ================================================================================
 echo Starting Stage 2 Windows install using the new %upack% BASH environment
 echo(
-"%bashx%" "%wgse_FP%scripts\zinstall_stage2windows.sh" "%wgse_FP_noslash%"
+"%bashx%" "%wgse_FP%scripts\zinstall_stage2windows.sh" "%wgse_FP_noslash%" "%pack%"
 
 echo(
 if %ERRORLEVEL% EQU 0 (

@@ -30,9 +30,13 @@ fi
 # Note: not needed with cygwin64/msys2 because the OSTYPE indicates that properly.
 
 if ! declare -f _perform_rmx > /dev/null ; then
+  export wgse_FP                                # Shellcheck needs (does not affect if already declared)
+  _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script location to determine the install directory
+  _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
+  [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
+
   # Common environment setup for scripts here; sets some variables used later so we declare first so shellcheck knows set
-  declare cpu_arch osver replace upgrade reflibdir bashx process_refgenomes
-  declare -i fail success
+  declare cpu_arch osver reflibdir bashx process_refgenomes
   declare -f rmrx rmx mvx cdx install_or_upgrade > /dev/null
   source scripts/zcommon.sh "$wgse_FP"            || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
 fi
@@ -43,6 +47,7 @@ fi
 
 pip_install() {
   # Setup as a function now so can more easily bypass when not needed
+  local libs opts arch_arg pip piplog strip
 
   echo
   # '======================================================================================================'
@@ -255,19 +260,24 @@ rmx ./*_Linux.sh scripts/*_Linux.sh                        # Original generic Li
   rmx zprocess_refgenomes.sh zget_and_process_refgenomes.sh zcompare_refgenomes.sh  # removed added z from name
   # rmx get_and_process_refgenome.sh        # back to v3 name for script; new will overlay old
   rmx make_release.sh make_release.txt      # Only needed by developers; not end users
+  rmx .smbdelete*                           # Accidently in v4.44p12 program release scripts folder
+  rmx refer
 )
 
 (
   cdx "$reflibdir"
-  rmx genomes/*.sh           # Moved to scripts/ or deleted
+  rmx "genomes/*.sh"           # Moved to scripts/ or deleted
   rmx TruSeq_Exome_TargetedRegions_v1.2_GRCh.bed xgen_plus_spikein.GRCh38.GRCh.bed  # renamed
+  rmx hg38ToHg19.over.chain.gz.bad hg38ToHg19.over.chain.gz.gzi.bad   # Incorrectly in some v4.44 program patches
 )
 
 
 # -------------------------------- WGSExtract Final Clean-up ----------------------------------
 # We now remove files for OSs that are not installed here; leaving only one OS set of scripts
+
 case $OSTYPE in
   darwin*)
+    # shellcheck disable=SC2015
     [[ "$mac_type" == "homebrew" ]] && rmx ./*_macos.command || rmx ./*_macos_brew.command
     rmx ./*_ubuntu.sh scripts/*_ubuntu.sh
     rmx ./*_linux.sh scripts/*_linux.sh

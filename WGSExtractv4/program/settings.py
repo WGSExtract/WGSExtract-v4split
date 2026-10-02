@@ -242,7 +242,7 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
     # SeqID key :    [RegEx for seqID in FASTQ or QNAME in BAM , RegEx for fields in markdup, order for markdup]
     'Illumina NS 6000 (Dante)':  [r"^(A00910|A00925|A00966|A01245):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
-    #    Serial #'s 910, 925 and 966 from Jul 2020- ; added 1245 in Fall 2022
+    #    Serial #'s 910, 925 and 966 from Jul 2020-2025 ; added 1245 in Fall 2022
     'Illumina NS 6000 (FTDNA)':  [r"^(A00186):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]:[0-9]+):([0-9]+):([0-9]+)", "txy"],
     'Illumina NS 6000 (GeneDX)': [r"^(A00571):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
@@ -283,30 +283,36 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
     'Illumina MiSeq':            [r"^(M\d{3,5}):(\d+):([a-zA-Z0-9]{9}):(\d):(\d+):(\d+):(\d+)$",
                                   r":([0-9]+:[a-zA-Z0-9]{9}:[0-9]):[0-9]+:([0-9]+):([0-9]+)", "txy"],
-    'MGI DNB T7 (ProPhase)':     [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T7 (ProPhase)':     [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)"
+                                  r"(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 (ProPhase-bug)': [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T7 (ProPhase-bug)': [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)"
+                                  r"(E100\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 (ProPhase 2)':   [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(E\d{9})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T7 (ProPhase 2)':   [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)"
+                                  r"(E\d{9})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T7 (Dante, 6xxx)':  [r"^(E200006\d{3})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB T7 v1':             [r"^(E1\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T7 v2x':            [r"^(E2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T7 v2':             [r"^(E2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"E([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T10 (ProPhase)':    [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T7+ v1':            [r"^(ML?15\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+                                  r"ML?([0-9]{9}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
+    'MGI DNB T10 (ProPhase)':    [r"^(PRO\d{7})(_[A-Za-z0-9_]{25,29}_)"
+                                  r"(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # PRO0001117_2022_10_07_688579_ProPhase_BP_FP200006640L1C041R06000486480
-    'MGI DNB T10 (ProPhase-bug)': [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T10 (ProPhase-bug)': [r"^(<NEBULA_ID>)(_[A-Za-z0-9_]{25,29}_)"
+                                   r"(FP200\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                    r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # <NEBULA_ID>_2022_12_10_688579_ProPhase_BP_FP200006640L1C041R06000486480
-    'MGI DNB T10 (ProPhase 2)':  [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)(FP2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T10 (ProPhase 2)':  [r"^(N[A-Z0-9]{9}_[0-9_]{17}_ProPhase_BP_)"
+                                  r"(FP2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     # NG1MU9RJA2_2023_04_06_093100_ProPhase_BP_FP200009330L1C086R02600469793   (?:/[12])?
-    'MGI DNB T10 v1':            [r"^(FP20\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
-                                  r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
-    'MGI DNB T10 v2.7':          [r"^(FP27\d{7})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
+    'MGI DNB T10/20 v2':         [r"^(FP2\d{8})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"FP2([0-9]{8}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     'MGI DNB G400':              [r"^(V3[05]0\d{6})(L\d)(C\d{3})(R\d{3})(\d{6,8})([/1]?|[/2]?)$",
                                   r"V3[05]0([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
@@ -314,8 +320,8 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r"[CV]L?100([0-9]{6}L[0-9])C([0-9]{3})R([0-9]{3})", "txy"],
     "MGI DNB G400 (YSEQ)":       [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
                                   r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
-    "SURFSeq 5000":              [r"^(AE\d{11}):\d{1}:([0-9A-Z]{21}):L\d{2}:R\d{3}C\d{3}:\d{4}:\d{4})$",
-                                  r"AE(\d{11}:\d{1}:[0-9A-Z]{21}):L\d{2}):R(\d{3}):L(\d{3}):\d{4}:\d{4}", "txy"],
+    "GeneMind SURFSeq 5000":     [r"^(AE\d{11}):\d{1}:([0-9A-Z]{21}):L\d{2}:R\d{3}C\d{3}:\d{4}:\d{4}$",
+                                  r"AE(\d{11}:\d{1}:[0-9A-Z]{21}):L\d{2}):R(\d{3}):C(\d{3}):\d{4}:\d{4}", "txy"],
     'PacBio HiFi Revio':         [r"^(m\d{5}e?)_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
     'Oxford Nanopore':           [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
     'Unknown':                   [r"^[\S]+$", r"", ""]
@@ -369,14 +375,16 @@ wgseset_oFN  = None  # type: [str]  # File name for global settings
 wslbwa_oFN   = None  # type: [str]  # File name for WSL BWA Patch toggle
 
 # Key paths all determined from where this settings file is located.
-install_FP   = None  # type: [str]  # Installation path for WGS Extract; program/ below is where this file is
 install_oFP  = None  # type: [str]  # Installation path for WGS Extract; program/ below is where this file is
+install_FP   = None  # type: [str]  # Installation path for WGS Extract; program/ below is where this file is
 prog_oFP     = None  # type: [str]  # File path of this Python file (location of WGS Extract program)
 prog_FP      = None  # type: [str]  # File path of this Python file (location of WGS Extract program)
 language_oFN = None  # type: [str]  # File path and name of Internationalization language settings
 image_oFP    = None  # type: [str]  # Icon image in program header file pointer
 dnaImage     = None  #              # Placeholder for banner image (used in MainWindow; needs global variable)
 icon_oFP     = None  # type: [str]  # For Windows Icon image file pointer
+tempfiles_FN = None  # type: [str]  # Default temp file directory in installation
+reflib_FN    = None  # type: [str]  # Default reference library in installation
 
 # Key external program path, names and suffixes (OS dependent)
 python3_FP     = None   # type: [str]  # Installation path to Python3 installation
@@ -470,7 +478,7 @@ def init(interactive=False):
     global os_slash, os_batch_FS
     global User_oFP, debugset_oFN, wgseset_oFN, wslbwa_oFN  # , langset_oFN
     global prog_oFP, prog_FP, language_oFN, image_oFP, dnaImage, icon_oFP
-    global install_FP, install_oFP
+    global install_FP, install_oFP, tempfiles_FN, reflib_FN
     global python3_FP, python3x_qFN, yleaf_FP
     global java8x_FN, java8args, java8x_FNp, java17x_FN, java17args, java17x_FNp
     global jartools_FP, haplogrepx_FN, picardx_FN, gatk3x_FN, gatk4x_FN, igvx_FN, varqcx_FN
@@ -479,6 +487,7 @@ def init(interactive=False):
     global samtools_oFP, samtools_FP, samtoolsx_qFN, bcftoolsx_qFN, tabixx_qFN, bgzipx_qFN, bwax_qFN, bwamem2x_qFN
     global minimap2x_qFN, fastqcx_qFN, fastpx_qFN
     global java8_version, java17_version, python_version, samtools_version, cp_version
+
 
     gui = interactive
 
@@ -962,7 +971,7 @@ def load_settings(gui=False):
     global wgseset_oFN, prefserver, os_threads, os_totmem, os_threads_saved, os_totmem_saved, os_mem
 
     settings_to_restore = {}
-    if os.path.exists(wgseset_oFN):
+    if os.path.isfile(wgseset_oFN):
         try:
             with open(wgseset_oFN, "r") as f:
                 settings_to_restore = json.load(f)

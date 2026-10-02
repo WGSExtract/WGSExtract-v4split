@@ -15,3 +15,5 @@ set "wgse_FP=%~dp0%"
 cd /d "%wgse_FP%"
 
 Install_windows.bat "msys2"
+
+exit /b

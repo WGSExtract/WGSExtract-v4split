@@ -54,7 +54,6 @@ else
 
   if [[ $REPLY =~ ^[Yy]$ ]]; then
     remove_wgse=true
-    rmx "${home}/.wgsextract" "${home}/.wgsedebug" "${home}/.wgsewslbwa"
     echo "... Removing the WGS Extract program in ${wgsebase}"
 
   else
@@ -129,6 +128,8 @@ fi
 
   cdx "$wgseenclose"     # Move out of the way so we can delete the folder we are running from
   [[ ! -d "$wgsebase" ]] && { echo "Cannot find the $wgsebase folder to delete" ; exit ; }  # One last check
+
+  rmx "${home}/.wgsextract" "${home}/.wgsedebug" "${home}/.wgsewslbwa"
 
   case $OSTYPE in
 

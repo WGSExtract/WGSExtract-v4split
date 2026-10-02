@@ -16,6 +16,8 @@ _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks
 
 cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
+export mac_type="macports"
+
 # Common environment setup for scripts here; sets some variables used later
 declare reflibdir _localport
 declare -f rmx mvx cpx rmrx sudo_rmrx readq > /dev/null
@@ -25,9 +27,9 @@ declare -f macports_install macports_uninstall macports_wrong_OS python_uninstal
 source scripts/zcommon_macos.sh "$wgse_FP"        || { echo "ERROR: Cannot source scripts/zcommon_macos.sh" ; exit 1 ; }
 
 # Check if reference library has been moved (needs jq; so use before MacPorts jq is deleted)
-find_reflibdir
+find_reflibdir installing
 
-echo '================== WGS Extract Uninstaller for Apple MacOS ====================='
+echo '============== WGS Extract Uninstaller for Apple MacOS MacPorts ================='
 echo
 
 echo 'WGS Extract installed Python 3, MacPorts, Xcode CLI and openJDK along with'

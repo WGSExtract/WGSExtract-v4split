@@ -24,7 +24,7 @@ fi
 #---------------------------------- Setup common environment ------------------------------------------------------
 
 if [[ -z $wgse_FP ]] ; then
-  # Find the installation directory
+  # Find the installation directory (wait, passed as first parameter?)
   declare -x wgse_FP
   _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script location to determine the install directory
   _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
@@ -32,15 +32,15 @@ if [[ -z $wgse_FP ]] ; then
 
 fi
 
-cd "$wgse_FP" || true
+cd "$wgse_FP" || true   # cdx not defined yet
 
+# Should only not be loaded yet when Windows .bat call
 if ! declare -f _perform_rmx > /dev/null ; then
   declare reflibdir currentVer
   declare -f cdx find_reflibdir get_and_process_refgenome >/dev/null
   source scripts/zcommon.sh "$wgse_FP"        || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
 
 fi
-
 
 find_reflibdir  # Sets reflib with value from settings or the default installation location if not set
 cdx "${reflibdir}genomes/"

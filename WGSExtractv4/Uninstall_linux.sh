@@ -10,7 +10,7 @@
 export wgse_FP                                # Shellcheck needs (does not affect if already declared)
 _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script location to determine the install directory
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
-[[ $(basename "$_wgseabs") == "scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in scripts/
+[[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
 cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
@@ -43,7 +43,7 @@ micromamba_abort "Failed to activate micromamba"
 micromamba update -y -a &>/dev/null
 
 # Check if reference library has been moved out of the installation directory (needs jq; so use before deleted)
-find_reflibdir
+find_reflibdir installing
 
 # No micromamba to remove as it is needed by the WGS Extract general uninstall below. Can simply be deleted with WGSE
 

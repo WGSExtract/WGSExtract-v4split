@@ -13,6 +13,7 @@ hs38DH,EBI-Alt,hs38DH.fa.gz,hs38DH.fa,https://ftp.1000genomes.ebi.ac.uk/vol1/ftp
 hs38d1a,EBI-Alt,hs38d1a.fna.gz,hs38d1a.fna.gz,https://get.wgse.io/hs38d1a.fna.gz,hs38d1a (1K Gen+) (EBI),2841,Chr,hs38d1a Full Anal + 2385 hs38d1 Decoys (1K; @EU EBI)
 hs37-,EBI-Alt,human_g1k_v37.fasta.gz,human_g1k_v37.fasta.gz,https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/human_g1k_v37.fasta.gz,human_g1k_v37 (EBI),84,Num,human_g1k_v37 (@EU EBI)
 hs38d1s,WGSE,hs38d1s.fa.gz,hs38d1s.fa.gz,https://get.wgse.io/hs38d1s.fa.gz,hs38d1s (by Sequencing),2581,Num,hs38d1s (Sequencing.com; hs38d1+22_KI270879v1_alt) (@WGSE)
+hs38d1t,WGSE,hs38d1t.fa.gz,hs38d1t.fa.gz,https://get.wgse.io/hs38d1t.fa.gz,hs38d1t (by Sequencing),2582,Num,"hs38d1t  (Sequencing.com, hs38d1s+ Un_MT169739v1_decoy) (@WGSE)"
 hg38,UCSC,hg38.fa.gz,hg38.fa.gz,https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz,hg38 (YSEQ),455,Chr,hg38 (@UCSC; used by YSEQ)
 hg37,YSEQ,hg19_yseq.fa.gz,hg19_yseq.fa.zip,https://genomes.yseq.net/WGS/ref/hg19/hg19.zip,hg37 (rCRS; YSEQ),93,Chr,hg19 rCRS (@YSEQ used by YSEQ)
 THGySeqp,YSEQ,hg38_CP086569.fasta.gz,hg38_CP086569.fasta,https://genomes.yseq.net/WGS/ref/CP086569.1/hg38_CP086569.fasta,hg38+hg002y_v2 (by YSEQ) 3x,25,Chr,T2T yseq (hg38 with HG002 Y v2; @YSEQ; uncompressed 3x download)

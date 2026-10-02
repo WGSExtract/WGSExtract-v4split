@@ -21,9 +21,11 @@ _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks
 
 cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
+export mac_type="macports"
+
 declare cpu_arch osver
 declare _localport bashx
-declare -f curlx readq sudo_mvx > /dev/null
+declare -f curlx readq sudo_mvx set_bashx > /dev/null
 source scripts/zcommon.sh "$wgse_FP"         || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
 
 declare -f macports_install macports_uninstall macports_wrong_OS python_install > /dev/null
@@ -31,7 +33,8 @@ source scripts/zcommon_macos.sh "$wgse_FP"   || { echo "ERROR: Cannot source scr
 
 
 echo '================================================================================'
-echo 'WGS Extract Installer for MacOS'
+echo 'WGS Extract Installer for MacOS (Macports edition)'
+echo "MacOSX Version: ${_vers}+build${_build_vers} on ${cpu_arch}"
 echo
 echo 'WGS Extract needs Apple Xcode CLI, Python3, Macports, and Java v11+ / v8.'
 echo 'They must install into password protected system directories.'
@@ -72,7 +75,7 @@ fi
 
 # If Macports not installed; simply install
 if [ ! -f "$_localport" ]; then
-  macports_install "2.11.5"
+  macports_install "2.12.6"
 
 # else Update Macports and any packages as necessary
 else
@@ -89,13 +92,17 @@ if [ ! -f /opt/local/bin/7zz ]; then
   echo 'Macports is installing the Unix utilities (can take 5 to 60 minutes) ...'
   sudox "$_localport" -N install bash grep gsed coreutils zip unzip 7zip md5sha1sum jq \
     2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
-  sudox ln -s /opt/local/bin/7zz /opt/local/bin/7z || true   # New 7zip only installs as 7zz
+  # shellcheck disable=SC2015
+  [[ ! -e /opt/local/bin/7z ]] && sudox ln -s /opt/local/bin/7zz /opt/local/bin/7z || true # 7zip sometimes is 7zz only
+
 fi
+set_bashx
 
 if [ ! -f /opt/local/bin/samtools ]; then
   echo 'MacPorts is installing the bioinformatic packages (can take 5 to 60 minutes) ...'
   sudox "$_localport" -N install samtools bcftools htslib \
    2> >(grep -v "^Warning: Configuration logfiles" 1>&2) | grep "^--->  Configuring"
+
 fi
 echo 'Finished installing MacPorts base with Unix and bioinformatic packages.'
 echo

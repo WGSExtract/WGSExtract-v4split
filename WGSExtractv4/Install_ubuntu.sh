@@ -18,6 +18,8 @@ _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks
 
 cd -P "$wgse_FP"  ||  true                    # cdx not yet available
 
+declare -rx linux_type="ubuntu"
+
 source scripts/zxterm_ubuntu.sh "$wgse_FP"   || { echo "ERROR: Cannot source scripts/zxterm_ubuntu.sh" ; exit 1 ; }
 
 declare -f sudox readq curlx

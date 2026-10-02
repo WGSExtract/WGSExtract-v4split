@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WGS Extract v4 in-place common scipt startup (all platforms)
-# Copyright (C) 2021-2023 Randolph Harr
+# Copyright (C) 2021-2026 Randolph Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -10,13 +10,15 @@
 
 # Todo although coding style is 120 chars, should limit screen messages to default terminal size of 80 chars
 
-# set linux_type=micromamba in Linux scripts before calling this script until we deprecate the ubuntu installer
+# set linux_type=micromamba or mactype before calling this script until we deprecate the ubuntu and macports installers
 
 #---------------- Script sourced by all others; Shell independent (POSIX) code till verify BASH --------------------
+export mac_type linux_type    # Defined before sourcing this file
 
 [[ ":$PATH:" != *":/usr/bin:"* ]] && PATH="/usr/bin:${PATH}" && export PATH     # Cygwin starts with no environment
 
-cursh="$(ps -p$$ | tail -1 | grep -o 'bash')" || cursh="$(ps -p$$ | tail -1 | grep -o 'sh')"   # Get shell from process stats; determine if BASH (best solution)
+# Get shell from process stats; determine if BASH (best solution)
+cursh="$(ps -p$$ | tail -1 | grep -o 'bash')" || cursh="$(ps -p$$ | tail -1 | grep -o 'sh')"
 [[ -z "$cursh" && -n "$BASH_VERSION" ]] && cursh="bash" # Fallback if ps fails
 
 if (( $# != 1 )) || ! (return 0 2>/dev/null) || [[ ! "$cursh" =~ ^(bash|sh)$ ]] ; then
@@ -51,7 +53,7 @@ fi
 # Refinement for Cygwin not done elsewhwere
 if [[ $OSTYPE =~ (cygwin|msys) ]]; then
   newp=$(cygpath -u "$wgse_FP")       # pwd in Cygwin64 returns DOS style path
-  wgse_FP="${newp%/}"                   # Remove trailing slash added by cygpath to be consistent with others
+  wgse_FP="${newp%/}"                 # Remove trailing slash added by cygpath to be consistent with others
 fi
 export wgse_FP
 
@@ -75,58 +77,71 @@ enable -n alias unalias # Make sure aliases are turned off (even though default)
 
 #------------------------------------------------------------------------------------------------------------------
 # PATH not fully set (yet); override builtin (ancient) BASH for some OSs.
-declare bashx microdir micromambax PATH
-case $OSTYPE in
-  msys*)
-    declare -rx bashx="/usr/bin/bash.exe"
-    [[ ":$PATH:" != *":/ucrt64/bin:"* ]] && PATH="/ucrt64/bin:/usr/bin:${PATH}"
-    ;;
+declare -rx msysbin="/usr/bin" msysbiobin="/ucrt64/bin"
+declare -rx cygbin="/bin" cygbiobin="/usr/local/bin"
+declare -rx applebrewbin="/opt/homebrew/bin" applebrewsbin="/opt/homebrew/sbin"
+declare -rx amdbrewbin="/usr/local/Homebrew/bin"
+declare -rx portsbin="/opt/local/bin" portssbin="/opt/local/sbin"
+declare -rx microdir="${wgse_FP}/micromamba"
+declare -rx micromambax="${microdir}/bin/micromamba"
 
-  cygwin*)
-    trybash="/bin/bash.exe"
-    if ! "$trybash" -c "true" >/dev/null 2>&1; then
-       trybash="/bin/sh.exe"
-    fi
-    declare -rx bashx="$trybash"
-    [[ ":$PATH:" != *":/usr/local/bin:"* ]] && PATH="/usr/local/bin:/bin:${PATH}"
-    ;;
+declare -x bashx="/bin/bash"			# Default for most *nix installations
+set_bashx() {
 
-  darwin*)
-    # Use system bash and include Homebrew paths
-    bashx="/bin/bash"
-    # Add Homebrew paths if they exist
-    if [ -d "/opt/homebrew/bin" ]; then
-      # Apple Silicon Homebrew location
-      [[ ":$PATH:" != *":/opt/homebrew/bin:"* ]] && PATH="/opt/homebrew/bin:/opt/homebrew/sbin:${PATH}"
-      bashx="/opt/homebrew/bin/bash"
-    elif [ -d "/usr/local/Homebrew/bin" ]; then
-      # Intel Homebrew location
-      [[ ":$PATH:" != *":/usr/local/Homebrew/bin:"* ]] && PATH="/usr/local/Homebrew/bin:${PATH}"
-      bashx="/usr/local/Homebrew/bin/bash"
-    elif [ -d "/opt/local/bin" ]; then
-      # MacPorts location
-      bashx="/opt/local/bin/bash"
-      [[ ":$PATH:" != *":/opt/local/bin:"* ]] && PATH="/opt/local/bin:/opt/local/sbin:${PATH}"
-    fi
-    declare -rx bashx
-    ;;
+  case $OSTYPE in
+    msys*)
+	  # Msys setup in Windows BATCH; this is setting up bash environment access
+      [[ ":$PATH:" != *":${msysbin}:"* ]] && PATH="${msysbiobin}:${msysbin}:${PATH}"
+      bashx="${msysbin}/bash.exe"
+	  ;;
 
-  linux*)
-    # If the micromamba env has been activated, then the bash bin from that env will get priority on $PATH
-    if [[ "$linux_type" == "micromamba" ]]; then # Special: linux_type defined before sourcing this script
-      declare -rx microdir="${wgse_FP}/micromamba"
-      declare -rx micromambax="${microdir}/bin/micromamba"
-      declare -rx bashx="${microdir}/bin/bash"
+    cygwin*)
+	  # Cygwin was setup in Windows BATCH; this is setting up bash environment access
+      [[ ":$PATH:" != *":${cygbiobin}:"* ]] && PATH="${cygbiobin}:${cygbin}:${PATH}"
+      if ! "$bashx" -c "true" >/dev/null 2>&1; then
+         bashx="${cygbin}/sh.exe"    # Fallback as git aliases bash to sh
+      fi
+	  ;;
 
-    else
-      declare -rx bashx="/bin/bash"
-      # All tools installed in system release directories already on path by apt or our local installer
+    darwin*)
+      # Apple default (very old) Bash (for when HomeBrew / Macports have not been installed yet)
+      if [[ "$mac_type" == "homebrew" && -d "${applebrewbin}" ]]; then
+        # Apple Silicon Homebrew location
+        [[ ":$PATH:" != *":${applebrewbin}:"* ]] && PATH="${applebrewbin}:${applebrewsbin}:${PATH}"
+        bashx="${applebrewbin}/bash"
 
-    fi
-    ;;
-esac
-export bashx microdir micromambax # Just for clarity and convention here
-export PATH                       # System wide (BASH) variable (here to satisfy shellcheck)
+      elif [[ "$mac_type" == "homebrew" && -d "${amdbrewbin}" ]]; then
+        # Intel Homebrew location
+        [[ ":$PATH:" != *":${amdbrewbin}:"* ]] && PATH="${amdbrewbin}:${PATH}"
+        bashx="${amdbrewbin}/bash"
+
+      elif [[ "$mac_type" == "macports" && -d "${portsbin}" ]]; then
+        # MacPorts location
+        [[ ":$PATH:" != *":${portsbin}:"* ]] && PATH="${portsbin}:${portssbin}:${PATH}"
+        bashx="${portsbin}/bash"
+
+      fi
+	  ;;
+
+    linux*)
+      # If the micromamba env has been activated, then the bash bin from that env will get priority on $PATH
+      if [[ "$linux_type" == "micromamba" && -e "${microdir}" ]]; then 
+        bashx="${microdir}/bin/bash"
+
+      fi
+	  ;;
+  esac
+  
+  if ! "$bashx" -c "true" >/dev/null 2>&1; then
+    echo "*** ERROR: Cannot find appropriate BASH shell command."
+	exit 1
+	
+  fi
+  export bashx  # Just for clarity and convention here
+  export PATH   #    System wide (BASH) variable (here to satisfy shellcheck)
+}
+
+set_bashx		# call immediately to set. Will call again after installation of environment
 
 # Helpful advice on distinguishing unset, null and non-null values in a BASH variable
 # https://www.geeksforgeeks.org/bash-scripting-how-to-check-if-variable-is-set/
@@ -144,7 +159,7 @@ export home
 
 declare -x osver cpu_arch # Shellcheck wants declare before in this instance (and -x); it is confused
 
-cpu_arch=$(uname -m) # Generally, always x86_64. But may be aarm64 for Apple M1/M2's
+cpu_arch=$(uname -m) # Generally, always x86_64. But may be arm64 for Apple M1/M2's or Linux boxes (Windows not supp)
 
 case $OSTYPE in
   msys2*)
@@ -198,14 +213,18 @@ case $OSTYPE in
     owgse_FP=$(cygpath -m "$wgse_FP")
     ;;
   darwin*)
-    if [ -x "/opt/homebrew/bin/python3.11" ]; then
+    if [ -x "/usr/local/bin/python3" ]; then
+        pythonx="/usr/local/bin/python3"
+
+    elif [ -x "/opt/homebrew/bin/python3.11" ]; then
         pythonx="/opt/homebrew/bin/python3.11"
+
     elif [ -x "/usr/local/Homebrew/bin/python3.11" ]; then
         pythonx="/usr/local/Homebrew/bin/python3.11"
-    elif [ -x "/usr/local/bin/python3.11" ]; then
-        pythonx="/usr/local/bin/python3"
+
     else
         pythonx="python3"
+
     fi
     owgse_FP="$wgse_FP"
     ;;
@@ -235,8 +254,12 @@ sudo_rmrx() { _perform_rmrx "sudo" "$@"; }
 mvx() { \mv -f "$@" || true; }
 sudo_mvx() { sudox mv -f "$@"; }
 cdx() { \cd -P "$1" || true; }               # built-in; but helps ignore the error shellcheck reports
+
+readq() { echo ; read -n1 -r -p "$@" ; echo ; }  # For 1 char answer from user; $1 query string, optional $2 var to set
+# reada() { read -ra "$@"; }                # For reading into am array variable
+
 # Determine working curl command
-CURL_CMD="curl"
+declare CURL_CMD="curl"
 if ! curl --version >/dev/null 2>&1; then
   # If default curl fails (e.g. missing DLLs in Cygwin), try Windows curl
   if [ -f "/cygdrive/c/Windows/System32/curl.exe" ]; then
@@ -245,11 +268,27 @@ if ! curl --version >/dev/null 2>&1; then
      CURL_CMD="/c/Windows/System32/curl.exe"
   fi
 fi
-export CURL_CMD
-
-readq() { echo ; read -n1 -r -p "$@" ; echo ; }  # For 1 char answer from user; $1 query string, optional $2 var to set
-# reada() { read -ra "$@"; }                # For reading into am array variable
 curlx() { "$CURL_CMD" -k#LC - --retry 5 "$@"; }     # -Z not in curl < v7.66 (Monterey-11 and earlier; Ubuntu 18.04)
+
+file_size() {
+  local -i size=0
+  if [[ -f "$1" ]]; then
+     if [[ $OSTYPE =~ darwin ]]; then
+       size=$(stat -f %z "$1")
+     else
+       size=$(stat -c %s "$1")
+     fi
+  fi
+  echo $size
+}
+
+file_too_small() {
+  # parameters: file name, min size ; returns true if smaller than min size (or does not exist)
+  local -i size=0    # size of 0 if file does not exist; so returns true
+  size=$(file_size "$1")
+  ((size < $2))      # Trick, returning result of test as function return status
+}
+
 # sudov, _perform_rmx and _perform_rmrx defined below; more than a single line
 set +a
 
@@ -266,7 +305,6 @@ sudov() {
   fi
   sudo -v
 }
-
 
 _perform_rmx() {
   # $1 is "sudo" or "nosudo", $2 onward are the parameters to the rm -f command
@@ -290,9 +328,9 @@ export _perform_rmx
 
 
 # Disallowed directories to do a rm -rf on (root, and key OS directories) ; in case script has an error
-not_allowed='/|/bin|/dev|/etc|/home|/lib|/mnt|/opt|/proc|/sbin|/tmp|/usr|/var|/share'
-not_allowed+='|/Applications|/Library|/System|/Users|/Volumes'
-not_allowed+='|/usr/local|/usr/share|/opt/local'
+_not_allowed='/|/bin|/dev|/etc|/home|/lib|/mnt|/opt|/proc|/sbin|/tmp|/usr|/var|/share'
+_not_allowed+='|/Applications|/Library|/System|/Users|/Volumes'
+_not_allowed+='|/usr/local|/usr/share|/opt/local'
 # e.g. require /usr/local/* to get around disallowing /usr/local (which is needed by cygwin64 and macports)
 
 _perform_rmrx() {
@@ -329,7 +367,7 @@ _perform_rmrx() {
     [[ -f "$target" ]] && target="${absdir}/${filen}" || target="$absdir"
 
     # Skip if is root or one of the other key OS directories (whether sudo or not)
-    [[ ${target} =~ ^($not_allowed)$ ]] && continue
+    [[ ${target} =~ ^($_not_allowed)$ ]] && continue
 
     # Final check as whether still valid, finally do rm -r but hopefully well guarded now
     if [[ -d "$target" || -f "$target" ]]; then
@@ -347,35 +385,55 @@ export _perform_rmrx
 # Reference Genome Library support (global for use by many routines to find a redirected reference library)
 # Need to check wgse settings in case the user moved the reference library; relies on other settings in this file
 # Needed in uninstall_windows.bat before deleting jq so replicated this code in cmd.exe using .bat script
-export reflibdir=""
+declare -rx reflibdefault="${wgse_FP}/reference/"
+declare -x reflibdir="${reflibdefault}"               # Default, initial location is in installation directory
+
 find_reflibdir() {
+  # Use default installation area or user override setting
+  local installing   # true or false; for whether in installer so do not expect the refdir to be filled
   local newreflib tempref
 
-  reflibdir="${wgse_FP}/reference/" # Default location is in installation directory
+  # shellcheck disable=SC2015
+  [[ "$1" == "installing" ]] && installing=true || installing=false
 
-  if [[ -e "${home}/.wgsextract" ]]; then
-    # In case called before jq installed (during WGSE installation; by Library command before full install, etc)
-    if command -v jq &>/dev/null; then                        # Should have been installed already ...
-      newreflib="null"                                        # If command below fails; then returns "null", not ""
-      newreflib=$(jq -r '."reflib.FP"' "${home}/.wgsextract") # Return string from settings (else "null")
+  newreflib="$reflibdir"		# Set to existing as default to start
+  
+  if ! command -v jq &>/dev/null; then
+    # See https://github.com/stedolan/jq/ for more information.
+    echo "*** ERROR (internal): JQ is needed by find_reflibdir but not found."
+  
+  # Look in the user stored settings for a new reference directory
+  elif [[ -f "${home}/.wgsextract" ]]; then
+    tempref=$(jq -r '."reflib.FP"' "${home}/.wgsextract")  # Return string from settings
 
-      if [[ "$newreflib" != "null" ]]; then
-        case $OSTYPE in
-          msys* | cygwin*)  tempref=$(cygpath.exe -u "$newreflib") ;; # Massage Windows version
-          darwin* | linux*) tempref="$newreflib" ;;
-        esac
-        # printf "Reference Library was at %s\n but moved to %s in settings.\n" "$reflibdir" "$tempref"
-        reflibdir="$tempref" # From settings file -- reference library was moved
-      fi
-
-    else
-      # See https://github.com/stedolan/jq/ for more information.
-      echo "*** ERROR (internal): JQ is needed by find_reflibdir but not found."
+    if [[ "$tempref" != null ]]; then
+      case $OSTYPE in
+        msys* | cygwin*)  newreflib=$(cygpath.exe -u "${tempref}") ;; # Massage Windows version
+        darwin* | linux*) newreflib="${tempref}" ;;
+      esac
 
     fi
+	fi
+
+  if [[ "$reflibdir" != "$newreflib" ]]; then
+    # Move the refdir content if not (un)installing and directory moved but new location empty
+    if [[ ! "$installing" && -z $(ls -A "${newreflib}") && -n $(ls -A "${reflibdir}") ]]; then
+      shopt -s dotglob
+      mvx "${reflibdir}/*" "${newreflib}"
+      shopt -u dotglob
+	    # printf "*** WARNING: Reference Library moved from %s to %s." "$reflibdir" "$newreflib"
+
+    fi
+    reflibdir="$newreflib"
+
   fi
 
-  # echo "find_reflibdir: $reflibdir"
+  if [[ ! "$installing" && -z "$(ls -A "${reflibdir}")" ]]; then
+    echo "*** WARNING: Reference Library Directory is empty: ${reflibdir}"
+  fi
+
+  # echo "find_reflibdir: ${reflibdir}"
+  export reflibdir
 }
 export -f find_reflibdir
 
@@ -420,45 +478,40 @@ export -f read_genomes_file
 # Implements the body of get_and_process_refgenome.sh call
 get_and_process_refgenome() {
   # Parameter: index to genomes.csv arrays
-
-  _filesizebad() { # parameters: file name, min size ; returns true if smaller than min size (or does not exist)
-    local size=0    # size of 0 if file does not exist; so returns true
-    [[ -f "$1" ]] && { [[ $OSTYPE =~ darwin ]] && size=$(stat -f %z "$1") || size=$(stat -c %s "$1") ; }
-    ((size < $2))   # Trick, returning result of test as function return status
-  }
+  local -ri i=$1
 
   echo
-  echo "Downloading and Processing ${descr[$1]}"
+  echo "Downloading and Processing ${descr[$i]}"
   cdx "${reflibdir}genomes/"
 
-  [ -f "${finalf[$1]}" ] && rmx "${finalf[$1]}"
-  [ -f "${initf[$1]}"  ] && rmx "${initf[$1]}"
+  [ -f "${finalf[$i]}" ] && rmx "${finalf[$i]}"
+  [ -f "${initf[$i]}"  ] && rmx "${initf[$i]}"
 
   # To get around exclanations embedded in MS Onedrive URLs; no spaces in params so no escaped double quotes needed
-  # echo "DEBUG: Downloading from URL: ${gurl[$1]}"
-  # echo "DEBUG: Destination path: $(pwd)/${initf[$1]}"
-  # echo "DEBUG: Executing command: curlx -o ${initf[$1]} ${gurl[$1]}"
+  # echo "DEBUG: Downloading from URL: ${gurl[$i]}"
+  # echo "DEBUG: Destination path: $(pwd)/${initf[$i]}"
+  # echo "DEBUG: Executing command: curlx -o ${initf[$i]} ${gurl[$i]}"
 
-  IFS=" " read -ra cmd <<<"curlx -o ${initf[$1]} ${gurl[$1]}"
+  IFS=" " read -ra cmd <<<"curlx -o ${initf[$i]} ${gurl[$i]}"
   "${cmd[@]}"
 
-  if _filesizebad "${initf[$1]}" 500000000; then
-    echo "*** ERROR downloading ${initf[$1]}"
-    [ -f "${initf[$1]}" ] && rmx "${initf[$1]}"
+  if file_too_small "${initf[$i]}" 500000000; then
+    echo "*** ERROR downloading ${initf[$i]}"
+    [ -f "${initf[$i]}" ] && rmx "${initf[$i]}"
     return
   fi
 
-  chmod 774 "${initf[$1]}"                        # Cygwin64 BASH is occassionally setting 060 permissions for genomes?
-  ${bashx} "$process_refgenomes" "${initf[$1]}"
+  chmod 774 "${initf[$i]}"                        # Cygwin64 BASH is occassionally setting 060 permissions for genomes?
+  ${bashx} "$process_refgenomes" "${initf[$i]}"
 
-  if _filesizebad "${finalf[$1]}" 500000000; then
-    echo "*** ERROR processing ${finalf[$1]}"
-    [ -f "${finalf[$1]}" ] && rmx "${finalf[$1]}"
-    [ -f "${initf[$1]}"  ] && rmx "${initf[$1]}"
+  if file_too_small "${finalf[$i]}" 500000000; then
+    echo "*** ERROR processing ${finalf[$i]}"
+    [ -f "${finalf[$i]}" ] && rmx "${finalf[$i]}"
+    [ -f "${initf[$i]}"  ] && rmx "${initf[$i]}"
     return
   fi
 
-  echo "${finalf[$1]}: Finished installing ${pytcode[$1]}, SN Cnt: ${sncnt[$1]}, SN Style: ${snnam[$1]}"
+  echo "${finalf[$i]}: Finished installing ${pytcode[$i]}, SN Cnt: ${sncnt[$i]}, SN Style: ${snnam[$i]}"
 }
 export -f get_and_process_refgenome
 
@@ -491,7 +544,7 @@ _alpha_to_ASCII() {
 
       for alpha in {A..Z} ; do                      # Find alphabetic character (no function in BASH for this)
         if [[ $chr == "$alpha" ]] ; then
-          result+=$j                                # append string value of character ASCII numeric of character
+          result+="$j"                                # append string value of character ASCII numeric of character
           break
         fi
         ((j++))                                     # if not found, increase alphabet counter for next letter in loop
@@ -638,7 +691,7 @@ _fancypack() {
 }
 
 
-declare latestVer latestDate latestURL
+declare -x latestVer latestDate latestURL
 get_latest_release_info() {
   # From the local latest.json file, read in the settings for the passed in package $1 (key in json); $2 if to print
   local -r pack=$1  verbose="$2"
@@ -700,7 +753,7 @@ read_current_release_info() {
     currentVer=0
     currentDate="unk"
     currentURL="URL_unknown"
-    echo "*** ERROR: No current version info for package $1 in local file $2"
+    echo "*** ERROR: No current version info for package $pack in local file $jfile"
 
   else
     fpack=$( _fancypack "$pack" 9 )
@@ -736,19 +789,27 @@ export -f change_release_json
 declare replace upgrade     # Using as our special boolean type
 install_or_upgrade() {
   # $1 is package, $2 is verbose messaging (true or false)
-  local -r zipfile="$1.zip"   # Temporary zip file name after download amd before extract
+  local -r pack="$1"
   local -r verbose="$2"
-  local lzipdir=$zipdir destpath="." verdir longname current_json alpha4m_json vmesg checkVer start_mesg end_mesg
+
+  local -r zipfile="${pack}.zip"   # Temporary zip file name after download amd before extract
+  local lzipdir="$zipdir" destpath="."
+  local verdir longname
+  local current_json alpha4m_json
+  local vmesg checkVer
+  local start_mesg end_mesg
+  local -i size=0                   # file size of zip file returned by curl (sometimes HTTP code instead)
 
   echo
 
   # In install directory so paths relative to that
-  case $1 in
+  case "$pack" in
     installer)  verdir=scripts/             ;  longname="Installer"           ;;
-    program)    verdir=program/             ;  longname="Program"             ;;
+    program)    find_reflibdir              # may have some late patches for reflib in program pack
+                verdir=program/             ;  longname="Program"             ;;
     tools)      verdir=jartools/            ;  longname="Local Tools"         ;;
 
-    reflib)     find_reflibdir
+    reflib)     find_reflibdir installing   # Do not error if empty as just installing the content
                 verdir="$reflibdir"         ;  longname="Reference Library"   ;;
 
     bioinfo)    # Windows stage2 installer only; path local to the cygwin environment
@@ -765,14 +826,14 @@ install_or_upgrade() {
     msys2)      # Windows only (not handled here, set as a reminder; See install_windows.bat)
                 verdir=msys2/               ;  longname="Msys2"               ;;
 
-    *)          echo "ERROR -- unknown package type $1"  ;  return            ;;
+    *)          echo "ERROR -- unknown package type $pack"  ;  return            ;;
   esac
 
   latestVer=0
   currentVer=0 # Zero out for safety from previous runs
 
   # Get latest available version info
-  get_latest_release_info "$1" "false"  # Sets three latest* variables for the package (& release_track if not yet set)
+  get_latest_release_info "$pack" "false"  # Sets three latest* variables (& release_track if not yet set)
 
   # if (( latestVer <= 0 )); then
   if _verComp "$latestVer" "<=" 0 ; then
@@ -788,18 +849,18 @@ install_or_upgrade() {
   replace=false
   upgrade=false # defaults going in; do / did nothing
   if [[ -d "$verdir" ]]; then
-    current_json="${verdir}$1.json"      # Originally named version.json, now $package.json
+    current_json="${verdir}$pack.json"      # Originally named version.json, now $package.json
     alpha4m_json="${verdir}version.json" # Special for Alpha 4m only that has version.json files
 
     # Sets three current* variables based on JSON version file
     if [[ -e "$current_json" ]]; then
-      read_current_release_info "$1" "$current_json" "$verbose" "-" # new package.json file
+      read_current_release_info "$pack" "$current_json" "$verbose" "-" # new package.json file
 
     elif [[ -e "$alpha4m_json" ]]; then
-      read_current_release_info "$1" "$alpha4m_json" "$verbose" "4m"  # older version.json file
+      read_current_release_info "$pack" "$alpha4m_json" "$verbose" "4m"  # older version.json file
 
     else
-      $verbose && echo "Updating Package ""$1"" (no JSON version file found)."
+      $verbose && echo "Updating Package \"$pack\" (no JSON version file found)."
       currentVer=0   # Must be previous WGS Extract v3, v2, etc with no json file; so force upgrade
 
     fi
@@ -814,7 +875,9 @@ install_or_upgrade() {
     # Version 35 is now known as version 5.  So specially handle its versions so upgrade performed as expected.
 
     # if (( 33 <= currentVer <= 35 && latestVer < 33 )); then
-    if [[ "$1" == "reflib" ]] && _verComp 33 "<=" "$currentVer" && _verComp "$currentVer" "<=" 35 &&
+    if [[ "$pack" == "reflib" ]] &&
+       _verComp 33 "<=" "$currentVer" &&
+       _verComp "$currentVer" "<=" 35 &&
        _verComp "$latestVer" "<" 33 ; then
       checkVer=0 # Force upgrade to lower version number that is actually newer
 
@@ -827,7 +890,7 @@ install_or_upgrade() {
     if _verComp "$checkVer" "<" "$latestVer" ; then
       echo "*** WGS Extract ""$longname"" v${currentVer} is installed but outdated."
 
-      start_mesg="...  Started upgrading WGS Extract ""$longname"" from ${vmesg} ..."
+      start_mesg="...    Start upgrading WGS Extract ""$longname"" from ${vmesg} ..."
       end_mesg="... finished upgrading WGS Extract ""$longname"" to v${latestVer}."
       replace=true
       upgrade=true
@@ -840,7 +903,7 @@ install_or_upgrade() {
     echo "*** WGS Extract ""$longname"" v${latestVer} is not yet installed."
 
     # We assume that if no json file then no "upgrade"; only new / "replace" (Installer will be latest)
-    start_mesg="...  Started installing WGS Extract ""$longname"" v${latestVer} ..."
+    start_mesg="...    Start installing WGS Extract ""$longname"" v${latestVer} ..."
     end_mesg="... finished installing WGS Extract ""$longname"" v${latestVer}."
     replace=true
 
@@ -854,37 +917,61 @@ install_or_upgrade() {
   echo
   echo "$start_mesg"
 
-  curlx -o "$zipfile" "$latestURL" # Get the package from the internet to a local .zip
+  curlx -o "$zipfile" "$latestURL"    # Get the package from the internet to a local .zip
 
   # If package did not download properly, then exit now
-  if [[ ! -e $zipfile ]] ; then
-    echo "*** FAILURE when trying to download the package ""$longname"" v${latestVer}"
+  size=$(file_size "$zipfile")
+  if [[ ! -e "$zipfile" ]] || file_too_small "$zipfile" 10000 ; then
+    echo "*** FAILURE when trying to download the package \"$longname\" v${latestVer}"
+
+    if file_too_small "$zipfile" 2000 ; then
+      echo "*** FAILURE to download zip file with likely HTML return code instead of:"
+      cat "$zipfile"
+
+    fi
     return
+
   fi
 
   # Uncompress package (OS Specific)
   case $OSTYPE in
     msys* | cygwin*)
-      powershell Expand-Archive -LiteralPath "$zipfile" -DestinationPath "$destpath" -Force  ;;
+      powershell Expand-Archive -LiteralPath "$zipfile" -DestinationPath "$destpath" -Force
+      ;;
+
     darwin*)
+      xattr -d com.apple.quarantine "$zipfile" 2>/dev/null || true
       if command -v 7zz &>/dev/null; then
           7zz x -tzip -y "$zipfile" >/dev/null
       else
           7z x -tzip -y "$zipfile" >/dev/null
-      fi ;;
-    linux*)  7z  x -tzip -y "$zipfile" >/dev/null  ;;
+      fi
+      ;;
+
+    linux*)
+      7z  x -tzip -y "$zipfile" >/dev/null
+      ;;
+
   esac
+
+  # shellcheck disable=SC2181
+  if [ $? != 0 ]; then
+    echo "*** FAILURE when trying to unzip the package \"$longname\" v${latestVer}"
+    return
+
+  fi
   rmx "$zipfile"
 
   # If package did not uncompress properly, then exit now
   if [ ! -d "${destpath}/${lzipdir}" ]; then
     echo "*** ERROR: ${lzipdir} directory not created when expanding"
-    echo "           ${zipfile} during package ""$1"" install"
+    echo "           ${zipfile} during package \"$pack\" install"
     return
+
   fi
 
   # Package specific installation process (sometimes more than simply copying the contents)
-  case $1 in
+  case $pack in
 
   installer)
     # We have a new installer but need to overlay it onto existing installer.
@@ -907,8 +994,7 @@ install_or_upgrade() {
     fi
     #  Now guaranteed release.json exists and "${lzipdir}/release{,-override}.json" files no longer exist
 
-    # *** Critical code area ; this script changes after cprx. So force a pre-read of critical section script code
-    {
+    {   # *** Critical code area ; this script changes after cprx. So force a pre-read of critical section code
       cprx "$lzipdir"/* .                             # Simply copy everything including this script (overwrite)
       chmod a+x ./*.bat ./*.sh ./*.command scripts/*.sh # Should be set in zip; but just in case
 
@@ -924,19 +1010,32 @@ install_or_upgrade() {
       readq 'Press any key to restart the WGSE installer ...'
       case $OSTYPE in
 
-      msys* | cygwin*)
+      # No need to use win_type; OSTYPE has it distinguished for the cygwin64 and msys2 windows types
+      msys*)
+        $(cygpath "$COMSPEC") /c Install_windows_msys.bat
+        ;;
+
+      cygwin*)
         $(cygpath "$COMSPEC") /c Install_windows.bat
         ;;
 
       darwin*)
-        ${bashx} Install_macos.command
+        if [[ "$mac_type" == "homebrew" ]]; then
+          ${bashx} Install_macos_brew.command
+
+        else    # [[ "$mac_type" == "macports" ]]; then
+          ${bashx} Install_macos.command
+
+        fi
         ;;
 
       linux*)
         if [[ "$linux_type" == "micromamba" ]]; then
           ${bashx} Install_linux.sh "restart"
-        else
+
+        else    # [[ "$linux_type" == "ubuntu" ]]; then
           ${bashx} Install_ubuntu.sh
+
         fi
         ;;
 
@@ -948,12 +1047,23 @@ install_or_upgrade() {
   program)
     cprx "$lzipdir"/* . # Includes program/, open_source_licenses/, WGSExtract*, Library*, addtl scripts/ entries
     chmod a+x ./*.bat ./*.sh ./*.command scripts/*.sh
+
+    # When reflibdir has been moved and the program pack contains reference/ patches for that library
+    if [[ -d "${lzipdir}/reference" ]]; then
+      cprx "${lzipdir}"/reference/* "$reflibdir"
+
+      # If local, default reference directory was empty, then remove the files copied there
+      if [[ ! -d "./reference/genomes" ]]; then
+         rmrx "./reference"
+
+      fi
+    fi
     ;;
 
   reflib)
     # Used to simply copy reference/ created from zipdir. But if user moved reflib, they may have renamed it, so ...
-    mkdir -p "${reflibdir}/genomes"                     # Only makes reflibdir and subdir genomes if it does not exist
-    cprx "${lzipdir}"/reference/* "$reflibdir"          # Copy content because dest may no longer be called reference/
+    mkdir -p "${reflibdir}genomes"                     # Only makes reflibdir and subdir genomes if it does not exist
+    cprx "${lzipdir}"/reference/* "$reflibdir"         # Copy content because dest may no longer be called reference/
     mvx "${reflibdir}00README_genomes.txt" "${reflibdir}genomes/"
     ;;
 
@@ -971,7 +1081,7 @@ install_or_upgrade() {
     ;;
 
   cygwin64 | msys2 | *)   # cygwin64/msys2 is handled in the Install_windows.bat file; should not be seen here
-    echo "*** ERROR (internal): Unexpected package type $1 during Install or Upgrade"
+    echo "*** ERROR (internal): Unexpected package type $pack during Install or Upgrade"
     ;;
 
   esac
