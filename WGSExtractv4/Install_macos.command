@@ -19,7 +19,7 @@ _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script locatio
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
 [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
-cd -P "$wgse_FP"  ||  true                    # cdx not yet available
+cd -P "$wgse_FP"  || { echo "ERROR: Cannot chdir into installation. Exiting." ; exit 1 ; }
 
 export mac_type="macports"
 

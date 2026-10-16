@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# WGS Extract Program Start Script for Ubuntu LTS 18, 20, or 22
-# Copyright (C) 2020-2023 Randolph Harr
+#
+# WGS Extract Program Start Script (Ubuntu LTS 18 - 26)
+# Copyright (C) 2020-2024 Randolph Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -10,7 +11,7 @@ _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script locatio
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
 [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
-cd -P "$wgse_FP"  ||  true                    # cdx not yet available
+cd -P "$wgse_FP"  || { echo "ERROR: Cannot chdir into installation. Exiting." ; exit 1 ; }
 
 source scripts/zxterm_ubuntu.sh                   || { echo "ERROR: Cannot source scripts/zxterm_ubuntu.sh" ; exit 1 ; }
 
@@ -18,7 +19,7 @@ declare pythonx wgse_FP
 declare -f readq
 source scripts/zcommon.sh "$wgse_FP"            || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
 
-echo 'Starting WGS Extract ...'
+echo 'Starting WGS Extract ... (Ubuntu)'
 
 "$pythonx" "${wgse_FP}/program/wgsextract.py" "$@"
 

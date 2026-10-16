@@ -458,7 +458,7 @@ def init(interactive=False):
     Main routine, like a Class init, to initialize all the global variables. We do local imports here as this
     module / file is imported everywhere and there are conflicts otherwise.
     """
-    import os  # os.path, etc
+    import os, re    # os.path, etc
     import psutil    # cpu_count, virtual_memory().available
     import locale    # For setting locale for number format (thousands separator, etc)
     import platform  # platform.system
@@ -488,7 +488,6 @@ def init(interactive=False):
     global minimap2x_qFN, fastqcx_qFN, fastpx_qFN
     global java8_version, java17_version, python_version, samtools_version, cp_version
 
-
     gui = interactive
 
     #
@@ -503,11 +502,13 @@ def init(interactive=False):
     os_threads = psutil.cpu_count()  # For parallelizing commands that can use multiple processors
 
     if os_plat == "Darwin" and os_arch == 'arm64':
-        # cpu_count always returns total cores. But Apple M* has Performance and Efficiency cores. Do not want to
-        #  parallize onto Efficiency cores. (Samtools sends OS into thrashing mode on Efficiency cores)
-        perfcpus = simple_command(['sysctl', '-n', 'hw.perflevel0.logicalcpu'])
-        if perfcpus and perfcpus.isdigit() and int(perfcpus) < os_threads:
-            os_threads = int(perfcpus)
+        # cpu_count always returns total cores. But Apple M* has Super, Performance and Efficiency cores.
+        #   Do not want to parallize onto Efficiency cores (CPU thrashes with samtools).
+        hardware_specs = simple_command(['system_profiler', 'SPHardwareDataType'])
+        if hardware_specs:                                      # If hardwareDataType returned info ...
+            efficiency_match = re.search(r"(\d+)\s+.*?efficiency", hardware_specs, re.IGNORECASE)
+            if efficiency_match:
+                os_threads -= int(efficiency_match.group(1))    # Subtract off any efficiency cores
 
     os_threads_proc = os_threads
 

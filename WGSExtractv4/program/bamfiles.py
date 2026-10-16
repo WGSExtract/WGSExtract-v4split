@@ -1079,7 +1079,7 @@ class BAMFile:
                              "GRCh37-" if self.SNTypeC == "Chr" else None
             self.RefgenomeNew = "1K37g" if self.SNTypeC == "Num" else \
                                 "EBI37h" if self.SNTypeC == "Chr" else None
-        elif self.SNCount in [195, 456, 2580, 2581, 2582, 2841, 3366] and \
+        elif self.SNCount in [195, 456, 2580, 2581, 2582, 2779, 2841, 3366] and \
              ("SN:chrEBV" in self.Header or "SN:EBV" in self.Header):
             # hs38DH is 3366 SN count and has SN:HLA- unique; hs38 is 195 and hs38a is 456; all uniquely have chrEBV
             # hs38d1s is sequencing.com model made by hs38d1 with 22_KI270879v1_alt added
@@ -1087,6 +1087,7 @@ class BAMFile:
                              "hs38d1a" if self.SNCount == 2841 else \
                              "hs38d1s" if self.SNCount == 2581 and "SN:22_KI270879v1_alt" in self.Header else \
                              "hs38d1t" if self.SNCount == 2582 and "SN:Un_MT169739v1_decoy" in self.Header else \
+                             "hs38d1c" if self.SNCount == 2779 and "SN:HPV199" in self.Header else \
                              "hs38d1"  if self.SNCount == 2580 else \
                              "hs38a"   if self.SNCount == 456 else \
                              "hs38"  # if self.SNCount == 195

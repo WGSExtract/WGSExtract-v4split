@@ -2,19 +2,27 @@
 # Process Reference Genomes
 # A standalone or sourced script to process Reference Genome files or folder for use in Bioinformatic tools
 # 
-# If a directory specified, the script naively presumes any file in the folder with the correct extension
-#   is a FASTA file.
+# If a directory is specified, the script naively presumes any file in there with the correct extension
+#   is a FASTA file. It uses htsfile as a validity check after this first level screening. This is unlike
+#   get_refgenomes which only works off the genomes.csv entries.
 #
-# Part of the Reference Genome package in WGS Extract (https://wgsextract.github.io/)
-# Copyright (c) 2020-23 Randy Harr
+# This script does not use / depend on the genomes.csv file. Processes any file. Historically used current directory.
+#    Was modified to allow path. But since restricted to only working in reflibdir.
+#
+# Part of the Reference Genome package in WGS Extract (https://wgse.bio/)
+# Copyright (c) 2020-24 Randolph Harr
 #
 
 # -----------------------------------------------------------------------------------------------------------------
 # Programs used (that must be available on the PATH):
-# gunzip, unzip, bunzip2, 7z, sort, cut, (g)awk, sed, grep, tail, head, wc, md5sum, rm, bgzip, htsfile, samtools
+# gunzip, unzip, bunzip2, 7z, sort, cut, (g)awk, sed, grep, tail, head, wc, md5sum, rm, basename, dirname
+# bgzip, htsfile, samtools
 
 np=16         # Number of Processors to use when available for bgzip  (Todo should read from system)
 LANG=POSIX		# Needed for sort command
+
+script_FPB="${BASH_SOURCE[0]}"
+script_FB="${script_FPB##*/}"     # basename equivalent
 
 usage() {
   printf "Usage: %s [option]   where options is:\n" "${BASH_SOURCE[0]##*/}"
@@ -36,7 +44,7 @@ usage() {
 
 #---------------------------------- Setup common environment ------------------------------------------------------
 
-[[ ":$PATH:" != *":/usr/bin:"* ]] && PATH="/usr/bin:${PATH}" && export PATH
+[[ ":$PATH:" != *":/usr/bin:"* ]] && PATH="/usr/bin:${PATH}" && export PATH     # Cygwin starts with no environment
 [[ ":$PATH:" != *":/ucrt64/bin:"* ]] && PATH="/ucrt64/bin:${PATH}"
 
 # Occassionally, we are finding Windows is setting new files with 060 permissions. Hence more aggressive on setting.
@@ -44,9 +52,9 @@ usage() {
 if [[ -z $wgse_FP ]] ; then
   # Find the installation directory
   declare -x wgse_FP
-  _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script location to determine the install directory
-  _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
-  [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
+  _wgsedir=$(dirname "${script_FPB}")           # Get the (calling) script location to determine the install directory
+  _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink, cdx not available)
+  [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in scripts/
 
 fi
 
@@ -56,10 +64,10 @@ if ! declare -f _perform_rmx > /dev/null ; then
   # When running stand-alone, must retain the starting directory to find any specified relative path files
   # pushd "$wgse_FP" || true
 
-  declare -x pythonx owgse_FP
-  declare -f cdx mvx rmx readq _perform_rmx >/dev/null
+  declare -x pythonx owgse_FP reflibdir
+  declare -f cdx mvx rmx readq _perform_rmx find_reflibdir >/dev/null
   # shellcheck source=./zcommon.sh
-  source "${wgse_FP}/scripts/zcommon.sh" "$wgse_FP"  || onError "ERROR: Cannot source scripts/zcommon.sh" # includes exit 
+  source "${wgse_FP}/scripts/zcommon.sh" "$wgse_FP"  || onError "ERROR: Cannot source scripts/zcommon.sh" # includes exit
 
   # popd
 fi
@@ -75,8 +83,8 @@ fi
 #  Only difference is the WGSE.csv file is appended to on each run (cleared first on directory processing).
 #
 # NOTE: We have commented out the BWA Index command due to the extensive resource usage (CPU and file space) for
-#  doing BWA indices.  It is simply part of the main python code and run when needed.  Also different aligners have
-#  different index files as it is.
+#  doing BWA indices.  It is part of the main python code and run when needed.  Also different aligners have
+#  different index files.
 #
 
 

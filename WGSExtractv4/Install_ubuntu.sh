@@ -16,7 +16,7 @@ _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script locatio
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
 [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
-cd -P "$wgse_FP"  ||  true                    # cdx not yet available
+cd -P "$wgse_FP"  || { echo "ERROR: Cannot chdir into installation. Exiting." ; exit 1 ; }
 
 declare -rx linux_type="ubuntu"
 
@@ -28,7 +28,7 @@ source scripts/zcommon.sh "$wgse_FP"         || { echo "ERROR: Cannot source scr
 
 clear
 echo '================================================================================'
-echo 'WGS Extract v4 Installer for Ubuntu LTS'
+echo 'WGS Extract Installer for Ubuntu LTS'
 echo
 echo 'This installer has only been tested on Ubuntu LTS 20 thru 26. If you are using'
 echo '  a different version, then you have to adapt this script and others it calls.'
@@ -138,7 +138,7 @@ ${bashx} "${wgse_FP}/scripts/zinstall_common.sh" "$cpu_arch" "$osver" "-"
 case $? in
   0)
     echo
-    echo 'Congratulations!  You finished installing WGS Extract v4 on Ubuntu Linux!'
+    echo 'Congratulations!  You finished installing WGS Extract on Ubuntu Linux!'
     echo 'See more detail in the temp/install.log file.'
     echo 'You can start WGS Extract by clicking the WGSExtract.sh file. Make a softlink,'
     echo 'rename it to WGSExtract, and place on your desktop to start the program there.'

@@ -1,6 +1,7 @@
 @echo off
-REM WGS Extract v4 release
-REM Copyright (c) 2021-24 Randy Harr
+REM
+REM WGS Extract Install Script (Microsoft Windows 10/11: Cygwin64, Msys2)
+REM Copyright (c) 2021-2024 Randy Harr
 REM
 REM Windows 10/11 native installer (initial, stage 1, universal package types)
 REM

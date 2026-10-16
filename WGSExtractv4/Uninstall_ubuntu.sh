@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# WGS Extract Uninstall Script for Ubuntu Linux
-# Copyright (C) 2022-23 Randolph Harr
+#
+# WGS Extract Uninstall Script (Ubuntu LTS 18-26)
+# Copyright (C) 2022-2024 Randolph Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
@@ -11,7 +12,7 @@ _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script locatio
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
 [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
-cd -P "$wgse_FP"  ||  true                    # cdx not yet available
+cd -P "$wgse_FP"  || { echo "ERROR: Cannot chdir into installation. Exiting." ; exit 1 ; }
 
 # Check in Linux and a Terminal for this script; restart in a Terminal if needed; exit if not Linux
 source scripts/zxterm_ubuntu.sh                   || { echo "ERROR: Cannot source scripts/zxterm_ubuntu.sh" ; exit 1 ; }
@@ -22,11 +23,11 @@ source scripts/zcommon.sh "$wgse_FP"              || { echo "ERROR: Cannot sourc
 
 
 echo '================================================================================'
-echo 'WGS Extract v4 Uninstaller for Ubuntu LTS'
+echo 'WGS Extract Uninstaller for Ubuntu LTS'
 echo
 echo 'WGS Extract used "apt" to install most of the tools.  So not known who installed'
-echo ' which tools.  Therefore,  we ask before uninstalling any group of tools so  you'
-echo ' can decide which you want to keep or not.'
+echo ' which tools.  Therefore,  ask before uninstalling any group of  tools  so  user'
+echo ' can decide what they want to keep or not.'
 echo
 
 # Check if reference library has been moved out of the installation directory (needs jq; so use before deleted)
@@ -64,7 +65,7 @@ fi
 echo
 
 echo '================================================================================'
-readq 'Do you want to remove OpenJDK Java 17 & 8 JRE and its libraries [y/N]?'
+readq 'Do you want to remove OpenJDK Java JRE 17 & 8 and their libraries [y/N]?'
 if [[ $REPLY =~ ^[Yy]$ ]]; then
   sudox apt -y remove openjdk-17-jre openjdk-8-jre &>> temp/uninstall.log
 else

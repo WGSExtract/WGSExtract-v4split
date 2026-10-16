@@ -8,6 +8,14 @@ v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was firs
 
 Version 4 release:
 
+# **xx Oct 2926 (55 Installer, 4.44 patch 14 Program)
+* Refined recognition in MacOS Apple arch for M5 and higher CPUs that have Super, Performance and Efficiency cores (still need to subtract off efficiency cores)
+* Add quick check on paired fastq files that they truly are paired (only different of matching names is /1 or /2)
+* Added new reference genome model from cancer.gov being used by the Russian 100K genome project (hs38d1c aka GRCh38.d1.vd1.tar.gz)
+* Minor (bug) fixes; internal updates
+  * Missed adding button text for new hs38d1t reference model in languages.xlsx (needed for ref model selection)
+  * Started merging in some v5 code improvements
+
 # **02 Oct 2026 (54 Installer, 4.44 patch 13 Program)
 * Added recognition for new MGI MLxxxx sequencer ID (T7+) and completed other minor MGI/CG variations (found in Sequencing dot com files processed by Gene by Gene in Feb 2026 or later)
 * Added code in installer to move the refdir contents when detected it has been moved already via settings
@@ -152,7 +160,8 @@ Minimal new functionality pulled in from the v5 release that has been internally
   * Added Ubuntu 24.04 recognition in the installer since it took us 7 months to get this "simple" patch out! Tools in that release may be delayed further but hopefully they will automatically fill in without further script changes.
   * Fixed reported typo in seed_genomes.csv using httos:// instead of https://
   * Removed is_legal_path check (now returns true always) as has never been correct.  A quick fix using pathvalidate does not seem to work with Windows path designators.  Need to investigate more. Also corrected report of Temp Directory error by not crashing on a null value setting (which is what was returned if is_legal_path returned false).
-
+  * Changed zcommon variable from WGSEFIN to wgse_FP for consistency
+  
 # **28 Feb 2023 (4.44 patch 2 Program)
 * Minor (bug) fixes; internal updates
   * Introduced with v4.44 an error where hg38to19 script includes settings.py to use the command processor but settings and command processor try to use fonts when not in GUI mode. Slight tweeks to fix.

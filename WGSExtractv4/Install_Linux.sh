@@ -16,9 +16,9 @@
 # The version of the micromamba binary being downloaded is now fixed at 1.5.10-0 to ensure compatibility with this script
 # Todo re-work this script to work with Micromamba 2
 case ${cpu_arch:-$(uname -m)} in
-  x86_64)  mm_arch="linux-64" ;;
-  aarch64|arm64) mm_arch="linux-aarch64" ;;
-  *) mm_arch="linux-64" ;; # Fallback
+  x86_64)         mm_arch="linux-64" ;;
+  aarch64|arm64)  mm_arch="linux-aarch64" ;;
+  *)              mm_arch="linux-64" ;; # Fallback
 esac
 micromamba_url="https://github.com/mamba-org/micromamba-releases/releases/download/1.5.10-0/micromamba-${mm_arch}"
 
@@ -28,7 +28,7 @@ _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script locatio
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
 [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
-cd -P "$wgse_FP"  ||  true                    # cdx not yet available
+cd -P "$wgse_FP"  || { echo "ERROR: Cannot chdir into installation. Exiting." ; exit 1 ; }
 
 source scripts/zxterm_linux.sh "$wgse_FP"    || { echo "ERROR: Cannot source scripts/zxterm_linux.sh" ; exit 1 ; }
 
@@ -61,7 +61,7 @@ echo_log ""
 echo_fnl
 echo_log "\_/"
 echo_log "/_\\"
-echo_tee "*** WGS Extract v4 Linux Installer (64-bit x86, conda/bioconda packages)"
+echo_log "|_| WGS Extract Linux Micromamba Installer (64-bit x86, conda/bioconda packages)"
 echo_log "\_/"
 echo_log "/ \\"
 echo_fnl

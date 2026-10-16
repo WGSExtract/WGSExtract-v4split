@@ -57,6 +57,7 @@ class ReferenceLibrary:
         "hs38": "hs38.fa.gz",
         "hs38a": "hs38a.fna.gz",
         "hs38d1": "hs38d1.fna.gz",
+        "hs38d1c": "hs38d1c.fa.gz",
         "hs38d1s": "hs38d1s.fa.gz",
         "hs38d1t": "hs38d1t.fa.gz",
         "hs38d1v": "GRCh38_Verily_v1.genome.fa.gz",
@@ -266,7 +267,7 @@ class ReferenceLibrary:
         # We do not yet support NCBI models directly (the 4th class); we realign draft, early T2T style models to its final
         return  ("hg37",    93) if ref_genome in ["hg38"] else \
                 ("hs37d5",  86) if ref_genome in ["hs38", "hs38a", "hs38d1", "hs38d1a", "hs38DH",
-                                                  "hs38d1s", "hs38d1t", "hs38d1v"] else \
+                                                  "hs38d1c", "hs38d1s", "hs38d1t", "hs38d1v"] else \
                 ("GRCh37", 297) if ref_genome in ["GRCh38", "GRCh38-"] else \
                 ("hg38",   455) if ref_genome in ["hg37", "hg19"] else \
                 ("hs38",   195) if ref_genome in ["hs37d5", "hs37", "hs37-", "T2Tv20"] else \
@@ -464,8 +465,12 @@ class ReferenceLibrary:
         rowcnt += 1
 
         rbhs38d1t = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS38d1t'], font=font['14'],
-                                indicatoron=False, variable=rbRefgenome, value=("hs38d1t", 2581))
-        rbhs38d1s.grid(column=1, row=rowcnt, padx=5, pady=3)
+                                indicatoron=False, variable=rbRefgenome, value=("hs38d1t", 2582))
+        rbhs38d1t.grid(column=0, row=rowcnt, padx=5, pady=3)
+
+        rbhs38d1c = Radiobutton(askRefgenWindow, text=wgse.lang.i18n['RefGenomIsHS38d1c'], font=font['14'],
+                                indicatoron=False, variable=rbRefgenome, value=("hs38d1c", 2779))
+        rbhs38d1c.grid(column=1, row=rowcnt, padx=5, pady=3)
         rowcnt += 1
 
         if inBAM:       # Only display if in BAM (cannot select Unknown if in Align command)
@@ -499,6 +504,7 @@ class ReferenceLibrary:
                 rbhs38d1.configure(state='disabled')
                 rbhs38d1s.configure(state='disabled')
                 rbhs38d1t.configure(state='disabled')
+                rbhs38d1c.configure(state='disabled')
 
             if not (wgse.BAM.Build == 38 and wgse.BAM.SNTypeC == "Chr"):
                 rbhs38.configure(state='disabled')

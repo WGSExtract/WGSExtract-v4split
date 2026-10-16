@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# WGS Extract script to make release ZIP Archives
+# WGS Extract script to make release ZIP Archives and support JSON files
 # Copyright (C) 2021-24 Randolph Harr
 #
 # We create ZIPs using MacOS Ditto from BOM's to create the archives.  Apple only trusts ZIPs made with Ditto.
@@ -132,28 +132,28 @@ if command -v sed &> /dev/null; then
 fi
 
 #------------------------------------------------------------------------------------------------------------------
-# We create up to three regular package and three Installer .zip files. One Installer .zip for each release track type.
-# The three package scripts are: Reference Library, Local Tools, and everything else (Program).
-# The reference library package is a large, binary blob and has been most of the release size.  The Library
-# does not update often.  So this allows for separate versioning and a quick, reliable upgrade of just the Program
-# independent of the more static reference library elements.  The microarray templates are now in the reference library.
-# yleaf with its templates are kept together and redistributed with jartools/Haplogrep and FastQC; the three
-# as the tools package. The tools package is now the largest after including the GATK programs in the jartools.
-# The Program package is mainly the program/ folder of python code as well as the user-initiated WGSExtract and
-# Library scripts at the top level. Some scripts/ files are common but included in the installer package solely.
-# The regular ZIP archive package contents along with an Installer package are mutually exclusive.  The Installer,
-# Program, Reference Library and Tools ZIP archives, when merged, create the old Full ZIP archive (sans cygwin64
-# and bioinfo which was included for Windows machines). Early v1 and v2 releases also have 5 reference genome models.
+# We create up to four package types.  The three regular packages: Reference Library, Local Tools, and Program; and
+#  one Installer package for each track.  Each of the four package types have mutually exclusive  content.  Meaning
+#  a file appears in only one of the four package types.  There are two (four) additional special packages for  the
+#  Windows release (cygwin64,  msys2 and their respective bioinformatic packages).  This script does not make those
+#  but does require their JSON files exist in the expected location to make a latest-release JSON file.  For more
+#  detail, see the companion make_release.txt file.
 #
-# NOTE: The latest-release-track.json file is only made with the respective installer when in "release" mode.
-#       So if you need that file updated, you will have to make the installer package to create a new
-#       latest-release-track.json file.  Even if you do not plan to use the new installer package created.
+# NOTE: The latest-release-<track>.json file is only made with the respective Installer  when  in  "release"  mode.
+#       So if you need that file updated, you will have to make the Installer package via release mode. Even if you
+#       do not need new Installer ZIP package created. Ditto for the WGSExtract_<track>_latest_installer.zip
 
-# Todo TECHNICALLY, the BOM is just a list of files to include in the packages / release.  So we really only need to
-#  check if any file has been added or removed.  And recreate the listing if so.  But not easy to do that.
-#  Originally just checked if any directory was newer than BOM.  But the directory updates just for editing a file
-#  in it.  So now just check if any file has a newer time stamp than the BOM. But this will not catch file deletions
-#  or files copied in keeping their old time stamps. So need to come up with a better way.
+# Todo More optimum BOM creation only when needed. BOM creation takes so much time as you cannot  avoid  the  large
+#  folder structures such as cygwin64, msys2, python, etc.  The BOM is just a list  of  files  to  include  in  the
+#  package / release.  Not their dates or versions. So we really only need a new BOM when a new file is added or an
+#  old one deleted.  But creating a current listing to compare to the old takes the same time as recreating  a  new
+#  listing. Originally just checked if any directory was newer than the BOM.  But the directory updates  when  just
+#  opening a file in the IDE.  Not necessarily when saving or updating the file. So now just check if any  file  in
+#  the existing list has a newer time stamp than the BOM. But this will not catch  file  additions / deletions.  So
+#  need a better way to avoid the long BOM creation time. Is there a way to trim the folders acted on when creating
+#  the BOM?
+#
+
 bom_outdated() {    # $1 bom file to check
   local -i bom_time dir_time  # bom_latest dir_latest bom_file dir_file
   local bom="$1"

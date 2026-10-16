@@ -1,5 +1,6 @@
 @echo off
-REM WGS Extract Reference Library start script (Microsoft Windows)
+REM
+REM WGS Extract Reference Library Start Script (Microsoft Windows 10/11: Cygwin64, Msys2)
 REM Copyright (C) 2022-2024 Randolph Harr
 REM
 REM License: GNU General Public License v3 or later

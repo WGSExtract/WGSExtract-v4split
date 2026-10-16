@@ -1,5 +1,6 @@
 @echo off
-REM WGS Extract Uninstaller (Microsoft Windows)
+REN
+REM WGS Extract Uninstall Script (Microsoft Windows 10/11: Cygwin64, Msys2)
 REM Copyright (c) 2021-24 Randy Harr
 REM
 REM Uninstall a Cygwin64 or Msys2 release of WGS Extract. Both install in the main WGS Extract folder.
@@ -33,7 +34,7 @@ set "curlx=%windir%\SysWOW64\curl.exe -k#LC -"  &  REM Use local windows curl (f
 set "bashx=%nixbin%\bash.exe"
 
 echo ======================================================================================================
-echo WGS Extract v4 Uninstaller for Microsoft Windows Systems
+echo WGS Extract Uninstaller for Microsoft Windows Systems
 echo(
 echo   Windows uninstall is simple as all dependent programs are in the WGS Extract installation folder.
 echo   So we simply have to delete the install directory and maybe the relocated Reference Library.

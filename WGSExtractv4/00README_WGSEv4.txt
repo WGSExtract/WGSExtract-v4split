@@ -7,10 +7,10 @@ There is more detailed information in the user manual available at
 https://WGSE.bio/. As well as the Release_Notes.txt file here.
 
 Click on the appropriate installer script for your computer :
-    Microsoft Win10/11      	Install_windows.bat
-    Apple MacOS X/11/12     	Install_macos.command
-    Ubuntu Linux (18/20/22)	  Install_ubuntu.sh
-    Generic Linux             Install_linux.sh
+    Microsoft Win10/11      	Install_windows.bat, Install_windows_msys.bat
+    Apple MacOS 15-26     	Install_macos.command, Install_macos_brew.command
+    Ubuntu Linux (22-26)	Install_ubuntu.sh
+    Generic Linux		Install_linux.sh
 
 Right-Click (Windows) or CTRL-Click (MacOS) the first time to go
  though their approval process for your OS. After that, you can simply
@@ -47,9 +47,9 @@ The actual WGS Extract Program package installation is only a minute whereas
 
 Once installed successfully, start the WGS Extract program by clicking on the
  Start script for your computer (only one of them should exist):
-    Microsoft Win10/11      WGSExtract.bat
-    Apple MacOS X/11/12     WGSExtract.command
-    Linux (& Ubuntu LTS)    WGSExtract.sh
+    Microsoft Win10/11		WGSExtract.bat
+    Apple MacOS 15-26		WGSExtract.command
+    Linux (& Ubuntu LTS)	WGSExtract.sh
 
 Make an alias / shortcut of the Start script file and put it wherever convenient
  (desktop, Application folder, Start menu, etc). You cannot copy it as the script

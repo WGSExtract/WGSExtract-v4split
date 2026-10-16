@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# WGS Extract Uninstall Script for Linux x86_64
-# Copyright (C) 2020-23 Randolph Harr
+#
+# WGS Extract Uninstall Script (Linux x86_64)
+# Copyright (C) 2020-24 Randolph Harr
 # Copyright (C) 2023 Aaron Ballagan
 #
 # License: GNU General Public License v3 or later
@@ -12,7 +13,7 @@ _wgsedir=$(dirname "${BASH_SOURCE[0]}")       # Get the (calling) script locatio
 _wgseabs=$( cd "$_wgsedir" || true ; pwd -P ) # Resolve any aliases and symlinks (readlink not available)
 [[ $(basename "$_wgseabs") == *"scripts" ]] && wgse_FP=$(dirname "$_wgseabs") || wgse_FP="$_wgseabs" # not in *scripts/
 
-cd -P "$wgse_FP"  ||  true                    # cdx not yet available
+cd -P "$wgse_FP"  || { echo "ERROR: Cannot chdir into installation. Exiting." ; exit 1 ; }
 
 source scripts/zxterm_linux.sh                  || { echo "ERROR: Cannot source scripts/zxterm_linux.sh" ; exit 1 ; }
 
@@ -26,10 +27,10 @@ declare -f micromamba_abort >/dev/null
 source scripts/zcommon_linux.sh "Uninstall_linux"
 
 echo '======================================================================================================'
-echo 'WGS Extract v4 Uninstaller for Linux (micromamba edition)'
+echo 'WGS Extract Uninstaller for Linux (miromamba edition)'
 echo
 echo 'WGS Extract used "micromamba" (a Mamba / Conda installer) to install the dependent tools in the'
-echo ' main folder WGSExtract/.  Simpy removing the WGSExtract/ folder removes all these tools.'
+echo ' main folder WGSExtract/.  Simply removing the WGSExtract/ folder removes all these tools.'
 echo
 
 # Start the micromamba environment to gain access to its applications to find the reflibdir, in case it has been moved
@@ -47,9 +48,9 @@ find_reflibdir installing
 
 # No micromamba to remove as it is needed by the WGS Extract general uninstall below. Can simply be deleted with WGSE
 
-${bashx} "scripts/zuninstall_common.sh" "$reflibdir"
-
 { # Preread this code in case the script is deleted before reaching here
+  ${bashx} "scripts/zuninstall_common.sh" "$reflibdir"
+
   # In case they left the WGS Extract installation there; we still need to deactivate and leave the environment intact
   if [ -e "$microdir" ]; then
     micromamba deactivate

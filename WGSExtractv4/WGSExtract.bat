@@ -1,5 +1,6 @@
 @echo off
-REM WGS Extract Program start script (Microsoft Windows))
+REM
+REM WGS Extract Program Start Script (Microsoft Windows 10/11: Cygwin64, Msys2)
 REM Copyright (C) 2020-2024 Randolph Harr
 REM
 REM License: GNU General Public License v3 or later
@@ -12,11 +13,11 @@ set "wgse_FP=%~dp0%"
 cd /d "%wgse_FP%"
 
 if exist "cygwin64\" (
-  echo Starting WGS Extract on cygwin64 ...
+  echo Starting WGS Extract ... ^(Windows Cygwin64^)
   python\python program\wgsextract.py %*
 
 ) else if exist "msys2\" (
-  echo Starting WGS Extract on msys2 ...
+  echo Starting WGS Extract ... ^(Windows MSYS2^)
   set "PATH=/ucrt64/bin;/usr/bin;%PATH%"
   msys2\ucrt64\bin\python program\wgsextract.py %*
 
