@@ -221,7 +221,7 @@ class BAMFile:
         Called internally from the "Show Stats" button as well.
         Will not have run idxstats yet if detected unsorted, unindexed or a CRAM.
 
-        Used mainly to look at body of BAM/CRAM and determine read type (Paired, single-end),
+        Used mainly to quickly look at body of BAM/CRAM and determine read type (Paired, single-end),
         avg read length and now avg insert size. Other flags may be scanned later.  As BAM is coordinate sorted and
         we are taking the first 100,000 samples, basically reading chromosome 1 for most WGS files presented here.
 
@@ -235,6 +235,7 @@ class BAMFile:
         So went back to all hand-grown code but in python here. As do not have idxstats and a total read count.
         cannot subsample with something like samtools view -s because we do not know what fraction to ask for.
         """
+
         # This routine is re-entrant. We need to save intermediate calculations to continue to build upon.
         # Instead of class global, we overload the parameter to either be None by default or a list of
         # saved, intermediate values that are passed in. Ugly?
@@ -249,6 +250,8 @@ class BAMFile:
             # Restore stats globals to current values after re-entering
             (readtyp, lencnt, lenmean, lenM2, sizcnt, sizmean, sizM2) = reentrant
 
+        # -----------------------------------------------------------------------------------------------------------
+        # Gather "numsamp" sample BAM / CRAM entries into SAM file
         samtools = wgse.samtoolsx_qFN
         head = wgse.headx_qFN
         tail = wgse.tailx_qFN
@@ -265,6 +268,8 @@ class BAMFile:
         else:
             cram_opt = ""
 
+        # -----------------------------------------------------------------------------------------------------------
+        # Setup parameters to work from
         # Re-entrant code allows two runs of sampling from the BAM; numsamp then lonsamp additional
         numsamp = 20000             # Typically can get away with first numsamp as sample size
         lonsamp = numsamp * 29      # Nanopore long read BAMs need more samples; have more variance
@@ -281,6 +286,8 @@ class BAMFile:
         if not os.path.exists(flagfile_oFN):
             raise BAMContentErrorFile('errBAMNoFlagsFile', flagfile_oFN)
 
+        # -----------------------------------------------------------------------------------------------------------
+        # Analyze BAM sample file for various stats
         # Ugly; this was not faster than an awk script; added (one pass) std dev to the calculation
         with open(flagfile_oFN, "r") as flags_file:
             for flag_line in flags_file:
@@ -293,7 +300,7 @@ class BAMFile:
                 if int(field[1]) & 0xB00:
                     continue
 
-                # Check mean and stddev stability
+                # Report mean and stddev to check stability (converging)
                 if wgse.DEBUG_MODE and lencnt % nstep == 0 and (first_time or lencnt % lstep == 0) and lencnt > 0:
                     lenstd = sqrt(lenM2 / (lencnt - 1)) if lencnt > 2 else 0
                     sizstd = sqrt(sizM2 / (sizcnt - 1)) if sizcnt > 2 else 0
@@ -338,6 +345,8 @@ class BAMFile:
         DEBUG(f'Read Length Count: {lencnt}, Insert Size Count: {sizcnt}')
         DEBUG(f'Read Length: {lenmean:,.0f}, Insert Size: {sizmean:,.0f}')
 
+        # -----------------------------------------------------------------------------------------------------------
+        # Final stats calculation after processing complete sample file
         # Some things are always determinate in the first, shorter pass
         if first_time:  #  and self.SNCount > 0:
             # Determine read type based on clear majority
@@ -445,6 +454,7 @@ class BAMFile:
 
         # To store chromosome total mapped segments by type: Autosome, X, Y, Mito, Other (alt contigs) and Unmapped (*)
         chrom_types = {'A': 0, 'X': 0, 'Y': 0, 'M': 0, 'O': 0, '*': 0}
+        chr7 = 0        # Special case when chrY is zero (to find gender from X and chr7 read count comparison)
 
         # Read the idxstats CSV table generated earlier; keep autosomes and others separate
         with open(idxfile_oFN, "r") as stats_file:
@@ -461,20 +471,25 @@ class BAMFile:
                 # The nominal is consistent for processing (uppercase, no "chr" prefix, MT -> M, etc)
                 if map_seg_read == 0:
                     continue
+
                 if chromnum in wgse.valid_autos:
                     ncount = wgse.nadjust[self.Build][chromnum]
                     stats_autos.append([chromnum, chromosome, len_in_model_bp, ncount, map_seg_read])
                     chrom_types['A'] += map_seg_read
+
                 elif chromnum in wgse.valid_somal:
                     ncount = wgse.nadjust[self.Build][chromnum]
                     stats_somal.append([chromnum, chromosome, len_in_model_bp, ncount, map_seg_read])
                     chrom_types[chromnum] += map_seg_read
+
                 elif chromnum == "M":
                     ncount = wgse.nadjust[self.Build][chromnum]
                     stats_mito.append([chromnum, chromosome, len_in_model_bp, ncount, map_seg_read])
                     chrom_types['M'] += map_seg_read
+
                 elif chromnum == '*':
                     chrom_types['*'] += map_seg_read    # unlocalized column 3 has unmapped value total
+
                 else:   # Alt_contigs (or also unknown naming of sequences)
                     # if chromosome in ["EBV", "NC_007605"]:  # Ignore EBV in 1KG as throws off stats
                     #    continue
@@ -483,16 +498,32 @@ class BAMFile:
                     stats_altcont[4] += map_seg_read
                     chrom_types['O'] += map_seg_read
 
+                if chromnum == "7":
+                    chr7 = map_seg_read
+
         DEBUG(f"Chrom_types: {str(chrom_types)}")
         DEBUG(f"Alt Contig values: {str(stats_altcont)}")
 
         # Determine gender of sample from counts of chromosome type counts; always initialized to 0 if none encountered
         if chrom_types["Y"] == 0 and chrom_types["X"] == 0:  # No X nor Y reads; both 0 so no gender determination
             self.gender = 'Unknown'
-        elif chrom_types["Y"] == 0 or (chrom_types["X"] / chrom_types["Y"]) > 20:   # Either Y=0 or X/Y >20
+
+        elif chrom_types["Y"] == 0:                 # Special case for Autos and X but no Y (MyHeritage low-pass)
+            if chr7 == 0:
+                self.gender = 'Unknown'
+
+            elif chrom_types['X'] > chr7 * 0.75:    # Roughly same length so roughly same count if female
+                self.gender = 'Feale'
+
+            else:                                   # chrY is 0 and chrX counts much smaller than chr7
+                self.gender = 'Male'
+
+        elif (chrom_types["X"] / chrom_types["Y"]) > 20:   # X/Y >20 as there are very few mapped Y values in females
             self.gender = 'Female'
+
         else:   # Males: Y > x4 X reads ; Females: X > x20 Y reads generally but accept default as Male here
             self.gender = 'Male'
+
         self.chrom_types = chrom_types
 
         # If BAM is empty of mapped human genome SN's or unmapped-only (i.e. only alt_contigs),

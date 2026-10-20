@@ -324,6 +324,7 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
                                   r"AE(\d{11}:\d{1}:[0-9A-Z]{21}):L\d{2}):R(\d{3}):C(\d{3}):\d{4}:\d{4}", "txy"],
     'PacBio HiFi Revio':         [r"^(m\d{5}e?)_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
     'Oxford Nanopore':           [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
+    'Ultima Genomics':           [r"^[0-9]{6}_[12]-[0-9]{10}", r"", ""],
     'Unknown':                   [r"^[\S]+$", r"", ""]
 }
 

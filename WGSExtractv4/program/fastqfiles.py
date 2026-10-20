@@ -24,9 +24,9 @@ import settings as wgse
 def process_FASTQ(fastq_FN, paired=True):
     """
     Pseudo FASTQ stats processing like for BAM module process_BAM_header and process_BAM_body.
-    No FASTQ module yet so used with the alignment command for now.
-    Takes in the name of the primary FASTQ file and if paired (simply doubles result if paired)
-    Returns the number of segments and avg read length of the FASTQ (so RAW gbases can be calculated as well)
+    No FASTQ module yet so only used with the alignment command for now.
+    Takes in the name of the primary FASTQ file and if paired (simply doubles result if paired).
+    Returns the number of segments and avg read length of the FASTQ (so RAW gbases can be calculated as well).
     As well as tries to identify the sequencer.
     """
 

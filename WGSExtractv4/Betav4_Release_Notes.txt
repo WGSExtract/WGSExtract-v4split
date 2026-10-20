@@ -7,8 +7,11 @@ Releases are shown latest first and back to the initial **Beta v2 release of 18 
 v3 Alpha was first released Jun 2020, V2 from Dec 2019-Feb 2020, and v1 was first released in May 2019.
 
 Version 4 release:
+# **20 Oct 2926 (4.44 patch 15 Program)
+* Added recognition for Ultima Genomics sequencer (as seen in new MyHeritage low-pass WGS files)
+* Adjusted gender algorithm for when X is there but not Y to guess better (instead of simply reporting female)
 
-# **xx Oct 2926 (55 Installer, 4.44 patch 14 Program)
+# **16 Oct 2926 (55 Installer, 4.44 patch 14 Program)
 * Refined recognition in MacOS Apple arch for M5 and higher CPUs that have Super, Performance and Efficiency cores (still need to subtract off efficiency cores)
 * Add quick check on paired fastq files that they truly are paired (only different of matching names is /1 or /2)
 * Added new reference genome model from cancer.gov being used by the Russian 100K genome project (hs38d1c aka GRCh38.d1.vd1.tar.gz)
