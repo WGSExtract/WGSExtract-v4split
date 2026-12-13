@@ -168,7 +168,6 @@ if exist "%reldir%" (
         goto postinstall                      & REM latest already installed; jump out of installation section
       )
     )
-
   )
 
   set "begin_mesg=Replacing the %upack% package environment ..."
@@ -333,7 +332,7 @@ echo(
 if %ERRORLEVEL% EQU 0 (
   echo ================================================================================
   echo(
-  echo Congratulations!  You finished installing WGS Extract v4 on MS Windows.
+  echo Congratulations!  You finished installing WGS Extract on MS Windows.
   echo Start WGS Extract by clicking the WGSExtract.bat file. Make a softlink,
   echo rename it, and place it on your desktop to start the program there.
   echo(

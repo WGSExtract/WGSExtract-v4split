@@ -417,9 +417,10 @@ find_reflibdir() {
 
   if [[ "$reflibdir" != "$newreflib" ]]; then
     # Move the refdir content if not (un)installing and directory moved but new location empty
-    if [[ ! "$installing" && -z $(ls -A "${newreflib}") && -n $(ls -A "${reflibdir}") ]]; then
+    # Note: $installing holds the string true or false; so compare (a bare [[ ! "$installing" ]] is always false)
+    if [[ "$installing" == false && -d "${newreflib}" && -z $(ls -A "${newreflib}") && -n $(ls -A "${reflibdir}" 2>/dev/null) ]]; then
       shopt -s dotglob
-      mvx "${reflibdir}/*" "${newreflib}"
+      mvx "${reflibdir%/}"/* "${newreflib}"     # Glob must be outside the quotes to expand
       shopt -u dotglob
 	    # printf "*** WARNING: Reference Library moved from %s to %s." "$reflibdir" "$newreflib"
 
@@ -428,7 +429,7 @@ find_reflibdir() {
 
   fi
 
-  if [[ ! "$installing" && -z "$(ls -A "${reflibdir}")" ]]; then
+  if [[ "$installing" == false && -z "$(ls -A "${reflibdir}" 2>/dev/null)" ]]; then
     echo "*** WARNING: Reference Library Directory is empty: ${reflibdir}"
   fi
 

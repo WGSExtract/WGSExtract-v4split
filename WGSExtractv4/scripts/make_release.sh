@@ -23,9 +23,8 @@ jqURL="https://github.com/jqlang/jq/releases/download/jq-1.7/jq-macos-arm64"  # 
 releaseURLbase="https://get.wgse.io"   # Changed to wgse.io in v4.44 installer
 
 # onedrive_smb="smb://randy-pc2/D/"
-# onedrive_mnt="/Volumes/D"
-onedrive_mnt="/Users/Randy"
-onedrive_base="${onedrive_mnt}/Onedrive/WGSEReleases/WGSEReleasev4split/"
+onedrive_mnt="/Volumes/D"
+onedrive_base="${onedrive_mnt}/WGSEReleases/WGSEReleasev4split/"
 
 script=$(basename "${BASH_SOURCE[0]}")
 scrspc="$( printf '%*s' ${#script} )"

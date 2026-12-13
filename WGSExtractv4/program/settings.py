@@ -6,7 +6,7 @@
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.
 
 # __version__ = "Dev ver4n (15 Jul 2022)"  Now captured dynamically from program/program.json
-# manual_url = "https://bit.ly/3JCyZNa"       # Version 4 manual (not publicly released yet)
+# manual_url = "https://get.wgse.io/WGSExtract_v4_User_Manual"       # Version 4 manual (not publicly released yet)
 
 __version__ = None      # Now read in and constructed from the program.json and release.json files
 manual_url = "https://get.wgse.io//WGSExtract_v4_User_Manual"  # Default if not set in the program.json file
@@ -321,7 +321,7 @@ sequencers = {      # Wanted re.compile for the raw strings but import re not po
     "MGI DNB G400 (YSEQ)":       [r"^(YSEQ1):(\d+):([A-Z0-9]{10,12}):(\d):(\d{5,7}):(\d{3}):(\d{3})$",
                                   r"YSEQ1:[0-9]+:([A-Z0-9]{10,12}:[0-9]):[0-9]{6}:([0-9]{3}):([0-9]{3})", "txy"],
     "GeneMind SURFSeq 5000":     [r"^(AE\d{11}):\d{1}:([0-9A-Z]{21}):L\d{2}:R\d{3}C\d{3}:\d{4}:\d{4}$",
-                                  r"AE(\d{11}:\d{1}:[0-9A-Z]{21}):L\d{2}):R(\d{3}):C(\d{3}):\d{4}:\d{4}", "txy"],
+                                  r"AE(\d{11}:\d{1}:[0-9A-Z]{21}:L\d{2}):R(\d{3})C(\d{3}):\d{4}:\d{4}", "txy"],
     'PacBio HiFi Revio':         [r"^(m\d{5}e?)_(\d{6})_(\d{6})(_s\d+)?/(\d{9})/ccs", r"", ""],  # Early R&D models missing s_n
     'Oxford Nanopore':           [r"^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$", r"", ""],
     'Ultima Genomics':           [r"^[0-9]{6}_[12]-[0-9]{10}", r"", ""],
@@ -505,10 +505,11 @@ def init(interactive=False):
     if os_plat == "Darwin" and os_arch == 'arm64':
         # cpu_count always returns total cores. But Apple M* has Super, Performance and Efficiency cores.
         #   Do not want to parallize onto Efficiency cores (CPU thrashes with samtools).
+        # e.g. "Total Number of Cores: 10 (4 performance and 6 efficiency)" -- take the number before "efficiency"
         hardware_specs = simple_command(['system_profiler', 'SPHardwareDataType'])
         if hardware_specs:                                      # If hardwareDataType returned info ...
-            efficiency_match = re.search(r"(\d+)\s+.*?efficiency", hardware_specs, re.IGNORECASE)
-            if efficiency_match:
+            efficiency_match = re.search(r"(\d+)\s+efficiency", hardware_specs, re.IGNORECASE)
+            if efficiency_match and int(efficiency_match.group(1)) < os_threads:
                 os_threads -= int(efficiency_match.group(1))    # Subtract off any efficiency cores
 
     os_threads_proc = os_threads
@@ -622,8 +623,10 @@ def init(interactive=False):
         samtools_oFP = f'{install_oFP}cygwin64\\usr\\local\\bin\\'
         samtools_FP  = f'{install_FP}cygwin64/usr/local/bin/'
 
-        bashx_oFN  = f'{cygwin64_oFP}sh.exe'         # sh.exe is bash in cygwin and works while bash.exe fails
-        # Ensure cygwin64/bin is in PATH for DLL resolution
+        # Always bash.exe, never sh.exe. They are the identical binary, but started as "sh" bash runs in POSIX mode,
+        #  which breaks our scripts (e.g. process substitution "< <(...)" in BASH scripts).
+        bashx_oFN  = f'{cygwin64_oFP}bash.exe'       # Exception, native-OS and no quote
+        # Ensure cygwin64/bin is in PATH for DLL resolution (the real fix for "bash.exe fails" when run outside WGSE)
         if cygwin64_oFP not in os.environ["PATH"]:
             os.environ["PATH"] = f'{cygwin64_oFP};{os.environ["PATH"]}'
         headx_qFN  = f'"{cygwin64_FP}head.exe"'

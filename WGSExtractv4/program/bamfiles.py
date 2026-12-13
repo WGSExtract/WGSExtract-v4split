@@ -454,7 +454,9 @@ class BAMFile:
 
         # To store chromosome total mapped segments by type: Autosome, X, Y, Mito, Other (alt contigs) and Unmapped (*)
         chrom_types = {'A': 0, 'X': 0, 'Y': 0, 'M': 0, 'O': 0, '*': 0}
-        chr7 = 0        # Special case when chrY is zero (to find gender from X and chr7 read count comparison)
+
+        # Special case when chrY or chrX is zero (to find gender from read count comparison)
+        chr7 = chr19 = 0
 
         # Read the idxstats CSV table generated earlier; keep autosomes and others separate
         with open(idxfile_oFN, "r") as stats_file:
@@ -500,29 +502,28 @@ class BAMFile:
 
                 if chromnum == "7":
                     chr7 = map_seg_read
+                elif chromnum == "19":
+                    chr19 = map_seg_read
 
         DEBUG(f"Chrom_types: {str(chrom_types)}")
         DEBUG(f"Alt Contig values: {str(stats_altcont)}")
 
-        # Determine gender of sample from counts of chromosome type counts; always initialized to 0 if none encountered
-        if chrom_types["Y"] == 0 and chrom_types["X"] == 0:  # No X nor Y reads; both 0 so no gender determination
+        # Determine gender of sample from counts of bases of each chromosome type; always initialized to 0
+        if chrom_types["Y"] > 0 and chrom_types["X"] > 0:
+            # If X and Y included, then X far outnumbering Y is female (Y rarely 0 even in female samples)
+            self.gender = 'Male' if chrom_types["Y"] > chrom_types["X"] * 0.1 else 'Female'
+
+        elif chrom_types["X"] > 0 and chr7 > 0:
+            # If Y not included, but autosome chr7 is, then X and chr7 roughly equal is female
+            self.gender = 'Female' if chrom_types['X'] > chr7 * 0.65 else 'Male'
+
+        elif chrom_types["Y"] > 0 and chr19 > 0:
+            # If X not included, but autosome chr19 is, then Y much less than chr19 is female
+            self.gender = 'Male' if chrom_types['Y'] > chr19 * 0.12 else 'Female'
+
+        else:
+            # Not enough information to determine (MT only, no X nor Y, etc)
             self.gender = 'Unknown'
-
-        elif chrom_types["Y"] == 0:                 # Special case for Autos and X but no Y (MyHeritage low-pass)
-            if chr7 == 0:
-                self.gender = 'Unknown'
-
-            elif chrom_types['X'] > chr7 * 0.75:    # Roughly same length so roughly same count if female
-                self.gender = 'Feale'
-
-            else:                                   # chrY is 0 and chrX counts much smaller than chr7
-                self.gender = 'Male'
-
-        elif (chrom_types["X"] / chrom_types["Y"]) > 20:   # X/Y >20 as there are very few mapped Y values in females
-            self.gender = 'Female'
-
-        else:   # Males: Y > x4 X reads ; Females: X > x20 Y reads generally but accept default as Male here
-            self.gender = 'Male'
 
         self.chrom_types = chrom_types
 

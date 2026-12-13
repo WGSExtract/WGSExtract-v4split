@@ -13,7 +13,7 @@ Click on the appropriate installer script for your computer :
     Generic Linux		Install_linux.sh
 
 Right-Click (Windows) or CTRL-Click (MacOS) the first time to go
- though their approval process for your OS. After that, you can simply
+ though the approval process used on your OS. After that, you can simply
  click the script file directly to start. Some OS's have this extra level
  of protection applied to applications not sourced through their app store.
 
@@ -29,7 +29,7 @@ If upgrading, copy the files and folders from the expanded WGSExtractv4/ folder
  onto the same directory as your current installation.  Overwriting or replacing
  any same-named files there.  Then simply (re)run the Installer named above.
 
-You can rename the installation directory, if you desire, to other than WGSExtractv4.
+You can rename the installation directory, if desired.
 
 Installers are re-entrant. They will update tools, libraries and packages of
  the WGS Extract program when run again.

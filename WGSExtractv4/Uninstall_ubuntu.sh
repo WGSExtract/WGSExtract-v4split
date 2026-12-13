@@ -21,7 +21,6 @@ declare -f sudox sudox_rmx readq > /dev/null
 declare reflibdir osver bashx
 source scripts/zcommon.sh "$wgse_FP"              || { echo "ERROR: Cannot source scripts/zcommon.sh" ; exit 1 ; }
 
-
 echo '================================================================================'
 echo 'WGS Extract Uninstaller for Ubuntu LTS'
 echo

@@ -1,6 +1,15 @@
+#!/usr/bin/env python3
 # coding: utf8
+#
+# hg38tohg19 liftover tool
+# Todo work to generalize for all liftover directions and for any vendor file (not just AllSNPs as currently implied)
+#
+# Part of the
+# WGS Extract (https://wgse.bio/) system
+#  (stand alone ; but relies on the WGS Extract support utilities and settings)
+#
 # Copyright (C) 2018-2020 City Farmer
-# Copyright (C) 2020-2022 Randy Harr
+# Copyright (C) 2020-2023 Randy Harr
 #
 # License: GNU General Public License v3 or later
 # A copy of GNU GPL v3 should have been included in this software package in LICENSE.txt.import os
@@ -13,16 +22,20 @@ from pyliftover import LiftOver     # Main heavyweight lifter
 #  Needed WGSE environment as if sub-module; but will call wgse.init() in __main__ if called standalone
 from utilities import DEBUG, nativeOS, universalOS
 from commandprocessor import run_bash_script
-import settings as wgse
+import settings as wgse     # Imports WGSE environment as if sub-module (to get ref lib liftover chain file)
+
+import string
+notabs = string.whitespace.replace("\t", "")
 
 """###################################################################################################################
   Wrapper for PyLiftover which is itself based on the UCSC Liftover code and liftover reference file.
     Called by module microarray on BAM extracted CombinedKit that was based on reference model Build38.
     Replaces file it is called with (inplace); often an ~50 MB, 2+million SNP file is extracted from a WGS BAM.
-    Although currently called as stand-alone, was recreating and using some settings like WGS Extract (e.g. temp dir)
-    so pulled in wgse and similar support modules now to make use of those features.
+    Although currently called as stand-alone, does pull in some WGSE support modules for consistency
+    
+  UPDATE v5: Generalized to handle microarray source files from vendors. So may see chromosome 23-26, XY, diff sort
 """
-# Todo need to inline this code with main microarray.py file so does not create new environment
+# Todo need to inline this code with main microwindow.py file so does not create new environment
 
 
 def my_hg38tohg19(combined_file_oFPB, ref="hg38"):
